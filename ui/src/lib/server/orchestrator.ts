@@ -9,6 +9,7 @@ import { runtime } from "./runtime";
 import { pythonCommand } from "./python";
 import { recordCollector } from "./records";
 import { effectiveSettings } from "./settings";
+import { readDiagnostics } from "./diagnostics";
 export { pythonCommand } from "./python";
 
 type Settings = {
@@ -41,6 +42,16 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
   let closed: Promise<void> | undefined;
   let sampleTimeout: ReturnType<typeof setTimeout> | undefined;
   let records: ReturnType<typeof recordCollector> | undefined;
+  let diagnosticsTimer: ReturnType<typeof setInterval> | undefined;
+  let lastDiagnostics = "";
+  const collectDiagnostics = () => {
+    const diagnostics = readDiagnostics(join(jobDirectory, "diagnostics.json"));
+    const serialized = JSON.stringify(diagnostics);
+    if (diagnostics && serialized !== lastDiagnostics) {
+      store.updateJobMetadata(job.id, { diagnostics });
+      lastDiagnostics = serialized;
+    }
+  };
   mkdirSync(jobDirectory, { recursive: true });
   try {
     const sample = job.metadata as { assistantSample?: { maxRequests: number; deadline: number } };
@@ -69,10 +80,12 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       WEBUSE_METRICS_ENABLED: process.env.WEBUSE_METRICS_ENABLED || "1",
       WEBUSE_METRICS_INSTANCE: store.monitoringInstance(),
       WEBUSE_METRICS_SUMMARY_PATH: join(jobDirectory, "metrics.json"),
+      WEBUSE_DIAGNOSTICS_PATH: join(jobDirectory, "diagnostics.json"),
       WEBUSE_MAX_REQUESTS: sample.assistantSample ? String(sample.assistantSample.maxRequests) : "",
     };
     records = recordCollector(job.id, output);
     child = spawn(command, args, { cwd: projectDirectory, env, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
+    diagnosticsTimer = setInterval(collectDiagnostics, 1000);
     const worker = child;
     closed = new Promise(resolve => worker.once("close", () => resolve()));
     active.set(job.id, child);
@@ -90,6 +103,7 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     await terminateProcess(child);
     await closed;
     await records.stop(); records = undefined;
+    collectDiagnostics();
     try { store.updateJobMetadata(job.id, { monitoring: JSON.parse(readFileSync(join(jobDirectory, "metrics.json"), "utf8")) }); } catch { /* Custom commands may not emit telemetry. */ }
     const itemCount = store.getJob(job.id)!.items;
     active.delete(job.id);
@@ -104,10 +118,12 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     store.appendLog(job.id, "stderr", message);
     store.finishJob(job.id, cancelling.delete(job.id) ? "cancelled" : "failed", { reason: "orchestrator_error" });
   } finally {
+    if (diagnosticsTimer) clearInterval(diagnosticsTimer);
     if (sampleTimeout) clearTimeout(sampleTimeout);
     if (child) await terminateProcess(child);
     await closed;
     await records?.stop();
+    collectDiagnostics();
     active.delete(job.id);
     cancelling.delete(job.id);
   }

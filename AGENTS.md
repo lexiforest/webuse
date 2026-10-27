@@ -52,6 +52,7 @@ Support three sources of crawler code:
 - Prefer concise, minimal, consistent implementation.
 - All the responses to the user MUST be concise, unless explicitly requested.
 - If the README.md needs to be updated, ask the user.
+- When updating docs, prefer concise description with code examples and illustrations.
 
 ## Repository map
 

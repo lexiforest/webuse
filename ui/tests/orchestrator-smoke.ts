@@ -6,6 +6,7 @@ import { nextCronTime, validCron } from "../src/lib/server/cron";
 import { ensureOrchestrator } from "../src/lib/server/orchestrator";
 import { store } from "../src/lib/server/store";
 import { sqlite, transaction } from "../src/lib/server/db";
+import { diagnosticsFixture } from "./diagnostics-fixture";
 
 assert.equal(validCron("0 * * * *"), true);
 assert.equal(validCron("not a schedule"), false);
@@ -52,6 +53,7 @@ const fs = require('node:fs');
 const value = fs.readFileSync('live.txt', 'utf8');
 fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify({ value }) + '\\n');
 fs.writeFileSync('runtime.txt', 'written in workspace');
+fs.writeFileSync(process.env.WEBUSE_DIAGNOSTICS_PATH, JSON.stringify(${JSON.stringify(diagnosticsFixture)}));
 `, { mode: 0o755 });
   const originalPython = process.env.WEBUSE_PYTHON_COMMAND;
   process.env.WEBUSE_PYTHON_COMMAND = liveRunner;
@@ -65,12 +67,13 @@ fs.writeFileSync('runtime.txt', 'written in workspace');
       await new Promise(resolve => setTimeout(resolve, 25));
     }
     assert.equal(store.getJob(live.id)!.status, "succeeded");
+    assert.deepEqual(store.getJob(live.id)!.metadata.diagnostics, diagnosticsFixture, "Diagnostics must survive successful completion without changing status");
     assert.deepEqual(store.listDataItems(live.id)[0].item, { value: "edited after enqueue" });
     assert.equal(readFileSync(join(project.workspacePath, "runtime.txt"), "utf8"), "written in workspace");
     assert.equal(existsSync(join(directory, String(live.id), "project")), false);
   } finally { process.env.WEBUSE_PYTHON_COMMAND = originalPython; }
   const executable = join(directory, "graceful-runner");
-  await writeFile(executable, `#!${process.execPath}\nprocess.on('SIGTERM', () => process.exit(0));\nconsole.log('ready');\nsetInterval(() => {}, 1000);\n`, { mode: 0o755 });
+  await writeFile(executable, `#!${process.execPath}\nrequire('node:fs').writeFileSync(process.env.WEBUSE_DIAGNOSTICS_PATH, JSON.stringify(${JSON.stringify(diagnosticsFixture)}));\nprocess.on('SIGTERM', () => process.exit(0));\nconsole.log('ready');\nsetInterval(() => {}, 1000);\n`, { mode: 0o755 });
   process.env.WEBUSE_PYTHON_COMMAND = executable;
   const graceful = store.createJob(project.id)!;
   ensureOrchestrator();
@@ -85,11 +88,17 @@ fs.writeFileSync('runtime.txt', 'written in workspace');
     const peer = await import(peerPath);
     peer.ensureOrchestrator();
     assert.equal(store.getJob(graceful.id)?.status, "running");
+    while (!store.getJob(graceful.id)?.metadata.diagnostics) {
+      assert.ok(Date.now() < timeout, "Live diagnostics were not collected");
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert.deepEqual(store.getJob(graceful.id)?.metadata.diagnostics, diagnosticsFixture);
     assert.equal(peer.cancelExecution(graceful.id), true);
     while (store.getJob(graceful.id)?.status === "running") {
       assert.ok(Date.now() < timeout, "Test runner did not stop");
       await new Promise(resolve => setTimeout(resolve, 25));
     }
     assert.equal(store.getJob(graceful.id)?.status, "cancelled", "A graceful exit after Stop must not count as success");
+    assert.deepEqual(store.getJob(graceful.id)?.metadata.diagnostics, diagnosticsFixture, "Cancellation must preserve captured evidence");
   } finally { process.env.WEBUSE_PYTHON_COMMAND = originalPython; }
 }

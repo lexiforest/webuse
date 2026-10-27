@@ -11,6 +11,7 @@ import { GET as getConversation, POST as sendMessage, DELETE as stopConversation
 import { GET as getCompletions } from "../src/routes/api/assistant-completions";
 import { runtime } from "../src/lib/server/runtime";
 import type { APIEvent } from "@solidjs/start/server";
+import { diagnosticsFixture } from "./diagnostics-fixture";
 
 const initial = [{ path: "crawler.py", content: "print('before')\n" }, { path: "keep.txt", content: "unchanged" }];
 const project = store.createProject({ name: "Pi smoke", target: "https://example.com", files: initial });
@@ -144,6 +145,16 @@ try {
   assert.equal(sampleValue.status, "failed");
   assert.match(store.getJob(sampleValue.id)?.command ?? "", /--max-requests 2/);
   assert.equal(sampleValue.workspacePath, project.workspacePath);
+  assert.equal(sampleValue.diagnostics, null, "Missing telemetry must not imply successful access");
+  store.updateJobMetadata(sampleValue.id, { diagnostics: diagnosticsFixture });
+  for (let i = 0; i < 30; i++) store.appendLog(sampleValue.id, "stdout", "long log".repeat(1000));
+  store.insertDataItem(sampleValue.id, { large: "x".repeat(30_000) });
+  const inspected = await invoke("inspect_execution", { executionId: sampleValue.id });
+  const inspectedText = (inspected.content[0] as { text: string }).text;
+  assert.ok(inspectedText.length <= 24_000);
+  const inspectedValue = JSON.parse(inspectedText);
+  assert.deepEqual(inspectedValue.diagnostics, diagnosticsFixture, "Evidence must survive output truncation");
+  assert.equal(inspectedValue.truncated, true);
   const expired = store.createJob(project.id, { assistantSample: { maxRequests: 1, deadline: Date.now() - 1 } })!;
   const expiredTools = createWebuseTools(project.id, project.workspacePath);
   // Running another sample also wakes the queue containing the expired job.

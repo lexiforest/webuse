@@ -9,6 +9,8 @@ import { defaultPanels, panelSelection, prometheusUrl } from "../src/lib/monitor
 import { clearMonitoringCache, executionPanel, executionRange, monitoringConnection, normalizeSeries, testMonitoringConnection } from "../src/lib/server/monitoring";
 import { GET } from "../src/routes/api/monitoring";
 import { PUT } from "../src/routes/api/monitoring-panels";
+import { parseDiagnostics, readDiagnostics } from "../src/lib/server/diagnostics";
+import { diagnosticsFixture } from "./diagnostics-fixture";
 
 const event = (path: string, body?: unknown) => ({ request: new Request(`http://localhost/api/${path}`, body ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined) }) as APIEvent;
 const originalSettings = store.getSettings();
@@ -59,6 +61,23 @@ try {
   assert.ok(full.rows!.length);
   const filtered = await executionPanel(execution, "errors", executionRange(execution, range.start, range.start + 1));
   assert.equal(filtered.rows!.length, 0);
+  assert.equal(parseDiagnostics(null), null);
+  assert.equal(parseDiagnostics({ ...diagnosticsFixture, version: 2 }), null);
+  assert.equal(parseDiagnostics({ ...diagnosticsFixture, counts: { challenge: -1 } }), null);
+  assert.equal(parseDiagnostics({ ...diagnosticsFixture, samples: [{ ...diagnosticsFixture.samples[0], headers: { authorization: "secret" } }] }), null);
+  const diagnosticPath = join(directory, "diagnostics.json");
+  writeFileSync(diagnosticPath, "{");
+  assert.equal(readDiagnostics(diagnosticPath), null, "Malformed snapshots are unavailable");
+  writeFileSync(diagnosticPath, "x".repeat(65_537));
+  assert.equal(readDiagnostics(diagnosticPath), null, "Oversized snapshots are rejected");
+  const unavailable = await executionPanel(execution, "insights", range);
+  assert.match(unavailable.message!, /unavailable/);
+  store.updateJobMetadata(job.id, { diagnostics: diagnosticsFixture });
+  const insights = await executionPanel(store.getJob(job.id)!, "insights", range);
+  assert.equal(insights.rows![0][0], "challenge");
+  assert.match(String(insights.rows![0][2]), /cf-mitigated/);
+  assert.equal(insights.rows![0][3], diagnosticsFixture.samples[0].recommendation);
+  assert.equal(insights.stats![1].value, 3);
 
   if (process.platform !== "win32") {
     const python = resolve("../.venv/bin/python");

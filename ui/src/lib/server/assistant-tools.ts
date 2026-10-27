@@ -8,6 +8,7 @@ import { cancelExecution, crawlEnvironment, ensureOrchestrator, pythonCommand, t
 import { store } from "./store";
 import { workspaceRoot } from "./workspace";
 import { harnessLimits } from "./settings";
+import { parseDiagnostics } from "./diagnostics";
 import skill from "../../../skills/webuse-crawlers/SKILL.md?raw";
 
 const MAX_OUTPUT = 24_000;
@@ -46,7 +47,16 @@ export function createWebuseTools(projectId: number, directory: string, limits =
     const job = store.getJob(id);
     if (!job || job.projectId !== projectId) throw new Error("Execution not found in this project.");
     const offset = Math.max(0, store.countLogs(id) - 30);
-    return { id, status: job.status, workspacePath: job.metadata.workspacePath, items: job.items, logs: store.listLogs(id, 30, offset).map(log => ({ stream: log.stream, message: String(log.message).slice(0, 1000) })), records: store.listDataItems(id, 5).map(row => row.item) };
+    const result = { id, status: job.status, workspacePath: job.metadata.workspacePath, items: job.items, diagnostics: parseDiagnostics(job.metadata.diagnostics), truncated: false, logs: store.listLogs(id, 30, offset).map(log => ({ stream: log.stream, message: String(log.message).slice(0, 1000) })), records: store.listDataItems(id, 5).map(row => row.item) };
+    // Preserve valid JSON and diagnostic evidence when logs or records are large.
+    while (JSON.stringify(result).length > MAX_OUTPUT) {
+      result.truncated = true;
+      if (result.records.length) result.records.pop();
+      else if (result.logs.length) result.logs.shift();
+      else if (result.diagnostics?.samples.length) { result.diagnostics.samples.pop(); result.diagnostics.omittedSamples++; }
+      else break;
+    }
+    return result;
   }
   return [
     defineTool({ name: "workspace_info", label: "Workspace", description: "Discover workspace files, Python runtime, Webuse version, local documentation index and source paths, capabilities, and limits. Read the relevant docs before inspecting framework source.", parameters: Type.Object({}), async execute(_id, _args, signal) {
@@ -77,7 +87,7 @@ export function createWebuseTools(projectId: number, directory: string, limits =
       if (result.stopped || result.exitCode !== 0) throw new Error(result.output || "Python stopped or failed.");
       return textResult(result);
     } }),
-    defineTool({ name: "run_crawl", label: "Sample crawl", description: "Run the project's configured command or default Webuse crawl. 60 seconds including queue time. Webuse enforces up to 10 requests; custom commands must honor WEBUSE_MAX_REQUESTS themselves and write JSONL to WEBUSE_OUTPUT_PATH.", parameters: Type.Object({ maxRequests: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })) }), async execute(_id, args, signal) {
+    defineTool({ name: "run_crawl", label: "Sample crawl", description: "Run the project's configured command or default Webuse crawl and inspect status, response diagnostics, logs, and sample records. 60 seconds including queue time. Webuse enforces up to 10 requests; custom commands must honor WEBUSE_MAX_REQUESTS themselves and write JSONL to WEBUSE_OUTPUT_PATH.", parameters: Type.Object({ maxRequests: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })) }), async execute(_id, args, signal) {
       signal?.throwIfAborted();
       if (++samples > 3) throw new Error("Sample crawl limit reached for this turn.");
       const job = store.createJob(projectId, { assistantSample: { maxRequests: args.maxRequests ?? 3, deadline: Date.now() + 60_000 } });
@@ -89,11 +99,11 @@ export function createWebuseTools(projectId: number, directory: string, limits =
       ensureOrchestrator();
       try {
         while (["queued", "running"].includes(store.getJob(job.id)?.status ?? "")) await delay(100);
-        return textResult(JSON.stringify(inspectExecution(job.id)).slice(0, MAX_OUTPUT));
+        return textResult(inspectExecution(job.id));
       } finally { clearTimeout(timeout); signal?.removeEventListener("abort", stop); }
     } }),
-    defineTool({ name: "inspect_execution", label: "Inspect execution", description: "Read execution status, recent logs, and a few output records for this project.", parameters: Type.Object({ executionId: Type.Integer({ minimum: 1 }) }), async execute(_id, args) {
-      return textResult(JSON.stringify(inspectExecution(args.executionId)).slice(0, MAX_OUTPUT));
+    defineTool({ name: "inspect_execution", label: "Inspect execution", description: "Read execution status, response diagnoses with evidence and suggested next steps, recent logs, and sample output records. Null diagnostics means unavailable, not unblocked; findings are advisory.", parameters: Type.Object({ executionId: Type.Integer({ minimum: 1 }) }), async execute(_id, args) {
+      return textResult(inspectExecution(args.executionId));
     } }),
   ];
 }

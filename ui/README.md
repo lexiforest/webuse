@@ -10,7 +10,7 @@ through the dashboard. This is the implemented local control plane, not yet the
 isolated cloud agent runtime.
 
 [HUMAN.md](../HUMAN.md) defines the product direction and must never be edited by
-agents. See [PLAN.md](../PLAN.md) for the derived implementation plan.
+agents.
 
 Use Node.js 22.19 or newer. Node.js 26 is supported.
 

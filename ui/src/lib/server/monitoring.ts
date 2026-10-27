@@ -3,6 +3,7 @@ import { pythonCommand } from "./python";
 import { savedSettings } from "./settings";
 import { store } from "./store";
 import { sqlite } from "./db";
+import { parseDiagnostics } from "./diagnostics";
 import { prometheusUrl, type MonitoringConnection, type PanelData, type PanelId, type MetricSeries } from "../monitoring";
 
 let connectionCache: { key: string; expires: number; value: Promise<MonitoringConnection> } | undefined;
@@ -78,8 +79,13 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
   if (panel === "llm") return { ...base, message: "Crawler LLM usage is not instrumented yet. Harness conversation usage is separate from this execution." };
   if (panel === "insights") {
     const totals = summary(job)?.totals;
+    const diagnostics = parseDiagnostics(job.metadata.diagnostics);
     const findings = [job.status === "failed" ? "Execution failed. Inspect the logs and exit details." : "", totals?.request_finished && !job.items ? "Requests completed but no items were saved. Check selectors and pipelines." : "", totals?.item_dropped ? `${totals.item_dropped} items were dropped by pipelines.` : ""].filter(Boolean);
-    return { ...base, columns: ["Finding"], rows: findings.map(value => [value]), message: "Rule-based observations from execution evidence; no model calls. Absence of findings does not establish data quality." };
+    const rows = diagnostics?.samples.map(sample => [sample.category.replaceAll("_", " "), sample.confidence, `${sample.spider}: ${sample.url}\nFinal URL: ${sample.finalUrl}\n${sample.evidence.join(" ")}${sample.bodyExcerpt ? `\nMatched text: ${sample.bodyExcerpt}` : ""}${Object.keys(sample.headers).length ? `\n${JSON.stringify(sample.headers)}` : ""}`, sample.recommendation]) || [];
+    rows.push(...findings.map(value => ["Observation", "", value, ""]));
+    return { ...base, columns: ["Finding", "Confidence", "Evidence", "Suggested next step"], rows,
+      stats: diagnostics ? [{ label: "Responses observed", value: diagnostics.responses }, ...Object.entries(diagnostics.counts).map(([name, value]) => ({ label: name.replaceAll("_", " "), value }))] : undefined,
+      message: `Rule-based observations for the whole execution; no model calls. ${diagnostics ? `${diagnostics.omittedSamples} additional response samples omitted. No detected signal does not establish successful access or data quality.` : "Response diagnostics are unavailable for this execution."}` };
   }
   if (panel === "progress") {
     add("Requests completed", total("request_finished_total"), "", true);

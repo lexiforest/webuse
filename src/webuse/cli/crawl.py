@@ -29,6 +29,7 @@ from ..pipelines import (
 from ..pipelines.utils import _apipeline_lifecycle
 from ..signals import SignalBus
 from ..metrics.execution import execution_metrics
+from ..diagnostics import execution_diagnostics
 from ..spider import AgenticSpider, AsyncSpider, Spider
 from ..spider.config import SpiderConfig
 from ..log import configure_logger
@@ -358,14 +359,13 @@ async def _arun_single_spider(
         attributes or {},
     )
     async with AsyncExitStack() as stack:
-        stack.enter_context(
-            execution_metrics(
-                spider,
-                target.name
-                if isinstance(target, _InlineSpiderTarget)
-                else Path(target).name,
-            )
+        name = (
+            target.name
+            if isinstance(target, _InlineSpiderTarget)
+            else Path(target).name
         )
+        stack.enter_context(execution_diagnostics(spider, name))
+        stack.enter_context(execution_metrics(spider, name))
         options = _state_options(
             state,
             target=target.name if isinstance(target, _InlineSpiderTarget) else target,

@@ -172,6 +172,33 @@ results are wrong, describe a specific example in Harness:
 
 Sample, manual, and scheduled crawls all use your current working files.
 
+### Diagnose access problems
+
+Webuse CLI crawls launched by the control plane collect bounded response
+diagnostics. Harness receives these through `run_crawl` and `inspect_execution`;
+the Dashboard shows the same findings in **Monitoring → Insights**, without
+requiring an active chat or Prometheus. Findings include evidence, confidence,
+and suggested next steps for recognized challenges, authentication and signature
+errors, rate limits, proxy authentication, and other HTTP errors. Generic access
+denials retain an unknown cause: a 403 does not establish that a proxy is needed.
+
+Diagnostics inspect at most the first 32 KiB of each response. They retain one
+sample per detected category (up to eight), counts, initial/final URLs, selected
+headers, and recognized body markers. URL credentials, queries, fragments, and
+long opaque path segments are omitted; ordinary URL paths remain visible.
+Arbitrary HTML, cookies, request headers, and exception messages are not copied
+into diagnostic records. Existing execution logs and output records are separate.
+Snapshots are collected during execution and on exit, including cancellation;
+an interrupted execution may have only partial counts.
+
+Findings are advisory and do not change parsing, exit status, retries, or spending.
+An HTTP 200 or a successful process can still return incorrect content. No finding
+does not establish successful access or data quality; inspect sample records too.
+Older executions and custom commands without instrumentation report diagnostics
+as unavailable. Transport failures and site-specific content validation still
+require logs and project checks. A standalone `fetch_page` probe uses different
+request settings from the crawler and cannot establish its access behavior.
+
 ## Review and Run
 
 Open **Files** to inspect the generated code. You can edit it directly or ask
