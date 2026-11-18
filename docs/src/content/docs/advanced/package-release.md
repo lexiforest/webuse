@@ -50,7 +50,7 @@ framework and docs available to installed users:
 
 This starts a temporary `npm run dev` server with `WEBUSE_PYTHON_COMMAND` set to
 the wheel environment. Both checks exercise `workspace_info` and reading a
-bundled Quick Start page through the Harness, as well as a local sample crawl.
+bundled Writing Code page through the Harness, as well as a local sample crawl.
 
 The smoke test starts the installed UI in a temporary data directory, checks
 compiled assets, and runs a crawler against a local fixture page. CI performs

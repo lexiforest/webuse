@@ -7,6 +7,9 @@ This page covers development of the local UI and control plane. See
 [Harness](../../user-guide/harness/) and [Dashboard](../../user-guide/dashboard/)
 for the user workflows.
 
+For tool calls, limits, and session behavior, see the
+[Harness reference](../../references/harness/).
+
 Pi's coding-agent SDK owns the agent loop, streaming, session context, retries,
 and compaction. Webuse owns the UI, project tools, and orchestration.
 

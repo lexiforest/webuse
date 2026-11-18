@@ -15,8 +15,7 @@ Start the local service:
 webuse serve
 ```
 
-The browser opens at `http://127.0.0.1:2951/`. If you need to install Webuse first,
-follow [Run Locally](../harness/#run-locally).
+The browser opens at `http://127.0.0.1:2951/` by default.
 
 Expand **Projects** in the sidebar and select **All projects** to find your crawler.
 The individual sidebar entries reopen each project's Harness conversation. If you have just changed
@@ -28,8 +27,7 @@ workspace, and the crawl command determines how they run. **Create project**
 offers YAML and Python starter files. Built-in Git import is currently hidden;
 previously imported workspaces remain usable.
 
-> **Screenshot placeholder:** Projects page with a sample crawler and the
-> **Run**, **Executions**, and **Edit** buttons highlighted.
+![Projects page listing saved crawlers and their run actions.](/screenshots/harness/06-run-and-schedule.png)
 
 ## 2. Run the Crawler
 
@@ -49,8 +47,7 @@ Follow its **Status**:
 To stop a queued or running job, click **Cancel** on its row. To see only this
 project's execution history, return to **Projects** and click **Executions** beside it.
 
-> **Screenshot placeholder:** Executions page showing a running job, its status, and
-> the **Logs**, **Data**, and **Cancel** actions.
+![Executions page showing completed runs with Monitor, Logs, and Data actions.](/screenshots/harness/09-executions.png)
 
 ## 3. Check the Logs and Records
 
@@ -62,6 +59,8 @@ reset the selection. Panel order is fixed.
 The dashboard includes progress, throughput, HTTP health, extraction/pipeline outcomes,
 data quality, and logs. Resources and insights are optional. Crawler LLM usage is
 marked unavailable until that instrumentation exists; Harness usage is separate.
+
+![Monitoring view showing a completed crawler's saved execution totals.](/screenshots/harness/11-monitoring.png)
 
 Use the shared time range and refresh controls, or drag a chart's time slider to
 filter charts and logs. Data quality samples the first 100 saved items across the
@@ -76,8 +75,7 @@ Click **Logs** on the execution's row to read its output. For a failed execution
 error message that explains what went wrong. You can take that message back to
 Harness and ask for help fixing the crawler.
 
-> **Screenshot placeholder:** Logs view with the selected execution and an example
-> crawler message visible.
+![Logs view showing output from the selected crawler execution.](/screenshots/harness/10-logs.png)
 
 Click **Data** on the execution's row to inspect records as they are written. Partial
 records remain available after failure or cancellation. **Export JSONL** downloads
@@ -85,8 +83,7 @@ the records collected so far. Check a few records against the source website: ar
 present, and do their values look correct? A successful execution can still extract
 incomplete or incorrect data.
 
-> **Screenshot placeholder:** Data view showing a completed execution and an extracted
-> record with fields such as title, price, and URL.
+![Data view showing a completed quotes crawl and an extracted record.](/screenshots/harness/04-test-and-refine.png)
 
 If you need to change the crawler, return to **Projects**, click **Edit**, and
 make the change in Harness or the file editor. Save editor changes, test a sample,
@@ -121,8 +118,7 @@ All schedule times use UTC. For example, `0 9 * * *` means every day at 09:00 UT
 To remove the schedule, clear the field and click **Save project** again. This
 stops future scheduled executions; use **Cancel** for jobs already queued or running.
 
-> **Screenshot placeholder:** Project Settings tab with **Cron schedule (UTC)**
-> set to `0 * * * *`, its readable description, and **Save project** visible.
+![Project Settings with the crawl command and cron schedule fields.](/screenshots/harness/08-project-settings.png)
 
 ## 5. Keep Scheduled Executions Active
 

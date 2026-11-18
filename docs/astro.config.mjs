@@ -17,8 +17,8 @@ export default defineConfig({
         {
           label: "User Guide",
           items: [
-            { slug: "user-guide/quick-start" },
             { slug: "user-guide/harness" },
+            { slug: "user-guide/writing-code" },
             { slug: "user-guide/dashboard" },
             { slug: "user-guide/async" },
             { slug: "user-guide/extraction" },
@@ -31,6 +31,7 @@ export default defineConfig({
         {
           label: "References",
           items: [
+            { slug: "references/harness" },
             { slug: "references/cli" },
             { slug: "references/config" },
             { slug: "references/pipelines" },

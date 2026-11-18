@@ -54,7 +54,7 @@ class Page(BaseHTTPRequestHandler):
         calls = [
             ("workspace_info", {}),
             ("read", {"path": workspace.get("skill", "")}),
-            ("read", {"path": str(Path(docs_root) / "user-guide/quick-start.md")}),
+            ("read", {"path": str(Path(docs_root) / "user-guide/writing-code.md")}),
             ("read", {"path": "webuse.yaml"}),
             ("fetch_page", {"url": f"http://127.0.0.1:{self.server.server_port}/"}),
             ("write", {"path": "note.txt", "content": "Pi edited this workspace."}),
@@ -437,7 +437,7 @@ def main():
     args = parser.parse_args()
     info = framework_info()
     assert info["docs"], info
-    assert (Path(info["docs"]["root"]) / "user-guide/quick-start.md").is_file()
+    assert (Path(info["docs"]["root"]) / "user-guide/writing-code.md").is_file()
     server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

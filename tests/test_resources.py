@@ -15,7 +15,7 @@ def test_checkout_docs_are_independent_of_working_directory(tmp_path, monkeypatc
     assert pages == {
         path.relative_to(expected).as_posix() for path in expected.rglob("*.md")
     }
-    assert "user-guide/quick-start.md" in pages
+    assert "user-guide/writing-code.md" in pages
     assert info["python"] == sys.executable
     assert (Path(info["source"]) / "spider/config.py").is_file()
 

@@ -26,7 +26,7 @@ it through the class's `spider_config_path`. Put custom parsers, item models,
 hooks, and pipeline implementations in the Python module. The class attributes
 described below are supported API options, not a requirement to move YAML settings
 into Python when adding custom behavior. See the
-[custom parsing example](../../user-guide/quick-start/#custom-parsing-with-python-and-yaml).
+[custom parsing example](../../user-guide/writing-code/#custom-parsing-with-python-and-yaml).
 
 ## From configuration to an execution
 

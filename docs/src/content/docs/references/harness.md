@@ -1,0 +1,209 @@
+---
+title: "Harness"
+description: "Tools, execution limits, model context, and session behavior of the built-in coding assistant."
+---
+
+For your first crawler, follow [Quick Start](../../user-guide/harness/).
+This page describes how Harness works while it edits and tests a project.
+
+## How a Turn Works
+
+[Pi](https://pi.dev) runs the agent loop, streaming, model retries, and context
+compaction. Webuse supplies the UI, project tools, and execution queue.
+
+```text
+Your request → model → tool call → tool result → model → reply
+                            │
+                            ├─ inspect or edit project files
+                            └─ queue a sample → inspect logs and records
+```
+
+The model can make several tool calls before replying. Tool activity appears
+in the conversation as it happens.
+
+![Harness conversation with tool activity and a summary of crawler changes.](/screenshots/harness/07-harness-conversation.png)
+
+| Input | Purpose |
+| --- | --- |
+| System prompt | Identifies the project and selected file; directs the agent to the bundled skill. |
+| Webuse skill | Explains crawler creation, testing, debugging, and documentation lookup. |
+| `workspace_info` | Reports the actual runtime, files, capabilities, and limits. |
+| Runtime configuration | Supplies endpoints and credentials to executing code. |
+
+Harness reads the installed Webuse documentation before inspecting framework
+source. It can use targeted source reads for debugging. Ambient Pi extensions,
+skills, and credentials are not loaded.
+
+## Tools
+
+These tools are called by the model; you can request their work in ordinary chat.
+
+| Tool | Behavior |
+| --- | --- |
+| `read`, `grep`, `find`, `ls` | Read and search files with Pi's native tools. |
+| `write`, `edit` | Change project files on disk immediately. |
+| `bash` | Run shell commands in the project workspace. |
+| `workspace_info` | Discover files, Python interpreter, Webuse version, local docs, capabilities, and limits. |
+| `fetch_page` | Fetch an HTTP(S) URL with `curl_cffi`; return status, final URL, and bounded HTML. No JavaScript rendering. |
+| `run_python` | Run a Python check in the project directory. Each call starts a new subprocess; file changes persist. |
+| `run_crawl` | Queue a sample using the project's crawl command; return status, diagnostics, logs, and sample records. |
+| `inspect_execution` | Read an execution belonging to the current project. |
+
+For example:
+
+> Inspect the failed execution. Explain what the response diagnostics show,
+> check the selectors, and test your correction on two pages.
+
+`fetch_page` uses its own request settings. Its result may differ from the
+crawler's configured session, headers, or proxy.
+
+Local tools run with the UI user's filesystem and process access. Their time
+limits are not a security sandbox. Supply secrets through runtime configuration;
+keep them out of prompts, skill text, and generated source.
+
+## Tool and Turn Limits
+
+| Operation | Limit |
+| --- | --- |
+| `run_python` | 30 seconds; bounded combined stdout/stderr. |
+| `fetch_page` | 20-second HTTP timeout within the Python tool's 30-second limit; at most 20,000 body bytes before further output trimming. |
+| `run_crawl` | 60 seconds including queue time; three requests by default, up to ten. |
+| Samples per turn | Three. |
+| Execution inspection | Up to 30 recent log lines and five records, trimmed to fit the output limit. |
+
+Webuse Python and execution-inspection tool output is bounded to 24,000
+characters. Inspection reports `truncated` when it drops entries to fit.
+
+In **Settings → Harness**, optionally set a tool-call count or turn time limit.
+Blank or `0` means unlimited. Changes apply to the next turn.
+
+![Harness settings with tool-call and turn time limits.](/screenshots/harness/13-harness-limits.png)
+
+A turn limit lets the current tool finish, then saves a continuation note.
+Send **continue** to resume with a fresh budget. **Stop** requests cancellation
+immediately; completed edits remain saved.
+
+## Files and Executions
+
+Project source stays on disk. SQLite stores project metadata, execution records,
+and Pi session entries. New crawlers use the YAML/Python layout described in
+[Writing Code](../../user-guide/writing-code/).
+
+| Action | Effect |
+| --- | --- |
+| Harness edit | Saved immediately. |
+| **Save files** | Saves changes made in the UI editor. |
+| **Reload files** | Loads external file changes into the editor. |
+| **Save project** | Saves files and project settings, including the schedule. |
+
+Manual, scheduled, and sample executions read the current project files directly.
+Edits can affect queued or running jobs. Use Git to track and restore source.
+
+The default command is `webuse crawl PROJECT_DIRECTORY`. Project Settings can
+select a custom command for Scrapy or other code. Custom commands receive:
+
+| Variable | Contract |
+| --- | --- |
+| `WEBUSE_OUTPUT_PATH` | Write JSONL here to populate dashboard records. |
+| `WEBUSE_MAX_REQUESTS` | Enforce this request budget for sample runs. |
+
+The orchestrator enforces the sample deadline. Custom commands must enforce
+their own request limit. See [Custom commands](../../user-guide/dashboard/#custom-commands).
+
+## Sessions and Notifications
+
+Each project has a Harness conversation at `/projects/<id>`. Reopen it from
+**Projects**. **New** creates another project when you send the first message.
+
+Harness suggests a title after the first completed turn. Failed naming is retried
+after a later completed turn; manually chosen names are kept.
+
+| Event | What happens |
+| --- | --- |
+| Navigate away, reload, or close the tab | The turn continues while the Webuse server runs. |
+| Reopen the project | Current response and tool activity become visible again. |
+| Click **Stop** | The active turn is cancelled; completed work stays saved. |
+| Restart the server | Saved conversations and files remain; active turns do not automatically resume. |
+
+Enable **Settings → Harness notifications** for browser completion notices.
+Keep at least one Webuse tab open. Browser permission and background-tab
+scheduling affect delivery; in-app notices remain available.
+
+## Model Context and Output
+
+The endpoint must support streaming OpenAI-compatible **Chat Completions tool
+calls**. A model catalog entry alone does not establish endpoint compatibility.
+See [Settings](../../user-guide/settings/) for connection configuration.
+
+Harness resolves model limits in this order:
+
+1. Explicit context and output limits in settings.
+2. Serving metadata from the endpoint.
+3. The embedded catalog, matched by exact model ID.
+
+Settings shows each limit and its source. Unknown context capacity requires an
+explicit value. Use the server's loaded allocation, which may be smaller than
+the model's advertised maximum. Custom aliases do not inherit limits by prefix.
+
+For fallback file configuration when the endpoint does not report limits:
+
+```yaml
+llm:
+  base_url: http://localhost:1234/v1
+  model: my-local-model
+  context_window: 65536
+  max_output_tokens: 8192
+```
+
+Saved UI model settings take precedence over file configuration as a group.
+Blank limit fields select automatic detection. Changing the endpoint or model
+in Settings clears manual limits.
+
+| Budget | Behavior |
+| --- | --- |
+| Context capacity | Holds instructions, conversation, tool results, and response space. |
+| Default response budget | At most 32,768 tokens; 8,192 when the output ceiling is unknown. |
+| Explicit output setting | Replaces the default response ceiling. Responses remain bounded by one quarter of the context window and the model output limit. |
+| Compaction | Pi summarizes older history and retains a recent tail. Full session entries remain in SQLite. |
+
+Pi can compact and retry once after context overflow or premature truncation.
+Failed recovery, truncated output, and missing final replies are reported;
+completed file edits remain saved.
+
+For implementation details and budget calculations, see
+[Harness Internals](../../advanced/harness-internals/#model-context).
+
+## Response Diagnostics
+
+Webuse CLI executions collect advisory response findings. `run_crawl`,
+`inspect_execution`, and **Monitoring → Insights** expose the same evidence,
+confidence, and suggested next steps. No active chat or Prometheus is required
+to view saved findings.
+
+Recognized categories include challenges, authentication and signature errors,
+rate limits, proxy authentication, and other HTTP errors. Generic access denials
+retain an unknown cause: a 403 alone does not establish that a proxy is needed.
+
+| Evidence | Bound or handling |
+| --- | --- |
+| Body inspection | First 32 KiB of each response. |
+| Saved samples | One per detected category, up to eight; counts include repeated findings. |
+| URLs | Initial/final URLs; credentials, queries, fragments, and long opaque path segments omitted. Ordinary paths remain visible. |
+| Headers and body | Selected headers and recognized body markers only. No arbitrary HTML, cookies, request headers, or exception messages. |
+| Cancellation | Previously captured evidence remains; counts may be partial. |
+
+Execution logs and output records are separate from these diagnostic records.
+Findings do not change parsing, exit status, retries, or spending.
+
+Missing diagnostics means unavailable, including older executions and custom
+commands without instrumentation. HTTP 200, process success, and the absence of
+findings do not guarantee correct data. Check records, logs, and site-specific expectations.
+
+## Service Availability
+
+`workspace_info` reports available capabilities. The local Harness currently
+reports web search, cloud deployment, managed proxies, hosted browsers, CAPTCHA
+solving, and hosted extraction as unavailable built-in services.
+
+Project code can use services you configure. See
+[Signing & CAPTCHAs](../../advanced/request-hooks/) for request hooks and session handling.

@@ -4,7 +4,7 @@ title: "Configuration"
 
 Webuse separates project defaults and spider registration from each spider's crawl,
 extraction, and item-processing settings. Use YAML for new project and spider
-configuration. See [Quick Start](../../user-guide/quick-start/) for a complete
+configuration. See [Writing Code](../../user-guide/writing-code/) for a complete
 project walkthrough.
 
 ## Files and discovery
@@ -61,7 +61,7 @@ This is the default generated layout: `spiders/books.py` defines the model and
 custom code, and its class sets `spider_config_path = "spiders/books.yaml"`.
 Seeds, scope, depth, declarative `pages` rules, request defaults, and pipeline
 configuration belong in that YAML file even when parsing uses Python callbacks.
-See [custom parsing](../../user-guide/quick-start/#custom-parsing-with-python-and-yaml).
+See [custom parsing](../../user-guide/writing-code/#custom-parsing-with-python-and-yaml).
 
 ### `spiders`
 

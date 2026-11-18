@@ -27,7 +27,7 @@ Start with the pages needed for the task, not the entire documentation tree:
 
 | Task | Documentation relative to `framework.docs.root` |
 | --- | --- |
-| Create a crawler and understand its files | `user-guide/quick-start.md` |
+| Create a crawler and understand its files | `user-guide/writing-code.md` |
 | Project registration and spider configuration | `references/config.md` |
 | CLI creation, generation, fetch, and crawl | `references/cli.md` |
 | Python spiders and callbacks | `advanced/spider.md` |
@@ -107,7 +107,7 @@ create the agentic subclass explicitly when requested.
 
 ## New project layout
 
-Follow the Quick Start and Configuration reference. Keep project defaults and
+Follow the Writing Code guide and Configuration reference. Keep project defaults and
 spider registrations in `webuse.yaml`. Put each spider's crawl, extraction,
 and pipeline settings in `spiders/<name>.yaml`; Python implementations and item
 models live in `spiders/<name>.py`.
@@ -128,7 +128,7 @@ workspace, use the Python interpreter reported by workspace_info to invoke
 writes the Python and YAML files and registers the spider. Do not run `create`
 over the existing workspace or use `--force` to overwrite user files.
 For a new project outside Harness, use `webuse create DIRECTORY`, enter it,
-then run `webuse gen NAME URL` as shown in the Quick Start.
+then run `webuse gen NAME URL` as shown in Writing Code.
 
 A Python spider is registered with `path: spiders/<name>.py`; its class uses
 `spider_config_path` for its YAML. For a configuration-only spider, use
