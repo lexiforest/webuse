@@ -74,6 +74,7 @@ class AgenticSpider(AsyncSpider):
                     await agentic_crawl(
                         state.settings.start_urls,
                         goal=goal,
+                        dedupe=state.settings.dedupe,
                         item_model=item_model,
                         limits=limits,
                         model=model,

@@ -1517,3 +1517,30 @@ def test_seed_request_variants_are_deduplicated_by_supplied_hasher():
         "en",
         "fr",
     ]
+
+
+def test_agentic_sqlite_acknowledges_at_queue_boundary(tmp_path, monkeypatch):
+    import sqlite3
+
+    monkeypatch.chdir(tmp_path)
+    config = {"within": "day"}
+    client = Pages()
+    # Fetching alone is not successful processing.
+    first = run(
+        Model(completion("queue_pop")),
+        client,
+        dedupe=config,
+        limits=limits(max_turns=1),
+    )
+    assert first.close_reason == "turn_limit"
+    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+        assert db.execute("SELECT status FROM requests").fetchone() == ("failed",)
+    completed = run(
+        Model(completion("queue_pop"), completion("queue_pop")), client, dedupe=config
+    )
+    assert completed.close_reason == "finished"
+    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+        assert db.execute("SELECT status FROM requests").fetchone() == ("succeeded",)
+    skipped = run(Model(), client, dedupe=config)
+    assert skipped.stats.fetched == 0
+    assert skipped.stats.skipped_duplicates == 1

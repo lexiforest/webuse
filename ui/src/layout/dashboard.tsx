@@ -1,5 +1,7 @@
 import { A, useLocation } from "@solidjs/router";
+import ProjectNavigation from "~/components/ProjectNavigation";
 import ModelIndicator from "~/components/ModelIndicator";
+import TelemetryConsent from "~/components/TelemetryConsent";
 import { For, Show, type ParentProps } from "solid-js";
 import { useSidebar } from "~/components/SidebarProvider";
 import { AiFillCloud, AiFillGithub } from "solid-icons/ai";
@@ -12,14 +14,15 @@ import {
   FiChevronsRight,
   FiClipboard,
   FiDatabase,
-  FiEdit,
   FiFileText,
   FiFolder,
+  FiHome,
+  FiPlus,
   FiSettings,
 } from "solid-icons/fi";
 
 const tabs = [
-  { href: "/", label: "New", icon: FiEdit },
+  { href: "/", label: "Home", icon: FiHome },
   { href: "/projects", label: "Projects", icon: FiFolder },
   { href: "/stats", label: "Stats", icon: FiActivity },
   { href: "/executions", label: "Executions", icon: FiClipboard },
@@ -28,26 +31,23 @@ const tabs = [
   { href: "/settings", label: "Settings", icon: FiSettings },
 ];
 
-export default function Dashboard(props: ParentProps<{ currentTab: string }>) {
+export default function Dashboard(props: ParentProps) {
   const location = useLocation();
+  const currentTab = () => {
+    const section = location.pathname.split("/")[1] || "home";
+    return section === "monitoring" ? "executions" : section;
+  };
   const { collapsed, projectsExpanded, projects, projectsLoading, projectsError, refreshProjects, toggleCollapsed, toggleProjects } = useSidebar();
   const activeProjectId = () => Number(location.pathname.match(/^\/projects\/(\d+)(?:\/|$)/)?.[1]);
 
   const projectList = (id: string) => (
     <ul id={id} class="mt-1 max-h-[40vh] space-y-1 overflow-y-auto border-l border-gray-700 pl-2 text-sm">
-      <li><A href="/projects" end class="block rounded px-3 py-2 text-gray-400 hover:bg-gray-700 hover:text-white">All projects</A></li>
       <Show when={projectsLoading()}><li class="px-3 py-2 text-gray-500">Loading projects…</li></Show>
       <Show when={projectsError()}>
         <li><button type="button" class="px-3 py-2 text-left text-amber-300" onClick={() => refreshProjects()}>Could not load projects. Retry</button></li>
       </Show>
       <For each={projects()} fallback={<Show when={!projectsLoading() && !projectsError()}><li class="px-3 py-2 text-gray-500">No projects yet.</li></Show>}>
-        {project => (
-          <li><A href={`/projects/${project.id}`} title={project.name}
-            aria-current={activeProjectId() === project.id ? "page" : undefined}
-            class={`block truncate rounded px-3 py-2 ${activeProjectId() === project.id ? "bg-sky-500/15 text-sky-300" : "text-gray-300 hover:bg-gray-700 hover:text-white"}`}>
-            {project.name}
-          </A></li>
-        )}
+        {project => <ProjectNavigation project={project} active={activeProjectId() === project.id} />}
       </For>
     </ul>
   );
@@ -64,9 +64,9 @@ export default function Dashboard(props: ParentProps<{ currentTab: string }>) {
         <nav class="-mx-3 overflow-x-auto px-3">
           <ul class="flex min-w-max gap-2">
             <For each={tabs}>{tab => tab.href === "/projects" ? (
-              <ProjectsNavigation active={props.currentTab === "projects"} compact={false} open={projectsExpanded()}
+              <ProjectsNavigation active={currentTab() === "projects"} compact={false} open={projectsExpanded()}
                 controls="mobile-projects" onToggle={() => toggleProjects()} />
-            ) : <Tab {...tab} active={props.currentTab === tab.label.toLowerCase()} compact={false} />}</For>
+            ) : <Tab {...tab} active={currentTab() === tab.label.toLowerCase()} compact={false} />}</For>
           </ul>
         </nav>
         <Show when={projectsExpanded()}>{projectList("mobile-projects")}</Show>
@@ -86,14 +86,14 @@ export default function Dashboard(props: ParentProps<{ currentTab: string }>) {
           <ul class="space-y-2">
             <For each={tabs}>
               {tab => tab.href === "/projects" ? (
-                <ProjectsNavigation active={props.currentTab === "projects"} compact={collapsed()}
+                <ProjectsNavigation active={currentTab() === "projects"} compact={collapsed()}
                   open={!collapsed() && projectsExpanded()} controls="desktop-projects" onToggle={() => toggleProjects(collapsed())}>
                   <Show when={!collapsed() && projectsExpanded()}>{projectList("desktop-projects")}</Show>
                 </ProjectsNavigation>
               ) : (
                 <Tab
                   {...tab}
-                  active={props.currentTab === tab.label.toLowerCase()}
+                  active={currentTab() === tab.label.toLowerCase()}
                   compact={collapsed()}
                 />
               )}
@@ -137,8 +137,9 @@ export default function Dashboard(props: ParentProps<{ currentTab: string }>) {
       </aside>
 
       <main class="min-h-0 min-w-0 flex-grow overflow-auto">
-        <div class="flex h-full min-h-full w-full flex-col bg-gray-800 p-3">
+        <div class="flex h-full min-h-full w-full flex-col bg-gray-800 px-3">
           <div class="fixed right-3 top-3 z-40 hidden max-w-48 md:block"><ModelIndicator /></div>
+          <TelemetryConsent />
           {props.children}
         </div>
       </main>
@@ -149,17 +150,29 @@ export default function Dashboard(props: ParentProps<{ currentTab: string }>) {
 function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boolean; open: boolean; controls: string; onToggle: () => void }>) {
   return (
     <li>
-      <button type="button" aria-label="Projects" aria-expanded={props.open} aria-controls={props.controls}
-        title={props.compact ? "Projects" : undefined} onClick={props.onToggle}
-        class={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-sky-600 text-white" : "text-gray-300 hover:bg-gray-700"} ${props.compact ? "justify-center px-2" : "px-4"}`}>
+      <div class="projects-navigation-row relative">
+      <A href="/projects" aria-label="Projects" aria-current={props.active ? "page" : undefined}
+        title={props.compact ? "Projects" : undefined}
+        class={`relative flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-sky-600 text-white" : "text-gray-300 hover:bg-gray-700"} ${props.compact ? "justify-center px-2" : "pl-4 pr-10"}`}>
         <span class={`grid h-6 w-6 shrink-0 place-items-center rounded ${props.active ? "bg-sky-500/30 text-white" : "bg-gray-700 text-sky-300"}`}>
           <FiFolder size={17} stroke-width={2} aria-hidden="true" />
         </span>
         <Show when={!props.compact}>
           <span class="flex-1 text-left">Projects</span>
-          <Show when={props.open} fallback={<FiChevronRight size={14} aria-hidden="true" />}><FiChevronDown size={14} aria-hidden="true" /></Show>
         </Show>
-      </button>
+      </A>
+      <Show when={!props.compact}>
+        <button type="button" aria-label={props.open ? "Collapse projects" : "Expand projects"}
+          aria-expanded={props.open} aria-controls={props.controls} onClick={props.onToggle}
+          class="absolute left-0 top-0 grid h-full w-4 place-items-center rounded text-gray-400 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-400">
+          <Show when={props.open} fallback={<FiChevronRight size={14} aria-hidden="true" />}><FiChevronDown size={14} aria-hidden="true" /></Show>
+        </button>
+      </Show>
+      <A href="/projects/create" aria-label="Create project" title="Create project"
+        class={`projects-create-action absolute grid place-items-center rounded text-gray-300 hover:bg-gray-600 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-400 ${props.compact ? "right-0 top-0 h-5 w-5 bg-gray-800" : "right-1 top-1 h-8 w-8"}`}>
+        <FiPlus size={16} aria-hidden="true" />
+      </A>
+      </div>
       {props.children}
     </li>
   );

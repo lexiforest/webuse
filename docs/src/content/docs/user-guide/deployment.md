@@ -140,7 +140,7 @@ Node owns SQLite, schedules, and execution state. It starts one Python crawler p
 per active execution, so no long-running Python server is required.
 The launcher opens a browser and stores data in `~/.webuse`. Use
 `--no-open`, `--data-dir`, and `--port` to change these defaults.
-Working source lives in `workspaces/` beside the database; override this with
+New projects live in `~/webuse-projects/`; override this with
 `WEBUSE_WORKSPACE_DIR`. Jobs run directly from working files, with outputs in
 `executions/`; there are no source snapshots or copies per execution. Use Git for code history
 and back up SQLite separately.

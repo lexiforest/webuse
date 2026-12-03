@@ -5,7 +5,6 @@ import { FiDatabase, FiFileText } from "solid-icons/fi";
 import { Button } from "~/components/ui/button";
 import TableView from "~/components/TableView";
 import ValidationBadge from "~/components/ValidationBadge";
-import Layout from "~/layout/dashboard";
 
 type Execution = {
   id: number;
@@ -70,7 +69,7 @@ export default function Executions() {
   });
 
   return (
-    <Layout currentTab="executions">
+    <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 class="text-3xl font-bold text-sky-400">Executions</h1>
@@ -125,6 +124,6 @@ export default function Executions() {
           )}
         />
       </section>
-    </Layout>
+    </>
   );
 }

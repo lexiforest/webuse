@@ -64,8 +64,9 @@ The main reason is impersonation. Many targets care about TLS and HTTP
 fingerprints, not just headers. `curl_cffi` exposes those features while
 still giving webuse sync and async HTTP surfaces.
 
-In the future, we will also integrate [brimp](https://github.com/lexiforest/brimp),
-for a seamless JavaScript rendering pipeline.
+Harness also provides [`browser_fetch`](../../references/harness/#tools), using
+[brimp](https://github.com/lexiforest/brimp) with WebKit to inspect JavaScript-rendered
+pages. Crawlers continue to use their configured HTTP or browser code.
 
 ## How can I export JSON?
 

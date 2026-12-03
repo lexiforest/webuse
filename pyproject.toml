@@ -3,7 +3,7 @@ name = "webuse"
 version = "0.0.1"
 description = "A small scraping toolkit built around curl_cffi."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11.4"
 license = "MIT"
 authors = [{name = "lexiforest"}]
 keywords = ["scraping", "crawler", "http", "websocket", "curl-cffi"]
@@ -29,6 +29,7 @@ dependencies = [
   "aiosqlite>=0.22.1",
   "redis>=8.1.0",
   "jsonschema>=4.26",
+  "brimp>=0.1.4",
 ]
 
 [project.optional-dependencies]
@@ -50,7 +51,7 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-webuse = ["_ui/**/*", "_ui/public/.vite/*", "_docs/**/*.md", "_docs/*.md"]
+webuse = ["_ui/**/*", "_ui/public/.vite/*", "_docs/**/*.md", "_docs/*.md", "telemetry-schema.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

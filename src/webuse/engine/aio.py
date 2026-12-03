@@ -4,6 +4,9 @@ from contextlib import aclosing
 from typing import Any
 from urllib.robotparser import RobotFileParser
 
+from ..dedupe import RequestDedupeConfig
+from .request_record import effective_request
+from .window_state import AsyncSeenView, request_state
 from ..extract import aextract_response
 from ..extract.schema import compile_extraction
 from ..http import AsyncClient
@@ -42,7 +45,7 @@ async def acrawl(
     max_requests: int | None = None,
     concurrency: int = 10,
     per_domain: int | None = None,
-    dedupe: bool = True,
+    dedupe: bool | dict | RequestDedupeConfig = True,
     allowed_domains: set[str] | None = None,
     robots_txt: bool = False,
     user_agent: str = "webuse",
@@ -65,15 +68,15 @@ async def acrawl(
     result = CrawlResult(stats=CrawlStats())
     await signal_bus.asend("crawl_started", result=result)
     queue = request_queue if request_queue is not None else AsyncMemoryRequestQueue()
-    seen = request_seen if request_seen is not None else AsyncMemoryRequestSeen()
+    seen, history = request_state(dedupe, request_seen)
+    if history is not None:
+        seen = AsyncSeenView(history)
+    elif seen is None:
+        seen = AsyncMemoryRequestSeen()
     condition = asyncio.Condition()
     active = 0
     hasher = request_hasher or DefaultRequestHasher()
     owned_client = client is None
-    if owned_client:
-        client_options = dict(request_defaults or {})
-        client_options.setdefault("max_clients", concurrency)
-        client = AsyncClient(**client_options)
     follow_rules = follow if isinstance(follow, list) else [follow] if follow else []
     robots_cache: dict[str, RobotFileParser] = {}
     robots_locks: dict[str, asyncio.Lock] = {}
@@ -100,7 +103,9 @@ async def acrawl(
         if not classify_request(request, page_type_patterns):
             await skip_request(request, "rules")
             return False
-        if dedupe and await seen.contains(hasher.hash(request)):
+        if dedupe is not False and await seen.contains(
+            hasher.hash(effective_request(request, request_defaults))
+        ):
             await skip_request(request, "duplicate")
             return False
         await queue.put(request)
@@ -158,15 +163,29 @@ async def acrawl(
             if request is None:
                 return
             request_after_downloader = True
+            claimed_hash = None
+            success = False
             try:
                 request.url = normalize_url(request.url)
                 if not classify_request(request, page_type_patterns):
                     await skip_request(request, "rules")
                     await state_signal()
                     continue
-                request_hash = hasher.hash(request)
-                is_new = await seen.add(request_hash)
-                if dedupe and not is_new:
+                request_hash = (
+                    hasher.hash(effective_request(request, request_defaults))
+                    if dedupe is not False
+                    else str(id(request))
+                )
+                is_new = (
+                    history.begin(
+                        request_hash, effective_request(request, request_defaults)
+                    )
+                    if history is not None
+                    else await seen.add(request_hash)
+                )
+                if history is not None and is_new:
+                    claimed_hash = request_hash
+                if dedupe is not False and not is_new:
                     await skip_request(request, "duplicate")
                     continue
                 await state_signal()
@@ -304,6 +323,7 @@ async def acrawl(
                         break
                     if await enqueue(next_request, "follow"):
                         result.stats.followed_links += 1
+                success = getattr(response, "status_code", 200) < 400
             except IgnoreRequest:
                 result.stats.skipped_ignored += 1
                 logger.info(
@@ -353,12 +373,18 @@ async def acrawl(
                 if on_error:
                     await maybe_await(on_error(exc, request))
             finally:
+                if history is not None and claimed_hash is not None:
+                    history.finish(claimed_hash, success)
                 async with condition:
                     active -= 1
                     condition.notify_all()
 
     workers = []
     try:
+        if owned_client:
+            client_options = dict(request_defaults or {})
+            client_options.setdefault("max_clients", concurrency)
+            client = AsyncClient(**client_options)
         await state_signal("state_loaded")
         for seed in coerce_requests(seeds):
             await enqueue(seed, "start")
@@ -378,7 +404,9 @@ async def acrawl(
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        if owned_client:
+        if history is not None:
+            history.close()
+        if owned_client and client is not None:
             await client.__aexit__(None, None, None)
         await signal_bus.asend(
             "crawl_finished", result=result, reason=result.close_reason or "finished"

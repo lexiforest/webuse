@@ -8,7 +8,13 @@ const outputDir = resolve("node_modules/.cache/webuse");
 const output = resolve(outputDir, "orchestrator-smoke.mjs");
 const peerOutput = resolve(outputDir, "orchestrator-peer.mjs");
 const assistantOutput = resolve(outputDir, "assistant-smoke.mjs");
+const threadsOutput = resolve(outputDir, "threads-smoke.mjs");
+const homeOutput = resolve(outputDir, "home-smoke.mjs");
+const monitorOutput = resolve(outputDir, "monitor-smoke.mjs");
 const budgetOutput = resolve(outputDir, "assistant-budget-smoke.mjs");
+const codemodeOutput = resolve(outputDir, "codemode-smoke.mjs");
+const browserOutput = resolve(outputDir, "browser-fetch-smoke.mjs");
+const telemetryOutput = resolve(outputDir, "telemetry-smoke.mjs");
 const workspaceOutput = resolve(outputDir, "workspace-smoke.mjs");
 const shutdownOutput = resolve(outputDir, "shutdown-worker.mjs");
 const featuresOutput = resolve(outputDir, "features-smoke.mjs");
@@ -16,13 +22,26 @@ const modelConfigOutput = resolve(outputDir, "model-config-smoke.mjs");
 const modelLimitsOutput = resolve(outputDir, "model-limits-smoke.mjs");
 const projectModelOutput = resolve(outputDir, "project-model-smoke.mjs");
 const monitoringOutput = resolve(outputDir, "monitoring-smoke.mjs");
+const mentionsOutput = resolve(outputDir, "file-mentions-smoke.mjs");
+const graphOutput = resolve(outputDir, "project-graph-smoke.mjs");
+const highlightOutput = resolve(outputDir, "highlight-code-smoke.mjs");
 process.env.WEBUSE_DB_PATH = `${prefix}.sqlite`;
+process.env.WEBUSE_TELEMETRY = "0";
 process.env.WEBUSE_WORK_DIR = `${prefix}-executions`;
 process.env.WEBUSE_WORKSPACE_DIR = `${prefix}-workspaces`;
 process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "where" : "/usr/bin/false";
 
 await mkdir(outputDir, { recursive: true });
 try {
+  await build({ entryPoints: ["tests/file-mentions-smoke.ts"], outfile: mentionsOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${mentionsOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/project-graph-smoke.ts"], outfile: graphOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${graphOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/telemetry-smoke.ts"], outfile: telemetryOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${telemetryOutput}?run=${Date.now()}`);
+  await import("./migrate-workspaces-smoke.mjs");
+  await build({ entryPoints: ["tests/highlight-code-smoke.ts"], outfile: highlightOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${highlightOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/project-model-smoke.ts"], outfile: projectModelOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${projectModelOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/monitoring-smoke.ts"], outfile: monitoringOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
@@ -40,8 +59,18 @@ try {
   await import(`${modelLimitsOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/assistant-smoke.ts"], outfile: assistantOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${assistantOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/threads-smoke.ts"], outfile: threadsOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${threadsOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/home-smoke.ts"], outfile: homeOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${homeOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/monitor-smoke.ts"], outfile: monitorOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${monitorOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/assistant-budget-smoke.ts"], outfile: budgetOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${budgetOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/codemode-smoke.ts"], outfile: codemodeOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${codemodeOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/browser-fetch-smoke.ts"], outfile: browserOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${browserOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/shutdown-worker.ts"], outfile: shutdownOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await testShutdown(shutdownOutput);
 } finally {
@@ -55,6 +84,12 @@ try {
     rm(peerOutput, { force: true }),
     rm(assistantOutput, { force: true }),
     rm(budgetOutput, { force: true }),
+    rm(codemodeOutput, { force: true }),
+    rm(browserOutput, { force: true }),
+    rm(telemetryOutput, { force: true }),
+    rm(threadsOutput, { force: true }),
+    rm(homeOutput, { force: true }),
+    rm(monitorOutput, { force: true }),
     rm(workspaceOutput, { force: true }),
     rm(shutdownOutput, { force: true }),
     rm(featuresOutput, { force: true }),
@@ -62,5 +97,8 @@ try {
     rm(modelLimitsOutput, { force: true }),
     rm(projectModelOutput, { force: true }),
     rm(monitoringOutput, { force: true }),
+    rm(highlightOutput, { force: true }),
+    rm(graphOutput, { force: true }),
+    rm(mentionsOutput, { force: true }),
   ]);
 }

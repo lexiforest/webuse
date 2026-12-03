@@ -1,6 +1,8 @@
-import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js";
-import { parse as parseYaml } from "yaml";
-import { visualSpiders } from "~/lib/project-config";
+import { Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { Button } from "~/components/ui/button";
+import { FiMaximize, FiMinus, FiPlus } from "solid-icons/fi";
+import type { PythonAnalysis } from "~/lib/python-analysis";
+import { projectGraph, type VisualGraph, type VisualNode, type VisualNodeKind } from "~/lib/project-graph";
 
 type ProjectFile = {
   path: string;
@@ -12,353 +14,9 @@ type ProjectVisualProps = {
   target: string;
 };
 
-type VisualNodeKind = "start" | "follow" | "extract" | "item" | "database" | "route" | "python" | "note";
-
-type VisualNode = {
-  id: string;
-  label: string;
-  detail?: string;
-  kind: VisualNodeKind;
-};
-
-type VisualEdge = {
-  from: string;
-  to: string;
-  label?: string;
-};
-
-type VisualGraph = {
-  nodes: VisualNode[];
-  edges: VisualEdge[];
-  notes: string[];
-};
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function asList(value: unknown): unknown[] {
-  if (Array.isArray(value)) {
-    return value;
-  }
-  return value === undefined || value === null || value === "" ? [] : [value];
-}
-
-function scalar(value: unknown) {
-  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
-    ? String(value)
-    : "";
-}
-
-function truncate(value: string, max = 52) {
-  return value.length > max ? `${value.slice(0, max - 1)}...` : value;
-}
-
-function node(
-  id: string,
-  label: string,
-  detail: string | undefined,
-  kind: VisualNodeKind,
-): VisualNode {
-  return {
-    id,
-    label,
-    detail,
-    kind,
-  };
-}
-
-function followSelector(rule: Record<string, unknown>) {
-  if (typeof rule.css === "string") {
-    return `css: ${rule.css}`;
-  }
-  if (typeof rule.llm === "string") return `llm: ${rule.llm}`;
-  return "follow rule";
-}
-
-function extractFieldNames(extract: Record<string, unknown>) {
-  const fields = asRecord(extract.fields);
-  return Object.keys(fields);
-}
-
-function itemExtractors(extract: Record<string, unknown>) {
-  return Object.entries(extract)
-    .map(([name, value]) => ({ name, spec: asRecord(value) }))
-    .filter(item => Object.keys(item.spec).length > 0);
-}
-
-function yamlGraph(files: ProjectFile[], target: string): VisualGraph | undefined {
-  const configFile = files.find(file => file.path === "webuse.yaml" || file.path === "webuse.yml");
-  if (!configFile) {
-    return undefined;
-  }
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = asRecord(parseYaml(configFile.content));
-  } catch (error) {
-    return graph(
-      [node("yaml-error", "YAML parse error", error instanceof Error ? error.message : "Invalid YAML", "note")],
-      [],
-      ["Fix webuse.yaml to render the workflow graph."],
-    );
-  }
-  const { spiders, notes } = visualSpiders(parsed, files);
-  if (Object.keys(asRecord(parsed.spiders)).length > 0 && spiders.length === 0) {
-    const python = pythonGraph(files, target);
-    if (python) { python.notes.push(...notes); return python; }
-    return graph(
-      [node("external", "External spiders", "Use referenced Python or YAML spider files", "note")],
-      [],
-      notes,
-    );
-  }
-
-  const nodes: VisualNode[] = [];
-  const edges: VisualEdge[] = [];
-
-  spiders.forEach(({ name: spiderName, config: spiderConfig }, spiderIndex) => {
-    const startUrls = asList(spiderConfig.start_urls).map(scalar).filter(Boolean);
-    const starts = startUrls.length > 0 ? startUrls : target ? [target] : ["start"];
-    const pages = asRecord(spiderConfig.pages);
-    const prefix = `${spiderIndex}-${spiderName.replace(/[^a-zA-Z0-9]/g, "-")}`;
-
-    if (Array.isArray(spiderConfig.allowed_domains)) {
-      notes.push(`${spiderName}.allowed_domains: ${spiderConfig.allowed_domains.map(scalar).filter(Boolean).join(", ")}`);
-    }
-    if (spiderConfig.max_depth !== undefined) {
-      notes.push(`${spiderName}.max_depth: ${scalar(spiderConfig.max_depth)}`);
-    }
-    if (spiderConfig.max_requests !== undefined) {
-      notes.push(`${spiderName}.max_requests: ${scalar(spiderConfig.max_requests)}`);
-    }
-
-    starts.forEach((url, index) => {
-      nodes.push(node(`start-${prefix}-${index}`, `Start: ${spiderName}`, truncate(url), "start"));
-    });
-
-    Object.entries(pages).forEach(([pageType, rawPage], pageIndex) => {
-      const page = asRecord(rawPage);
-      const sourceId = pageType === "default" ? undefined : `page-${prefix}-${pageType}`;
-      if (sourceId) {
-        nodes.push(node(sourceId, `Page: ${pageType}`, spiderName, "route"));
-      }
-      const sourceNodes = sourceId ? [sourceId] : starts.map((_, startIndex) => `start-${prefix}-${startIndex}`);
-
-      asList(page.follow).map(asRecord).forEach((rule, ruleIndex) => {
-        const followId = `follow-${prefix}-${pageIndex}-${ruleIndex}`;
-        const targetPageType = scalar(rule.page_type) || "page";
-        const pageId = `page-${prefix}-${targetPageType}`;
-        nodes.push(node(followId, "Follow", followSelector(rule), "follow"));
-        nodes.push(
-          node(
-            pageId,
-            `Page: ${targetPageType}`,
-            rule.same_domain ? "same domain" : spiderName,
-            "route",
-          ),
-        );
-        sourceNodes.forEach(source => edges.push({ from: source, to: followId }));
-        edges.push({ from: followId, to: pageId, label: scalar(rule.attr) || "href" });
-      });
-
-      itemExtractors(asRecord(page.extract)).forEach((item, itemIndex) => {
-        const extractId = `extract-${prefix}-${pageIndex}-${itemIndex}`;
-        const itemId = `item-${prefix}-${pageIndex}-${itemIndex}`;
-        const fields = extractFieldNames(item.spec);
-        nodes.push(
-          node(
-            extractId,
-            `Extract: ${pageType}`,
-            item.spec.item_css ? `item_css: ${scalar(item.spec.item_css)}` : "document",
-            "extract",
-          ),
-        );
-        nodes.push(
-          node(
-            itemId,
-            `Item: ${item.name}`,
-            fields.length > 0 ? fields.join(", ") : "configured fields",
-            "item",
-          ),
-        );
-        sourceNodes.forEach(source => edges.push({ from: source, to: extractId }));
-        edges.push({ from: extractId, to: itemId });
-      });
-    });
-  });
-
-  return graph(nodes, edges, notes);
-}
-
-function stringListFromAssignment(content: string, name: string) {
-  const match = content.match(new RegExp(`\\b${name}\\s*=\\s*(\\[[\\s\\S]*?\\]|["'][^"']+["'])`));
-  if (!match) {
-    return [];
-  }
-  return [...match[1].matchAll(/["']([^"']+)["']/g)].map(item => item[1]);
-}
-
-function methodBlocks(content: string) {
-  const lines = content.split("\n");
-  const blocks: Array<{ name: string; body: string }> = [];
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].match(/^(\s*)def\s+(parse\w*)\s*\(/);
-    if (!match) {
-      continue;
-    }
-    const indent = match[1].length;
-    const body: string[] = [];
-    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
-      const line = lines[cursor];
-      if (line.trim() && line.search(/\S/) <= indent) {
-        break;
-      }
-      body.push(line);
-    }
-    blocks.push({ name: match[2], body: body.join("\n") });
-  }
-
-  return blocks;
-}
-
-function routeEntries(content: string) {
-  const routes = new Map<string, string>();
-  const match = content.match(/\broutes\s*=\s*\{([\s\S]*?)\}/);
-  if (!match) {
-    return routes;
-  }
-  for (const entry of match[1].matchAll(/["']([^"']+)["']\s*:\s*([A-Za-z_]\w*)/g)) {
-    routes.set(entry[1], entry[2]);
-  }
-  return routes;
-}
-
-function requestPageTypes(body: string) {
-  const pageTypes = new Set<string>();
-  for (const match of body.matchAll(/page_type\s*=\s*["']([^"']+)["']/g)) {
-    pageTypes.add(match[1]);
-  }
-  if (/yield\s+.*(?:RequestOptions|CrawlRequest|response\.request|response\.follow)\s*\(/.test(body) && pageTypes.size === 0) {
-    pageTypes.add("default");
-  }
-  return [...pageTypes];
-}
-
-function itemOutputs(body: string) {
-  const outputs = new Set<string>();
-  for (const block of body.matchAll(/yield\s+\{([\s\S]*?)\}/g)) {
-    const fields = [...block[1].matchAll(/["']([^"']+)["']\s*:/g)].map(match => match[1]);
-    outputs.add(fields.length > 0 ? fields.join(", ") : "dict item");
-  }
-  for (const call of body.matchAll(/yield\s+([A-Z][A-Za-z0-9_]*)\s*\(/g)) {
-    if (!/(?:Request|Options)$/.test(call[1])) {
-      outputs.add(call[1]);
-    }
-  }
-  return [...outputs];
-}
-
-function pythonGraph(files: ProjectFile[], target: string): VisualGraph | undefined {
-  const pythonFiles = files.filter(file => file.path.endsWith(".py"));
-  if (pythonFiles.length === 0) {
-    return undefined;
-  }
-
-  const content = pythonFiles.map(file => `# ${file.path}\n${file.content}`).join("\n\n");
-  const starts = stringListFromAssignment(content, "start_urls");
-  const routes = routeEntries(content);
-  const methods = methodBlocks(content);
-  const notes: string[] = ["Python graph is inferred statically from spider attributes and parse_* methods."];
-  const allowedDomains = stringListFromAssignment(content, "allowed_domains");
-  if (allowedDomains.length > 0) {
-    notes.push(`allowed_domains: ${allowedDomains.join(", ")}`);
-  }
-  const maxDepth = content.match(/\bmax_depth\s*=\s*([0-9]+)/);
-  if (maxDepth) {
-    notes.push(`max_depth: ${maxDepth[1]}`);
-  }
-
-  const nodes: VisualNode[] = [];
-  const edges: VisualEdge[] = [];
-  const startValues = starts.length > 0 ? starts : target ? [target] : ["Spider.start()"];
-  startValues.forEach((url, index) => {
-    nodes.push(node(`start-${index}`, "Start URL", truncate(url), "start"));
-  });
-
-  const parseMethods = methods.length > 0 ? methods : [{ name: "parse", body: "" }];
-  parseMethods.forEach(method => {
-    const parseId = `parse-${method.name}`;
-    nodes.push(node(parseId, method.name, "Python parse method", "python"));
-    if (method.name === "parse") {
-      startValues.forEach((_, startIndex) => edges.push({ from: `start-${startIndex}`, to: parseId }));
-    }
-
-    const pageTypes = requestPageTypes(method.body);
-    pageTypes.forEach(pageType => {
-      const targetMethod = routes.get(pageType) ?? `parse_${pageType}`;
-      const routeId = `route-${method.name}-${pageType}`;
-      nodes.push(node(routeId, `Request: ${pageType}`, targetMethod, "route"));
-      edges.push({ from: parseId, to: routeId, label: "yield request" });
-    });
-
-    itemOutputs(method.body).forEach((fields, itemIndex) => {
-      const itemId = `item-${method.name}-${itemIndex}`;
-      nodes.push(node(itemId, "Item", fields, "item"));
-      edges.push({ from: parseId, to: itemId, label: "yield item" });
-    });
-  });
-
-  if (!content.includes("yield") && methods.length > 0) {
-    notes.push("No yielded requests or items were detected in parse methods.");
-  }
-
-  return graph(nodes, edges, notes);
-}
-
-function graph(nodes: VisualNode[], edges: VisualEdge[], notes: string[]): VisualGraph {
-  if (nodes.length === 0) {
-    nodes.push(node("empty", "No workflow detected", "Add webuse.yaml or a Python spider", "note"));
-  }
-  addDatabaseNode(nodes, edges);
-  return { nodes, edges, notes };
-}
-
-function addDatabaseNode(nodes: VisualNode[], edges: VisualEdge[]) {
-  const itemNodes = nodes.filter(item => item.kind === "item");
-  if (itemNodes.length === 0 || nodes.some(item => item.kind === "database")) {
-    return;
-  }
-  const database = node("database", "Database", "items", "database");
-  nodes.push(database);
-  for (const item of itemNodes) {
-    edges.push({ from: item.id, to: database.id, label: "store" });
-  }
-}
-
-const mermaidShapes: Record<VisualNodeKind, string> = {
-  start: "flag",
-  follow: "doc",
-  extract: "tri",
-  item: "lin-rect",
-  database: "database",
-  route: "doc",
-  python: "tag-doc",
-  note: "brace",
-};
-
-const mermaidClasses: Record<VisualNodeKind, string> = {
-  start: "startNode",
-  follow: "followNode",
-  extract: "extractNode",
-  item: "itemNode",
-  database: "databaseNode",
-  route: "routeNode",
-  python: "pythonNode",
-  note: "noteNode",
+const nodeIcons: Record<VisualNodeKind, string> = {
+  start: "▶", follow: "↗", extract: "≡", item: "{}",
+  database: "▤", pipeline: "⇢", route: "⑂", python: "›_", note: "!",
 };
 
 let mermaidRenderCounter = 0;
@@ -373,7 +31,8 @@ function htmlEscape(value: string) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function quotedMermaid(value: string) {
@@ -387,38 +46,38 @@ function quotedMermaid(value: string) {
 }
 
 function nodeLabel(item: VisualNode) {
-  return item.detail ? `${item.label}<br/>${truncate(item.detail, 70)}` : item.label;
+  const label = htmlEscape(item.label.replace(/\s+/g, " "));
+  const detail = item.detail ? `<span class='workflow-node-detail'>${htmlEscape(item.detail.replace(/\s+/g, " "))}</span>` : "";
+  const entries = item.seedUrls?.length ? item.seedUrls : item.items;
+  const listTitle = item.seedUrls?.length ? "Seed URLs" : item.kind === "pipeline" ? "Source items" : "Items";
+  const items = entries?.length
+    ? `<span class='workflow-node-detail'>${listTitle}:</span><ul class='workflow-node-items'>${entries.map(name => `<li>${htmlEscape(name)}</li>`).join("")}</ul>`
+    : "";
+  return `<div class='workflow-card-label'><span class='workflow-node-icon'>${nodeIcons[item.kind]}</span><div class='workflow-node-copy'><span class='workflow-node-title'>${label}</span>${detail}${items}</div></div>`;
 }
 
 function edgeLabel(label: string | undefined) {
   if (!label) {
-    return "-->";
+    return "---";
   }
-  return `-- ${quotedMermaid(label)} -->`;
+  return `-- ${quotedMermaid(label)} ---`;
 }
 
 function mermaidDefinition(visual: VisualGraph) {
-  const lines = [
-    "flowchart LR",
-    "  classDef startNode fill:#075985,stroke:#38bdf8,color:#f8fafc;",
-    "  classDef followNode fill:#365314,stroke:#84cc16,color:#f8fafc;",
-    "  classDef extractNode fill:#581c87,stroke:#c084fc,color:#f8fafc;",
-    "  classDef itemNode fill:#064e3b,stroke:#34d399,color:#f8fafc;",
-    "  classDef databaseNode fill:#0f172a,stroke:#38bdf8,color:#f8fafc;",
-    "  classDef routeNode fill:#1f2937,stroke:#94a3b8,color:#f8fafc;",
-    "  classDef pythonNode fill:#1f2937,stroke:#94a3b8,color:#f8fafc;",
-    "  classDef noteNode fill:#422006,stroke:#f59e0b,color:#f8fafc;",
-  ];
+  const lines = ["flowchart LR"];
 
   for (const item of visual.nodes) {
     lines.push(
-      `  ${mermaidId(item.id)}@{ shape: ${mermaidShapes[item.kind]}, label: ${quotedMermaid(nodeLabel(item))} }`,
+      `  ${mermaidId(item.id)}[${JSON.stringify(nodeLabel(item))}]`,
     );
-    lines.push(`  class ${mermaidId(item.id)} ${mermaidClasses[item.kind]};`);
   }
 
-  for (const edge of visual.edges) {
+  for (const [index, edge] of visual.edges.entries()) {
     lines.push(`  ${mermaidId(edge.from)} ${edgeLabel(edge.label)} ${mermaidId(edge.to)}`);
+    const destination = visual.nodes.find(node => node.id === edge.to);
+    const color = edge.label === "follow" ? "#0969da"
+      : destination?.kind === "item" || destination?.kind === "pipeline" ? "#1a7f37" : undefined;
+    if (color) lines.push(`  linkStyle ${index} stroke:${color}`);
   }
 
   return lines.join("\n");
@@ -431,17 +90,23 @@ async function loadMermaid() {
       securityLevel: "strict",
       theme: "base",
       flowchart: {
-        curve: "basis",
+        curve: "bumpX",
         htmlLabels: true,
-        nodeSpacing: 24,
-        rankSpacing: 42,
+        nodeSpacing: 36,
+        rankSpacing: 80,
+        padding: 0,
+        wrappingWidth: 240,
+        useMaxWidth: false,
       },
       themeVariables: {
-        background: "#0f172a",
+        background: "#f6f8fa",
         fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
-        fontSize: "12px",
-        lineColor: "#64748b",
-        primaryTextColor: "#f8fafc",
+        fontSize: "14px",
+        lineColor: "#d1d9e0",
+        primaryColor: "#ffffff",
+        primaryBorderColor: "#d1d9e0",
+        primaryTextColor: "#1f2328",
+        edgeLabelBackground: "#f6f8fa",
       },
     });
     return module.default;
@@ -449,36 +114,161 @@ async function loadMermaid() {
   return mermaidPromise;
 }
 
+function decorateGraph(svg: string, visual: VisualGraph) {
+  // Mermaid's strict renderer returns sanitized SVG with HTML labels. Parse it
+  // as HTML so entities and line breaks in labels keep their HTML semantics.
+  const template = document.createElement("template");
+  template.innerHTML = svg;
+  const root = template.content.querySelector("svg")!;
+  const [, , width, height] = root.getAttribute("viewBox")!.split(/\s+/).map(Number);
+  type Point = { x: number; y: number };
+  const ports = new Map<string, { from: Point; to: Point }>();
+  for (const element of root.querySelectorAll("g.node")) {
+    const item = visual.nodes.find(item => element.id.includes(`flowchart-${mermaidId(item.id)}-`));
+    const rect = element.querySelector("rect");
+    if (!item || !rect) continue;
+    rect.setAttribute("rx", "6");
+    const position = element.getAttribute("transform")?.match(/translate\(\s*([-\d.]+)[,\s]+([-\d.]+)\s*\)/);
+    if (position) {
+      const x = Number(position[1]), y = Number(position[2]);
+      ports.set(item.id, { from: { x: x + Number(rect.getAttribute("width")) / 2, y }, to: { x: x - Number(rect.getAttribute("width")) / 2, y } });
+    }
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = item.docstring
+      ? `${item.label}\n\n${item.docstring}`
+      : [item.label, item.detail, ...(item.seedUrls ?? item.items ?? []).map(name => `• ${name}`)].filter(Boolean).join("\n");
+    element.prepend(title);
+    element.querySelector(".workflow-card-label")?.setAttribute("title", title.textContent);
+    for (const side of ["from", "to"] as const) {
+      if (!visual.edges.some(edge => edge[side] === item.id)) continue;
+      const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dot.setAttribute("class", "workflow-port");
+      dot.setAttribute("cx", String(Number(rect.getAttribute("x")) + (side === "from" ? Number(rect.getAttribute("width")) : 0)));
+      dot.setAttribute("cy", String(Number(rect.getAttribute("y")) + Number(rect.getAttribute("height")) / 2));
+      dot.setAttribute("r", "4.5");
+      element.append(dot);
+    }
+  }
+  // Keep Mermaid's routing waypoints, but attach links to the card's ports.
+  // Its default rectangle intersection attaches branches to the top/bottom.
+  for (const path of root.querySelectorAll("path.flowchart-link")) {
+    const edge = visual.edges.find(edge => path.getAttribute("data-id")?.startsWith(`L_${mermaidId(edge.from)}_${mermaidId(edge.to)}_`));
+    const encoded = path.getAttribute("data-points");
+    if (!edge || !encoded) continue;
+    const from = ports.get(edge.from)?.from, to = ports.get(edge.to)?.to;
+    if (!from || !to) continue;
+    const points: Point[] = JSON.parse(atob(encoded));
+    points[0] = from;
+    points[points.length - 1] = to;
+    const segments = points.slice(1).map((point, index) => {
+      const previous = points[index], middle = (previous.x + point.x) / 2;
+      return `C${middle},${previous.y} ${middle},${point.y} ${point.x},${point.y}`;
+    });
+    path.setAttribute("d", `M${from.x},${from.y} ${segments.join(" ")}`);
+  }
+  root.setAttribute("width", String(width));
+  root.setAttribute("height", String(height));
+  root.removeAttribute("style");
+  return { svg: root.outerHTML, width, height };
+}
+
 export default function ProjectVisual(props: ProjectVisualProps) {
   const [mounted, setMounted] = createSignal(false);
   const [renderedSvg, setRenderedSvg] = createSignal("");
   const [renderError, setRenderError] = createSignal("");
+  const [graphSize, setGraphSize] = createSignal({ width: 1, height: 1 });
+  const [viewportSize, setViewportSize] = createSignal({ width: 1, height: 1 });
+  const [manualZoom, setManualZoom] = createSignal<number | undefined>(1);
+  const [dragging, setDragging] = createSignal(false);
+  let viewport!: HTMLDivElement;
   let renderVersion = 0;
+  let drag: { pointerId: number; x: number; y: number } | undefined;
 
+  const startDrag = (event: PointerEvent) => {
+    // Touch keeps native scrolling and pinch gestures.
+    if (event.pointerType !== "mouse" || event.button !== 0 || !event.isPrimary) return;
+    const bounds = viewport.getBoundingClientRect();
+    if (event.clientX >= bounds.left + viewport.clientWidth || event.clientY >= bounds.top + viewport.clientHeight) return;
+    event.preventDefault();
+    viewport.focus({ preventScroll: true });
+    viewport.setPointerCapture(event.pointerId);
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    setDragging(true);
+  };
+  const moveDrag = (event: PointerEvent) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    viewport.scrollBy(drag.x - event.clientX, drag.y - event.clientY);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  };
+  const stopDrag = (event: PointerEvent) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag = undefined;
+    setDragging(false);
+    if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+  };
+
+  const [analysis, setAnalysis] = createSignal<PythonAnalysis>({});
+  const [analysisError, setAnalysisError] = createSignal("");
+  const [analyzing, setAnalyzing] = createSignal(false);
+  createEffect(() => {
+    const files = props.files.filter(file => file.path.endsWith(".py"));
+    const controller = new AbortController();
+    setAnalysis({});
+    setAnalysisError("");
+    setAnalyzing(files.length > 0);
+    const timer = setTimeout(async () => {
+      if (!files.length) return;
+      try {
+        const response = await fetch("/api/project-analysis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files }), signal: controller.signal });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Python analysis failed.");
+        if (!controller.signal.aborted) setAnalysis(result.analysis);
+      } catch (error) {
+        if (!controller.signal.aborted) setAnalysisError(error instanceof Error ? error.message : "Python analysis failed.");
+      } finally {
+        if (!controller.signal.aborted) setAnalyzing(false);
+      }
+    }, 200);
+    onCleanup(() => { clearTimeout(timer); controller.abort(); });
+  });
   const visual = createMemo(() => {
-    return yamlGraph(props.files, props.target) ?? pythonGraph(props.files, props.target) ?? graph([], [], []);
+    const result = projectGraph(props.files, props.target, analysis());
+    if (analysisError()) result.notes.push(analysisError());
+    return result;
   });
 
   const definition = createMemo(() => mermaidDefinition(visual()));
+  const zoom = createMemo(() => manualZoom() ?? Math.min(1, Math.max(0.05,
+    Math.min((viewportSize().width - 64) / graphSize().width, (viewportSize().height - 64) / graphSize().height))));
+  const changeZoom = (delta: number) => setManualZoom(Math.max(0.2, Math.min(2, Math.round((zoom() + delta) * 100) / 100)));
 
-  onMount(() => setMounted(true));
+  onMount(() => {
+    const observer = new ResizeObserver(() => setViewportSize({ width: viewport.clientWidth, height: viewport.clientHeight }));
+    observer.observe(viewport);
+    onCleanup(() => observer.disconnect());
+    setMounted(true);
+  });
+  onCleanup(() => { renderVersion++; });
 
   createEffect(() => {
-    if (!mounted()) {
+    if (!mounted() || analyzing()) {
       return;
     }
 
     const source = definition();
+    const data = visual();
     const renderId = `project-visual-${Date.now()}-${mermaidRenderCounter++}`;
     const currentRender = ++renderVersion;
     setRenderError("");
-    setRenderedSvg("");
 
     void loadMermaid()
       .then(mermaid => mermaid.render(renderId, source))
       .then(result => {
         if (currentRender === renderVersion) {
-          setRenderedSvg(result.svg);
+          const decorated = decorateGraph(result.svg, data);
+          setGraphSize({ width: decorated.width, height: decorated.height });
+          setRenderedSvg(decorated.svg);
         }
       })
       .catch(error => {
@@ -491,18 +281,28 @@ export default function ProjectVisual(props: ProjectVisualProps) {
   return (
     <div class="project-visual">
       <div class="project-visual-canvas">
-        <Show when={renderedSvg()} fallback={<div class="project-visual-loading">Rendering workflow...</div>}>
-          <div class="project-visual-mermaid" role="img" aria-label="Project workflow graph" innerHTML={renderedSvg()} />
-        </Show>
-        <Show when={renderError()}>
-          <div class="project-visual-error">{renderError()}</div>
-        </Show>
-      </div>
-      <Show when={visual().notes.length > 0}>
-        <div class="project-visual-notes">
-          <For each={visual().notes}>{note => <div>{note}</div>}</For>
+        <div class="project-visual-heading">
+          <div>
+            <h2>Crawler workflow</h2>
+            <p>{analyzing() ? "Analyzing Python source…" : "Seeds → page handlers → items → pipelines"}</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" disabled title="LLM-generated workflow is not implemented yet">LLM workflow · TODO</Button>
         </div>
-      </Show>
+        <div ref={viewport} class="project-visual-viewport" classList={{ "is-dragging": dragging() }} tabindex="0" role="region" aria-label="Crawler workflow canvas"
+          onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
+          <Show when={!renderError()} fallback={<div class="project-visual-error" role="alert">{renderError()}</div>}>
+            <Show when={renderedSvg()} fallback={<div class="project-visual-loading">Rendering workflow...</div>}>
+              <div class="project-visual-mermaid" role="img" aria-label="Project workflow graph" style={{ width: `${graphSize().width * zoom()}px`, height: `${graphSize().height * zoom()}px` }} innerHTML={renderedSvg()} />
+            </Show>
+          </Show>
+        </div>
+        <div class="project-visual-controls" role="group" aria-label="Workflow zoom">
+          <button type="button" title="Fit workflow" aria-label="Fit workflow" onClick={() => { setManualZoom(undefined); viewport.scrollTo(0, 0); }}><FiMaximize /></button>
+          <button type="button" title="Zoom out" aria-label="Zoom out" disabled={zoom() <= 0.2} onClick={() => changeZoom(-0.15)}><FiMinus /></button>
+          <output aria-live="polite">{Math.round(zoom() * 100)}%</output>
+          <button type="button" title="Zoom in" aria-label="Zoom in" disabled={zoom() >= 2} onClick={() => changeZoom(0.15)}><FiPlus /></button>
+        </div>
+      </div>
     </div>
   );
 }

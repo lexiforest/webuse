@@ -58,6 +58,7 @@ Configure item processing in each spider's `pipelines` section, or its
 Python `pipelines` attribute.
 """,
         ".gitignore": """.webuse/
+state/
 selectors.json
 output.jsonl
 *.sqlite

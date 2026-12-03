@@ -93,7 +93,6 @@ export default function Logs() {
 
   return (
     <ExecutionViewerLayout
-      currentTab="logs"
       title="Logs"
       description="Stdout and stderr from active executions"
       executions={executions}

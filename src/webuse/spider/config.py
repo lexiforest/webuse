@@ -3,6 +3,7 @@ from typing import Any
 
 from pydantic import ConfigDict, Field, field_validator
 
+from ..dedupe import RequestDedupeConfig
 from ..agent import AgentLimits
 from ..extract.schema import ExtractionRules
 from ..models import WebuseModel
@@ -33,7 +34,7 @@ class SpiderConfig(WebuseModel):
     max_requests: int | None = None
     concurrency: int | None = Field(default=None, ge=1)
     per_domain: int | None = Field(default=None, ge=1)
-    dedupe: bool | None = None
+    dedupe: bool | RequestDedupeConfig | None = None
     robots_txt: bool | None = None
     user_agent: str | None = None
     allowed_domains: Any = None
@@ -52,7 +53,7 @@ class EffectiveSpiderSettings(WebuseModel):
     max_requests: int | None = None
     concurrency: int = Field(default=10, ge=1)
     per_domain: int | None = Field(default=None, ge=1)
-    dedupe: bool = True
+    dedupe: bool | RequestDedupeConfig = True
     robots_txt: bool = False
     user_agent: str = "webuse"
     allowed_domains: Any = None
@@ -70,7 +71,6 @@ class EffectiveAgenticSettings(EffectiveSpiderSettings):
         if not value.strip():
             raise ValueError("goal must not be blank")
         return value
-
 
 
 __all__ = ["EffectiveSpiderSettings", "ProjectConfig", "SpiderConfig"]

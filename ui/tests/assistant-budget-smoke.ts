@@ -15,8 +15,9 @@ const originalPython = process.env.WEBUSE_PYTHON_COMMAND;
 let mode: "many" | "batch" | "slow" | "idle" | "resume" = "many";
 let requests = 0;
 const settings = (harness = {}) => ({ llm: { model: "budget-test", contextWindow: "131072", maxOutputTokens: "8192", baseUrl: "http://budget.invalid/v1", apiKey: "test" }, harness });
+let projectNumber = 0;
 const project = () => {
-  const value = store.createHarnessProject("Test assistant turn budgets");
+  const value = store.createHarnessProject(`Test assistant turn budgets ${++projectNumber}`);
   return { projectId: value.id, sessionId: store.getOrCreateSession(value.id)!.id, message: "Work on the crawler" };
 };
 const tool = (id: string, name: string, args: unknown, index = 0) => ({ index, id, type: "function", function: { name, arguments: JSON.stringify(args) } });
@@ -48,15 +49,19 @@ globalThis.fetch = async (input, init) => {
 
 try {
   process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "python" : "python3";
-  assert.deepEqual(normalizedSettings({}).harness, { maxToolCalls: "", turnTimeoutSeconds: "" });
-  assert.deepEqual(normalizedSettings({ harness: { maxToolCalls: 0, turnTimeoutSeconds: "0" } }).harness, { maxToolCalls: "", turnTimeoutSeconds: "" });
+  assert.deepEqual(normalizedSettings({}).harness, { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "" });
+  assert.deepEqual(normalizedSettings({ harness: { maxToolCalls: 0, turnTimeoutSeconds: "0" } }).harness, { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "" });
   for (const harness of [{ maxToolCalls: -1 }, { maxToolCalls: 1.5 }, { maxToolCalls: true }, { turnTimeoutSeconds: "oops" }, { turnTimeoutSeconds: 2147484 }]) {
     const response = await saveSettings({ request: new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ settings: settings(harness) }) }) } as APIEvent);
     assert.equal(response.status, 400);
   }
-  const saved = await saveSettings({ request: new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ settings: settings({ maxToolCalls: "2", turnTimeoutSeconds: "60" }) }) }) } as APIEvent);
+  const globalAgentsMd = "# Team instructions\n\nKeep responses concise.\n";
+  const saved = await saveSettings({ request: new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ settings: settings({ maxToolCalls: "2", turnTimeoutSeconds: "60", globalAgentsMd }) }) }) } as APIEvent);
   assert.equal(saved.status, 200);
-  assert.deepEqual((await saved.json()).effectiveSettings.harness, { maxToolCalls: "2", turnTimeoutSeconds: "60" });
+  const payload = await saved.json();
+  assert.deepEqual(payload.effectiveSettings.harness, { maxToolCalls: "2", turnTimeoutSeconds: "60", globalAgentsMd });
+  assert.equal(payload.settings.harness.globalAgentsMd, globalAgentsMd);
+  assert.equal(normalizedSettings(store.getSettings()).harness.globalAgentsMd, globalAgentsMd);
 
   store.saveSettings(settings());
   const unlimited = project();

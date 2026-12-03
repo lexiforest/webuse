@@ -1,6 +1,5 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 
-import Layout from "~/layout/dashboard";
 import ValidationBadge from "~/components/ValidationBadge";
 
 type Execution = {
@@ -70,7 +69,7 @@ export default function Stats() {
   });
 
   return (
-    <Layout currentTab="stats">
+    <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 class="text-3xl font-bold text-sky-400">Stats</h1>
@@ -133,7 +132,7 @@ export default function Stats() {
           </div>
         </div>
       </section>
-    </Layout>
+    </>
   );
 }
 

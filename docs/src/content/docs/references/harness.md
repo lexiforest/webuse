@@ -26,6 +26,8 @@ in the conversation as it happens.
 | Input | Purpose |
 | --- | --- |
 | System prompt | Identifies the project and selected file; directs the agent to the bundled skill. |
+| Global agents.md | Shared instructions saved in Settings, applied to all projects. |
+| Project `AGENTS.md` | Instructions read from the project root, taking precedence over global defaults. |
 | Webuse skill | Explains crawler creation, testing, debugging, and documentation lookup. |
 | `workspace_info` | Reports the actual runtime, files, capabilities, and limits. |
 | Runtime configuration | Supplies endpoints and credentials to executing code. |
@@ -33,6 +35,11 @@ in the conversation as it happens.
 Harness reads the installed Webuse documentation before inspecting framework
 source. It can use targeted source reads for debugging. Ambient Pi extensions,
 skills, and credentials are not loaded.
+
+Global instructions and the project's root `AGENTS.md` are loaded through Pi's
+context-file mechanism at the start of every turn, including existing sessions.
+Edits apply on the next turn. Parent-directory instruction files are not loaded.
+See [Global agents.md](../../user-guide/settings/#global-agentsmd) for setup.
 
 ## Tools
 
@@ -43,8 +50,10 @@ These tools are called by the model; you can request their work in ordinary chat
 | `read`, `grep`, `find`, `ls` | Read and search files with Pi's native tools. |
 | `write`, `edit` | Change project files on disk immediately. |
 | `bash` | Run shell commands in the project workspace. |
+| `codemode` | Run JavaScript in Pi's QuickJS runtime to coordinate tools and filter results. Direct tool calls remain available. |
 | `workspace_info` | Discover files, Python interpreter, Webuse version, local docs, capabilities, and limits. |
 | `fetch_page` | Fetch an HTTP(S) URL with `curl_cffi`; return status, final URL, and bounded HTML. No JavaScript rendering. |
+| `browser_fetch` | Render an HTTP(S) page with brimp's WebKit engine. Return rendered HTML, title, current URL, and navigation response status/URL. Optionally wait for a CSS selector. |
 | `run_python` | Run a Python check in the project directory. Each call starts a new subprocess; file changes persist. |
 | `run_crawl` | Queue a sample using the project's crawl command; return status, diagnostics, logs, and sample records. |
 | `inspect_execution` | Read an execution belonging to the current project. |
@@ -57,6 +66,24 @@ For example:
 `fetch_page` uses its own request settings. Its result may differ from the
 crawler's configured session, headers, or proxy.
 
+Use `browser_fetch` for JavaScript-rendered content:
+
+```json
+{"url": "https://example.com/products", "waitForSelector": ".product"}
+```
+
+Each call uses a fresh browser session and closes it afterward. Cookies and
+storage are not retained. `status` belongs to `response_url`; `url` is the current
+document URL, which may change through JavaScript navigation. Readiness timeouts
+return the current DOM with `wait.completed: false` and a warning. HTTP error
+pages are returned for inspection. `workspace_info` reports installed browser
+packages under `framework.browser` without launching the engine.
+
+Brimp and its WebKit package install with Webuse. Current WebKit wheels require
+macOS 26+ on Apple Silicon, or Linux x86-64 with glibc 2.39+ (Ubuntu 24.04+).
+Linux also needs a display or Xvfb, D-Bus, and WebKit's system dependencies;
+see [brimp's platform setup](https://docs.brimp.ai/development/packaging/#webkit-companion-packages).
+
 Local tools run with the UI user's filesystem and process access. Their time
 limits are not a security sandbox. Supply secrets through runtime configuration;
 keep them out of prompts, skill text, and generated source.
@@ -67,6 +94,7 @@ keep them out of prompts, skill text, and generated source.
 | --- | --- |
 | `run_python` | 30 seconds; bounded combined stdout/stderr. |
 | `fetch_page` | 20-second HTTP timeout within the Python tool's 30-second limit; at most 20,000 body bytes before further output trimming. |
+| `browser_fetch` | 60 seconds overall; 20-second navigation timeout, then up to five seconds for a selector or network idle. At most 20,000 HTML characters, further trimmed to keep JSON under 22,000 characters. |
 | `run_crawl` | 60 seconds including queue time; three requests by default, up to ten. |
 | Samples per turn | Three. |
 | Execution inspection | Up to 30 recent log lines and five records, trimmed to fit the output limit. |
@@ -76,6 +104,8 @@ characters. Inspection reports `truncated` when it drops entries to fit.
 
 In **Settings → Harness**, optionally set a tool-call count or turn time limit.
 Blank or `0` means unlimited. Changes apply to the next turn.
+The `codemode` call and each tool it invokes count toward the tool-call limit.
+Nested calls appear in tool activity and retain the underlying tool's limits.
 
 ![Harness settings with tool-call and turn time limits.](/screenshots/harness/13-harness-limits.png)
 
@@ -114,6 +144,12 @@ their own request limit. See [Custom commands](../../user-guide/dashboard/#custo
 
 Each project has a Harness conversation at `/projects/<id>`. Reopen it from
 **Projects**. **New** creates another project when you send the first message.
+
+You can keep typing and sending messages while Harness works. They appear as
+**Queued** and run in order after the current turn, using the latest project files.
+The server keeps processing the queue when you navigate away or close the tab.
+**Stop** cancels the active turn and queued messages. After a server restart,
+reopen the project to resume messages that were still queued.
 
 Harness suggests a title after the first completed turn. Failed naming is retried
 after a later completed turn; manually chosen names are kept.

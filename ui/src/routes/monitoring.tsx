@@ -1,7 +1,6 @@
 import { A, useSearchParams } from "@solidjs/router";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { For, Show, Suspense, createEffect, createMemo, createSignal, on, onMount } from "solid-js";
-import Layout from "~/layout/dashboard";
 import { Button } from "~/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "~/components/ui/select";
 import ValidationBadge from "~/components/ValidationBadge";
@@ -79,7 +78,7 @@ export default function Monitoring() {
   };
   const selectRange = (start: number, end: number) => { if (end > start) setSelection([start, end]); };
   const selectClass = "rounded border border-gray-700 bg-gray-900 px-2 py-1.5 text-sm text-gray-200";
-  return <Layout currentTab="executions">
+  return <>
     <Show when={Number.isSafeInteger(id()) && id() > 0} fallback={<p>Select an execution from <A href="/executions" class="text-sky-400">Executions</A>.</p>}>
       <Show when={overview.isError}><p class="text-red-300">{overview.error?.message} <button class="underline" onClick={() => void overview.refetch()}>Retry</button></p></Show>
       <Suspense fallback={<p class="text-gray-400">Loading execution…</p>}>
@@ -108,5 +107,5 @@ export default function Monitoring() {
         </>}</Show>
       </Suspense>
     </Show>
-  </Layout>;
+  </>;
 }

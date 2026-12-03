@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { assistantRunning, cancelAssistant, runAssistant, toolPreview, type AssistantEvent } from "../src/lib/server/assistant";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { createWebuseTools, skillPath } from "../src/lib/server/assistant-tools";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { createWebuseTools, installSkill, skillPath } from "../src/lib/server/assistant-tools";
 import { stopOrchestrator } from "../src/lib/server/orchestrator";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
+import { workspaceRoot } from "../src/lib/server/workspace";
 import { POST as createProject } from "../src/routes/api/projects";
-import { GET as getConversation, POST as sendMessage, DELETE as stopConversation } from "../src/routes/api/assistant-project";
+import { GET as getConversation, POST as sendMessage, PATCH as setConversationThinking, DELETE as stopConversation } from "../src/routes/api/assistant-project";
 import { GET as getCompletions } from "../src/routes/api/assistant-completions";
 import { runtime } from "../src/lib/server/runtime";
 import type { APIEvent } from "@solidjs/start/server";
@@ -44,6 +45,7 @@ globalThis.fetch = async (input, init) => {
     const chunk = (delta: unknown, finish_reason: string | null) => new TextEncoder().encode(`data: ${JSON.stringify({ id: "background", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
     return new Response(new ReadableStream({ start(output) {
       output.enqueue(chunk({ role: "assistant", content: "Working in the background." }, null));
+      output.enqueue(chunk({ reasoning_content: "Check the background task." }, null));
       finishBackground = () => {
         output.enqueue(chunk({ content: " Finished." }, null));
         output.enqueue(chunk({}, "stop"));
@@ -65,6 +67,7 @@ globalThis.fetch = async (input, init) => {
   }
   const tools = request.tools.map((tool: any) => tool.function.name);
   assert.ok(tools.includes("run_crawl"));
+  assert.ok(tools.includes("browser_fetch"));
   for (const name of ["read", "write", "edit", "bash", "grep", "find", "ls"]) assert.ok(tools.includes(name), name);
   assert.ok(!tools.includes("read_file"));
   let delta: Record<string, unknown>;
@@ -74,7 +77,7 @@ globalThis.fetch = async (input, init) => {
     assert.ok(request.messages.some((message: any) => message.role === "tool"), "Pi must restore tool history");
     delta = { content: "I remember the verified edit." };
   } else if (turn++ === 0) {
-    delta = { tool_calls: [{ index: 0, id: "read-1", type: "function", function: { name: "read", arguments: JSON.stringify({ path: "crawler.py" }) } }] };
+    delta = { content: "First I will inspect the crawler.", tool_calls: [{ index: 0, id: "read-1", type: "function", function: { name: "read", arguments: JSON.stringify({ path: "crawler.py" }) } }] };
   } else if (turn === 2) {
     assert.ok(request.messages.some((message: any) => message.role === "tool" && message.content.includes("before")));
     delta = { tool_calls: [{ index: 0, id: "edit-1", type: "function", function: { name: "edit", arguments: JSON.stringify({ path: "crawler.py", oldText: "before", newText: "after" }) } }] };
@@ -84,17 +87,27 @@ globalThis.fetch = async (input, init) => {
     delta = { content: "Updated the crawler draft." };
   }
   const chunk = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
-  return new Response(chunk({ id: "chat-test", object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", ...delta }, finish_reason: null }] }) + chunk({ id: "chat-test", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: delta.tool_calls ? "tool_calls" : "stop" }] }) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  return new Response(chunk({ id: "chat-test", object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", reasoning_content: "Check the crawler carefully.", ...delta }, finish_reason: null }] }) + chunk({ id: "chat-test", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: delta.tool_calls ? "tool_calls" : "stop" }] }) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 };
 
 try {
   store.appendMessage(session.id, "user", "Edit the crawler.");
-  const first = await runAssistant({ projectId: project.id, sessionId: session.id, message: "Edit the crawler.", onEvent: event => events.push(event) });
+  const first = await runAssistant({ projectId: project.id, sessionId: session.id, message: "Edit @crawler.py; consult @keep.txt.", onEvent: event => events.push(event) });
   assert.equal(first.error, undefined, first.content);
-  assert.match(first.content, /Updated/);
+  assert.equal(first.content, "Updated the crawler draft.", "Tool-loop commentary must not be saved as part of the final answer");
+  const visibleText = events.reduce((text, event) => event.type === "text" ? (event.replace ? event.text : text + event.text) : text, "");
+  assert.equal(visibleText, first.content, "Streaming clients must replace intermediate text too");
   assert.equal(requests.length, 4);
+  assert.match(JSON.stringify(requests[0].messages.at(-1)), /Referenced project files/);
+  assert.match(JSON.stringify(requests[0].messages.at(-1)), /crawler.py/);
+  assert.match(JSON.stringify(requests[0].messages.at(-1)), /keep.txt/);
+  assert.ok(requests.every(request => request.reasoning_effort === "medium"), "Thinking defaults to medium for every tool-loop request");
+  assert.equal(first.thinking, ["Check the crawler carefully.", "First I will inspect the crawler.", ...Array(3).fill("Check the crawler carefully.")].join("\n\n"));
+  assert.ok(events.some(event => event.type === "thinking"));
+  assert.ok(!first.content.includes("Check the crawler carefully."));
+  assert.ok(!JSON.stringify(requests[0].messages.filter((message: any) => message.role === "system")).includes("<project_instructions"), "No custom instructions are injected when settings and AGENTS.md are absent");
   assert.equal(titleRequests, 1);
-  assert.equal(store.getProject(project.id)?.name, "Book Price Crawler");
+  assert.equal(store.getProject(project.id)?.name, "Pi smoke", "Thread titles must not rename the project");
   assert.equal(store.getOrCreateSession(project.id)?.title, "Book Price Crawler");
   assert.deepEqual(first.toolResults.map(tool => tool.preview), ["crawler.py", "crawler.py", "printf 'native shell' > generated.txt"]);
   assert.ok(events.filter(event => event.type === "tool").every(event => event.type === "tool" && event.tool.preview));
@@ -109,9 +122,12 @@ try {
   assert.equal(events.filter(event => event.type === "tool").length, 6);
   assert.ok(store.getAssistantState(session.id).length > 3);
   mode = "resume";
+  store.setAssistantThinking(session.id, "off");
   const resumed = await runAssistant({ projectId: project.id, sessionId: session.id, message: "What changed?" });
   assert.equal(resumed.error, undefined, resumed.content);
   assert.match(resumed.content, /remember/);
+  assert.equal(requests.at(-1)?.reasoning_effort, undefined, "Turning thinking off applies to an existing session on the next turn");
+  store.setAssistantThinking(session.id, "medium");
   assert.equal(titleRequests, 1, "Follow-ups must keep the first title");
   assert.deepEqual(resumed.changedFiles, []);
 
@@ -129,7 +145,25 @@ try {
   assert.ok(failed.error, failed.content);
   assert.deepEqual(failed.files, first.files);
 
-  assert.match(readFileSync(skillPath, "utf8"), /Webuse crawler development/);
+  assert.equal(skillPath, join(dirname(store.databasePath), "skills", "webuse-crawlers", "SKILL.md"));
+  const bundledSkill = readFileSync(skillPath, "utf8");
+  assert.match(bundledSkill, /Webuse crawler development/);
+  const legacyDirectory = join(workspaceRoot, "skills", "webuse-crawlers");
+  const legacySkill = join(legacyDirectory, "SKILL.md");
+  mkdirSync(legacyDirectory, { recursive: true });
+  writeFileSync(legacySkill, bundledSkill);
+  installSkill();
+  assert.equal(existsSync(join(workspaceRoot, "skills")), false, "Remove an exact generated copy and its empty directories");
+  mkdirSync(legacyDirectory, { recursive: true });
+  writeFileSync(legacySkill, "user-edited skill");
+  installSkill();
+  assert.equal(readFileSync(legacySkill, "utf8"), "user-edited skill");
+  writeFileSync(legacySkill, bundledSkill);
+  writeFileSync(join(legacyDirectory, "notes.txt"), "keep");
+  installSkill();
+  assert.equal(existsSync(legacySkill), false);
+  assert.equal(readFileSync(join(legacyDirectory, "notes.txt"), "utf8"), "keep");
+  assert.equal(readFileSync(skillPath, "utf8"), bundledSkill);
   const tools = createWebuseTools(project.id, project.workspacePath);
   const invoke = (name: string, params: unknown, signal?: AbortSignal) => tools.find(tool => tool.name === name)!.execute("test", params as never, signal, undefined, {} as never);
   const discovery = await invoke("workspace_info", {});
@@ -177,9 +211,17 @@ try {
     await assert.rejects(pending, /stopped|failed/);
   } finally { process.env.WEBUSE_PYTHON_COMMAND = python; }
   mode = "chat";
-  const event = (path: string, value?: unknown) => ({ request: new Request(`http://localhost/api/${path}`, value === undefined ? {} : {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value),
-  }) }) as APIEvent;
+  const event = (path: string, value?: unknown) => {
+    const url = new URL(`http://localhost/api/${path}`);
+    let payload = value as Record<string, unknown> | undefined;
+    if (url.pathname === "/api/assistant-project") {
+      const id = Number(payload?.projectId || url.searchParams.get("project_id"));
+      const sessionId = store.getOrCreateSession(id)?.id ?? 1;
+      if (payload) payload = { sessionId, ...payload };
+      else url.searchParams.set("session_id", String(sessionId));
+    }
+    return { request: new Request(url, payload === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }) } as APIEvent;
+  };
   const beforeCreate = store.listProjects().length;
   assert.equal((await createProject({ request: new Request("http://localhost/api/projects", { method: "POST" }) } as APIEvent)).status, 400);
   assert.equal((await createProject(event("projects", { prompt: "  " }))).status, 400);
@@ -209,7 +251,7 @@ try {
   const streamed = (await response.text()).trim().split("\n").map(line => JSON.parse(line));
   assert.equal(streamed.at(-1).type, "result");
   assert.equal(streamed.at(-1).session.title, "Book Price Crawler");
-  assert.equal(store.listProjects().find(item => item.id === conversationProject.id)?.name, "Book Price Crawler");
+  assert.equal(store.listProjects().find(item => item.id === conversationProject.id)?.name, "Collect book prices from");
   const reopened = await getConversation(event(historyPath)).json();
   assert.equal(reopened.pendingMessageId, undefined);
   assert.equal(reopened.session.title, "Book Price Crawler");
@@ -247,7 +289,7 @@ try {
   const recovered = await runAssistant({ projectId: untitled.id, sessionId: untitledSession.id, message: "continue" });
   assert.equal(recovered.sessionTitle, "Book Price Crawler", "A prior failed title must retry even with existing Pi state");
   assert.equal(recovered.titleError, undefined);
-  assert.equal(store.sessionTitlePrompt(untitledSession.id, "Book Price Crawler"), undefined);
+  assert.equal(store.sessionTitlePrompt(untitledSession.id), undefined);
   const afterRecovery = titleRequests;
   await runAssistant({ projectId: untitled.id, sessionId: untitledSession.id, message: "one more change" });
   assert.equal(titleRequests, afterRecovery, "Successful titles are generated only once");
@@ -255,9 +297,11 @@ try {
   const manuallyNamed = store.createHarnessProject("Original project name");
   const manuallyNamedSession = store.getOrCreateSession(manuallyNamed.id)!;
   store.updateProject(manuallyNamed.id, { ...manuallyNamed, name: "My chosen title" });
+  assert.equal(store.getSession(manuallyNamedSession.id)?.title, "New thread", "Project naming is independent of threads");
+  store.renameSession(manuallyNamedSession.id, "My thread title", manuallyNamedSession.title);
   await runAssistant({ projectId: manuallyNamed.id, sessionId: manuallyNamedSession.id, message: "Build it" });
   assert.equal(store.getProject(manuallyNamed.id)?.name, "My chosen title");
-  assert.equal(store.getOrCreateSession(manuallyNamed.id)?.title, "My chosen title");
+  assert.equal(store.getOrCreateSession(manuallyNamed.id)?.title, "My thread title");
   assert.equal(titleRequests, afterRecovery, "Manual titles must not be overwritten");
 
   const interrupted = store.createHarnessProject("Initially interrupted");
@@ -278,6 +322,30 @@ try {
       await new Promise(resolve => setTimeout(resolve, 10));
     }
   };
+  for (const invalid of [true, "extreme", "", null]) {
+    assert.equal((await setConversationThinking(event("assistant-project", { projectId: project.id, thinkingLevel: invalid }))).status, 400);
+  }
+  assert.equal((await setConversationThinking(event("assistant-project", { projectId: -1, thinkingLevel: "low" }))).status, 400);
+  assert.equal((await setConversationThinking(event("assistant-project", { projectId: 999999, thinkingLevel: "low" }))).status, 404);
+  assert.equal((await createProject(event("projects", { prompt: "Invalid thinking", thinkingLevel: "extreme" }))).status, 400);
+  const selectedProjectResponse = await createProject(event("projects", { prompt: "Start with low thinking", thinkingLevel: "low" }));
+  assert.equal(selectedProjectResponse.status, 201);
+  const selectedProject = (await selectedProjectResponse.json()).project;
+  assert.equal(store.getOrCreateSession(selectedProject.id)?.thinkingLevel, "low", "First turn uses the selected level");
+  const independent = store.createHarnessProject("Independent thinking preference");
+  const independentSession = store.getOrCreateSession(independent.id)!;
+  assert.equal(independentSession.thinkingLevel, "medium");
+  for (const level of ["low", "high", "off", "medium"] as const) {
+    const preference = await setConversationThinking(event("assistant-project", { projectId: project.id, thinkingLevel: level }));
+    assert.equal(preference.status, 200);
+    assert.equal((await preference.json()).session.thinkingLevel, level);
+    assert.equal((await getConversation(event(`assistant-project?project_id=${project.id}`)).json()).session.thinkingLevel, level);
+    const result = await runAssistant({ projectId: project.id, sessionId: session.id, message: "Check the thinking level" });
+    assert.equal(result.error, undefined, result.content);
+    assert.equal(requests.at(-1)?.reasoning_effort, level === "off" ? undefined : level);
+    assert.equal(store.getAssistantThinking(independentSession.id), "medium", "Preferences must stay isolated between conversations");
+  }
+  console.log("Conversation thinking passed: default medium, per-session isolation, first-turn selection, persistence, level validation, and Pi request options.");
   const baseline = await getCompletions(event("assistant-completions")).json();
   assert.deepEqual(baseline.completions, [], "Initial notification fetch must not announce historical turns");
   assert.equal(getCompletions(event("assistant-completions?after=-1")).status, 400);
@@ -295,17 +363,21 @@ try {
   assert.equal(assistantRunning(project.id), true, "Closing the response stream must not cancel Pi");
   assert.equal(runtime.assistantTurns.get(project.id)?.listeners.size, 0, "Disconnected observers must be detached");
   assert.throws(() => store.deleteProject(project.id), /busy/, "Background work keeps its workspace lock");
-  assert.equal((await sendMessage(event("assistant-project", backgroundRequest))).status, 409);
+  assert.equal((await sendMessage(event("assistant-project", { ...backgroundRequest, pendingMessageId: 999999 }))).status, 409);
   const requestCount = requests.length;
+  await waitFor(() => runtime.assistantTurns.get(project.id)?.thinking === "Check the background task.");
   const live = await getConversation(event(`assistant-project?project_id=${project.id}`)).json();
   assert.equal(live.running, true);
   assert.equal(live.progress.text, "Working in the background.");
+  assert.equal(live.progress.thinking, "Check the background task.");
+  assert.equal(requests.at(-1)?.reasoning_effort, "medium", "Thinking can be enabled again for existing sessions");
   assert.equal(requests.length, requestCount, "Reconnecting must not restart the model turn");
   finishBackground!();
   await waitFor(() => !runtime.assistantTurns.has(project.id));
   const completed = await getConversation(event(`assistant-project?project_id=${project.id}`)).json();
   assert.equal(completed.running, false);
   assert.equal(completed.messages.at(-1).content, "Working in the background. Finished.");
+  assert.equal(completed.messages.at(-1).metadata.thinking, "Check the background task.");
   assert.equal(completed.messages.at(-1).metadata.stopped, false);
   const notifications = await getCompletions(event(`assistant-completions?after=${baseline.cursor}`)).json();
   assert.equal(notifications.completions.length, 1);
@@ -328,6 +400,112 @@ try {
   const failureNotice = await getCompletions(event(`assistant-completions?after=${cancelledNotice.cursor}`)).json();
   assert.equal(failureNotice.completions[0].outcome, "failed");
   assert.match(store.listMessages(session.id).at(-1)!.metadata.error as string, /Invalid test model/);
+
+  const wasStopping = runtime.orchestrator.stopping;
+  runtime.orchestrator.stopping = false;
+  try {
+    mode = "background";
+    const currentProject = store.getProject(project.id)!;
+    const activeResponse = await sendMessage(event("assistant-project", { ...backgroundRequest, files: currentProject.files, revision: currentProject.revision }));
+    await activeResponse.body!.cancel();
+    await waitFor(() => runtime.assistantTurns.get(project.id)?.text === "Working in the background.");
+    const activeRequestCount = requests.length;
+    assert.equal(requests.at(-1)?.reasoning_effort, "medium");
+    assert.equal((await setConversationThinking(event("assistant-project", { projectId: project.id, thinkingLevel: "high" }))).status, 200);
+    assert.equal(requests.length, activeRequestCount, "Changing thinking must not restart an active turn");
+    const firstQueued = await sendMessage(event("assistant-project", { projectId: project.id, message: "QUEUED_FIRST: test two pages using @keep.txt", files: [{ path: "keep.txt", content: "must not overwrite workspace" }], revision: "stale" }));
+    assert.equal(firstQueued.status, 202);
+    const secondQueued = await sendMessage(event("assistant-project", { projectId: project.id, message: "QUEUED_SECOND: summarize results", queue: true }));
+    assert.equal(secondQueued.status, 202);
+    assert.equal(requests.length, activeRequestCount, "Queued messages must not start another model call while the current turn runs");
+    assert.equal(readFileSync(join(project.workspacePath, "keep.txt"), "utf8"), "unchanged", "Queuing must not write stale editor files");
+    const queuedHistory = await getConversation(event(`assistant-project?project_id=${project.id}`)).json();
+    assert.deepEqual(queuedHistory.messages.filter((message: any) => message.metadata.queued).map((message: any) => message.content), ["QUEUED_FIRST: test two pages using @keep.txt", "QUEUED_SECOND: summarize results"]);
+    mode = "chat";
+    finishBackground!();
+    await waitFor(() => !runtime.assistantTurns.has(project.id));
+    assert.equal(requests.length, activeRequestCount + 2);
+    assert.equal(requests[activeRequestCount].reasoning_effort, "high", "Queued turns use the conversation's current thinking level");
+    assert.equal(requests[activeRequestCount + 1].reasoning_effort, "high");
+    assert.match(JSON.stringify(requests[activeRequestCount].messages.at(-1)), /QUEUED_FIRST/);
+    assert.match(JSON.stringify(requests[activeRequestCount].messages.at(-1)), /Referenced project files/);
+    assert.match(JSON.stringify(requests[activeRequestCount].messages.at(-1)), /keep.txt/);
+    assert.match(JSON.stringify(requests[activeRequestCount + 1].messages.at(-1)), /QUEUED_SECOND/);
+    assert.ok(!store.listMessages(session.id).some(message => message.metadata.queued || message.metadata.pending));
+
+    mode = "abort";
+    const stopProject = store.getProject(project.id)!;
+    const stoppingResponse = await sendMessage(event("assistant-project", { ...backgroundRequest, files: stopProject.files, revision: stopProject.revision }));
+    await stoppingResponse.body!.cancel();
+    await sendMessage(event("assistant-project", { projectId: project.id, message: "DO_NOT_RUN_AFTER_STOP", queue: true }));
+    const beforeStop = requests.length;
+    await stopConversation(event(`assistant-project?project_id=${project.id}`));
+    await waitFor(() => !runtime.assistantTurns.has(project.id));
+    assert.equal(requests.length, beforeStop);
+    assert.equal(store.listMessages(session.id).find(message => message.content === "DO_NOT_RUN_AFTER_STOP")?.metadata.cancelled, true);
+
+    mode = "chat";
+    const idleQueued = await sendMessage(event("assistant-project", { projectId: project.id, message: "QUEUE_AFTER_FINISH_RACE", queue: true }));
+    assert.equal(idleQueued.status, 202);
+    await waitFor(() => !runtime.assistantTurns.has(project.id));
+    assert.match(JSON.stringify(requests.at(-1)!.messages.at(-1)), /QUEUE_AFTER_FINISH_RACE/);
+    assert.equal((await sendMessage(event("assistant-project", { projectId: project.id, message: " ", queue: true }))).status, 400);
+
+    runtime.orchestrator.stopping = true;
+    const beforeRecovery = requests.length;
+    await sendMessage(event("assistant-project", { projectId: project.id, message: "RESUME_SAVED_QUEUE", queue: true }));
+    assert.equal(requests.length, beforeRecovery, "Shutdown must not start queued turns");
+    const recovery = await getConversation(event(`assistant-project?project_id=${project.id}`)).json();
+    assert.equal(recovery.running, false);
+    assert.ok(recovery.messages.some((message: any) => message.metadata.queued));
+    runtime.orchestrator.stopping = false;
+    await getConversation(event(`assistant-project?project_id=${project.id}`));
+    await waitFor(() => !runtime.assistantTurns.has(project.id));
+    assert.equal(requests.length, beforeRecovery + 1);
+    assert.match(JSON.stringify(requests.at(-1)!.messages.at(-1)), /RESUME_SAVED_QUEUE/);
+    console.log("Assistant queue passed: FIFO turns, disconnected clients, history visibility, no stale workspace writes, Stop cancellation, completion races, shutdown, and saved queue recovery.");
+  } finally { runtime.orchestrator.stopping = wasStopping; }
+
+  mode = "chat";
+  const originalSettings = store.getSettings();
+  const instructionsPath = join(project.workspacePath, "AGENTS.md");
+  const systemInstructions = async (projectId: number) => {
+    const result = await runAssistant({ projectId, sessionId: store.getOrCreateSession(projectId)!.id, message: "Check project instructions." });
+    assert.equal(result.error, undefined, result.content);
+    return JSON.stringify(requests.at(-1)!.messages.filter((message: any) => message.role === "system"));
+  };
+  try {
+    store.saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V1: Prefer JSONL output." } });
+    writeFileSync(instructionsPath, "PROJECT_INSTRUCTIONS_V1: Use CSV for this project.\n");
+    const combined = await systemInstructions(project.id);
+    assert.match(combined, /GLOBAL_INSTRUCTIONS_V1/);
+    assert.match(combined, /PROJECT_INSTRUCTIONS_V1/);
+    assert.ok(combined.indexOf("GLOBAL_INSTRUCTIONS_V1") < combined.indexOf("PROJECT_INSTRUCTIONS_V1"));
+    assert.match(combined, /takes precedence over global defaults/);
+    assert.ok(combined.includes(instructionsPath));
+
+    const otherInstructions = await systemInstructions(other.id);
+    assert.match(otherInstructions, /GLOBAL_INSTRUCTIONS_V1/);
+    assert.doesNotMatch(otherInstructions, /PROJECT_INSTRUCTIONS_V1/);
+
+    store.saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V2: Include a short summary." } });
+    writeFileSync(instructionsPath, "PROJECT_INSTRUCTIONS_V2: Test two pages.\n");
+    const updated = await systemInstructions(project.id);
+    assert.match(updated, /GLOBAL_INSTRUCTIONS_V2/);
+    assert.match(updated, /PROJECT_INSTRUCTIONS_V2/);
+    assert.doesNotMatch(updated, /INSTRUCTIONS_V1/);
+
+    store.saveSettings(originalSettings);
+    const projectOnly = await systemInstructions(project.id);
+    assert.match(projectOnly, /PROJECT_INSTRUCTIONS_V2/);
+    assert.doesNotMatch(projectOnly, /GLOBAL_INSTRUCTIONS_V2/);
+    rmSync(instructionsPath);
+    assert.doesNotMatch(await systemInstructions(project.id), /<project_instructions|INSTRUCTIONS_V[12]/);
+  } finally {
+    store.saveSettings(originalSettings);
+    rmSync(instructionsPath, { force: true });
+  }
+  console.log("Harness instructions passed: global and project prompts, precedence, project isolation, next-turn updates, clearing, and existing sessions.");
   console.log("Background assistant passed: disconnect, progress recovery, one active turn, workspace locks, persisted completion, notification cursors, explicit cancellation, and failure reporting.");
   console.log("Pi assistant passed: automatic titles with reasoning, failure/truncation/interruption recovery, manual titles, persisted tool previews, persistent project conversations, first-prompt recovery and deduplication, native tools, streaming, cancellation, errors, and workspace locks.");
 } finally { globalThis.fetch = originalFetch; await stopOrchestrator(); }

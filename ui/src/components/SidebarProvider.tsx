@@ -1,4 +1,5 @@
 import { createContext, createSignal, onCleanup, onMount, useContext, type Accessor, type ParentProps } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 
 type ProjectLink = { id: number; name: string };
 type SidebarState = {
@@ -19,7 +20,8 @@ const projectsStorageKey = "webuse:projects-expanded";
 export function SidebarProvider(props: ParentProps) {
   const [collapsed, setCollapsed] = createSignal(false);
   const [projectsExpanded, setProjectsExpanded] = createSignal(true);
-  const [projects, setProjects] = createSignal<ProjectLink[]>([]);
+  const [state, setState] = createStore<{ projects: ProjectLink[] }>({ projects: [] });
+  const projects = () => state.projects;
   const [projectsLoading, setProjectsLoading] = createSignal(true);
   const [projectsError, setProjectsError] = createSignal(false);
   let pending: AbortController | undefined;
@@ -34,7 +36,7 @@ export function SidebarProvider(props: ParentProps) {
       if (!response.ok) throw new Error("Could not load projects");
       const data = await response.json() as { projects: ProjectLink[] };
       if (!request.signal.aborted) {
-        setProjects(data.projects);
+        setState("projects", reconcile(data.projects, { key: "id" }));
         setProjectsError(false);
       }
     } catch {

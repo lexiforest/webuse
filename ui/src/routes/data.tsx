@@ -105,7 +105,6 @@ export default function Data() {
 
   return (
     <ExecutionViewerLayout
-      currentTab="data"
       title="Data"
       description="Items emitted by crawler executions"
       action={<Show when={selectedExecutionId()} fallback={<Button variant="outline" disabled>Export JSONL</Button>}>

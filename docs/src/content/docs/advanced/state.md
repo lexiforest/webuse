@@ -2,31 +2,108 @@
 title: "Crawl State"
 ---
 
-`webuse crawl` uses in-memory scheduler state by default. For sync and async crawls,
-`--state` accepts a Redis URL to store pending requests and seen hashes.
+Requests use SQLite dedupe by default; the pending queue remains in memory.
+Request and item dedupe share `within` semantics: accept an identity once in a
+window. Configure them in the spider YAML:
 
-```bash
-cd books_project
-webuse crawl --spider books --state redis://localhost:6379/0 -o books.jsonl
+```yaml
+dedupe:
+  within: day
+
+pipelines:
+  - type: dedupe
+    within: day
+  - type: jsonl
+    path: observations.jsonl
 ```
 
-Running the command again reuses the same queue and seen hashes.
+`dedupe: true` (also the default) means `within: run`. Set `dedupe: false` to
+disable request dedupe. Item dedupe is opt-in: omit its pipeline to disable it.
 
-## What Is Stored
+## Windows
 
-webuse stores two scheduler structures:
+| `within` | Meaning |
+| --- | --- |
+| `run` | Once per spider execution. |
+| `hour` | Once per calendar hour. |
+| `day` | Once per calendar day. |
+| `1h`, `24h` | Rolling duration since the last successful processing. Positive integer durations support `s`, `m`, `h`, and `d`. |
 
-* request queue: pending `CrawlRequest` values
-* request seen: request hashes that have already been scheduled
+Calendar windows use UTC unless `timezone` is set to an IANA name such as
+`Asia/Taipei`. `day` resets at local midnight; `24h` waits a full 24 hours.
+Repeated daylight-saving hours are separate windows. A window is selected when
+processing starts; skipped duplicates do not extend it. These rules do not schedule
+crawls and do not compare item contents for changes.
 
-Request hashes are computed from the HTTP method and a canonical URL by
-default. The canonical URL sorts query params and removes common tracking params
-such as `utm_source`, `utm_medium`, `utm_campaign`, `gclid`, and
-`fbclid`.
+## Files and identities
+
+Paths resolve against the project root. Defaults need no configuration:
+
+| File | Table | Columns | Identity |
+| --- | --- | --- | --- |
+| `state/request.sqlite` | `requests` | `namespace`, `hash`, `request`, `window`, `status`, `fetched_at` | `(namespace, hash, window)` |
+| `state/item.sqlite` | `items` | `kind`, `id`, `window`, `fetched_at` | `(kind, id, window)` |
+
+The request namespace defaults to the registered spider name. Direct Python
+spiders use their name or class name; standalone `crawl()` / `acrawl()` use
+`default` and the current directory. Override defaults only when needed:
+
+```yaml
+dedupe:
+  within: day
+  namespace: catalog
+  path: state/catalog.sqlite
+  timezone: Asia/Taipei
+
+pipelines:
+  - type: dedupe
+    within: day
+    path: state/catalog-items.sqlite
+    timezone: Asia/Taipei
+```
+
+Request hashes include the HTTP method, canonical URL, query parameters supplied
+through request options, and request payload (`data`, `json`, files). Canonical
+URLs sort query parameters and remove common tracking parameters such as
+`utm_source`, `gclid`, and `fbclid`. Use `request_hasher` for custom identity rules.
+
+The JSON `request` column stores the URL, method, options, and crawl metadata,
+including configured request defaults. Binary values use `{"$bytes": "base64..."}`.
+Live objects such as open file handles and callbacks cannot be serialized: use
+JSON-compatible options or disable request dedupe. Settings internal to an injected
+HTTP client are not available to the record serializer. Records may include private
+headers and bodies; the state directory is local runtime data and belongs outside Git.
+
+Request status is `pending`, `succeeded`, or `failed`. Success requires an HTTP
+status below 400 and completion of parsing, pipelines, and follow discovery.
+`fetched_at` is a UTC Unix timestamp recorded on successful completion; it is null
+for pending or failed requests. Agentic crawls acknowledge a page when the model
+advances with `queue_pop`. Manual `seen_add` exclusions last only for that execution.
+
+Item dedupe requires a nonempty string `kind` and a string or integer `id` on the
+Pydantic item. These identify the item across spiders in the project. Put dedupe
+after identity normalization and before output pipelines. Its timestamp is committed
+only after the remaining pipeline chain and item-processing signals succeed.
+
+## Recovery and concurrency
+
+Failed requests and unfinished records remain eligible on a later attempt; request
+records left `pending` by an interrupted process are also retryable. They are not
+automatically put back in the queue. State files retain past run/calendar windows;
+no automatic retention or resume mechanism is provided.
+
+Concurrent workers within one execution suppress in-flight duplicates. Separate
+executions can overlap before either writes a successful result; this is not a
+distributed claim service. SQLite dedupe and external outputs are separate commits,
+so a crash after writing output can cause that output to be repeated on retry.
 
 ## Redis State
 
-Passing a Redis URL stores state in Redis:
+An explicit `--state redis://...` or Python `request_seen` overrides the SQLite
+request store. These backends retain their own seen-set semantics; do not combine
+them with a `dedupe` mapping. Item dedupe remains independent.
+
+Passing a Redis URL stores queue and seen state in Redis:
 
 ```bash
 cd books_project
@@ -45,7 +122,7 @@ webuse:books:requests:queue
 webuse:books:requests:seen
 ```
 
-## Persistence Limits
+### Redis persistence limits
 
 <figure>
   <a href="../../diagrams/state-persistence.png">
@@ -68,7 +145,7 @@ awaitable `put`, `pop`, `empty`, `clear`, and `size`; `pop` returns `None` when
 empty. Seen methods are awaitable `add`, `contains`, and `size`; `add` atomically
 returns whether a hash is new. Request hashing remains synchronous.
 
-Defaults are `AsyncMemoryRequestQueue` and `AsyncMemoryRequestSeen`. Redis
+The default queue is `AsyncMemoryRequestQueue`; request dedupe uses SQLite. Redis
 implementations use redis-py's asyncio client and the same key/serialization
 format as their synchronous counterparts:
 

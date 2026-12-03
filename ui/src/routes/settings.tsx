@@ -3,9 +3,10 @@ import { Show, createMemo, createSignal, onMount } from "solid-js";
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "~/components/ui/select";
 import type { ModelStatus } from "~/components/ModelIndicator";
 import { HarnessNotificationSettings } from "~/components/HarnessNotifications";
+import MonitorControls from "~/components/MonitorControls";
+import TelemetrySettings from "~/components/TelemetrySettings";
 
 import { Button } from "~/components/ui/button";
-import Layout from "~/layout/dashboard";
 
 type SettingsValue = {
   runtime: {
@@ -20,7 +21,7 @@ type SettingsValue = {
     contextWindow?: string;
     maxOutputTokens?: string;
   };
-  harness: { maxToolCalls: string; turnTimeoutSeconds: string };
+  harness: { maxToolCalls: string; turnTimeoutSeconds: string; globalAgentsMd: string };
   monitoring: { prometheusUrl: string; source?: string };
 };
 
@@ -35,7 +36,7 @@ const defaultSettings: SettingsValue = {
     baseUrl: "",
     model: "",
   },
-  harness: { maxToolCalls: "", turnTimeoutSeconds: "" },
+  harness: { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "" },
   monitoring: { prometheusUrl: "" },
 };
 
@@ -156,7 +157,7 @@ export default function Settings() {
   });
 
   return (
-    <Layout currentTab="settings">
+    <>
       <div class="mb-6">
         <h1 class="text-3xl font-bold text-sky-400">Settings</h1>
         <p class="mt-1 text-sm text-gray-400">Runtime, monitoring, and model configuration</p>
@@ -165,6 +166,7 @@ export default function Settings() {
         </p>
       </div>
 
+      <TelemetrySettings />
       <Show when={error()}>
         {message => (
           <div class="mb-4 rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
@@ -179,6 +181,7 @@ export default function Settings() {
       </Show>
 
       <HarnessNotificationSettings />
+      <MonitorControls />
       <form onSubmit={save}>
         <div class="divide-y divide-gray-800 border-y border-gray-800">
           <section class="grid gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
@@ -226,9 +229,22 @@ export default function Settings() {
           <section class="grid gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
             <div>
               <h2 class="text-lg font-semibold text-white">Harness</h2>
-              <p class="mt-1 text-sm text-gray-400">Optional limits for each assistant turn. Changes apply to the next turn.</p>
+              <p class="mt-1 text-sm text-gray-400">Instructions and limits for every project. Changes apply to the next turn.</p>
             </div>
             <div class="grid max-w-2xl gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label for="global-agents-md" class="text-sm font-medium text-muted-foreground">Global agents.md</label>
+                <textarea
+                  id="global-agents-md"
+                  class="min-h-40 w-full resize-y rounded-md border border-input bg-background px-3 py-2 font-mono text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  value={settings().harness.globalAgentsMd}
+                  disabled={loading()}
+                  onInput={event => updateHarness({ globalAgentsMd: event.currentTarget.value })}
+                  placeholder="Write instructions for Harness to follow in every project."
+                  aria-describedby="global-agents-md-help"
+                />
+                <p id="global-agents-md-help" class="text-xs text-gray-400">Applies to new and existing projects. A project's root AGENTS.md adds project instructions and takes precedence where they conflict. Save & Apply to use these instructions on the next turn.</p>
+              </div>
               <TextField value={settings().harness.maxToolCalls} disabled={loading()} onChange={value => updateHarness({ maxToolCalls: value })}>
                 <TextFieldLabel>Maximum tool calls per turn</TextFieldLabel>
                 <TextFieldInput type="number" min="0" step="1" placeholder="Unlimited" />
@@ -315,6 +331,6 @@ export default function Settings() {
           </Button>
         </div>
       </form>
-    </Layout>
+    </>
   );
 }

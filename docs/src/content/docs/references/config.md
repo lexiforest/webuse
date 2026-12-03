@@ -152,7 +152,7 @@ execution override. Omitted fields retain values supplied by those other sources
 | `max_requests` | Integer | No limit | Maximum page requests. |
 | `concurrency` | Positive integer | `10` | Total page-download concurrency. |
 | `per_domain` | Positive integer | No separate limit | Page-download concurrency per hostname and port. |
-| `dedupe` | Boolean | `true` | Deduplicate normalized URLs. |
+| `dedupe` | Boolean or mapping | `true` | SQLite request dedupe; `true` means `within: run`. Mapping fields: `within`, `namespace`, `path`, `timezone`. See [Crawl State](../../advanced/state/). |
 | `robots_txt` | Boolean | `false` | Check robots.txt before fetching pages. |
 | `user_agent` | String | `webuse` | Agent name for robots.txt matching. |
 | `allowed_domains` | String or list | Unrestricted | Allowed hostnames, including ports when applicable. |

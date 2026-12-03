@@ -1,3 +1,5 @@
+from .pipelines.dedupe import AsyncDedupePipeline, DedupePipeline
+from .dedupe import RequestDedupeConfig
 from .agent import AgentLimits, AgentModel, AgentModelError, AgentRunInfo, AgentTool
 from .http import (
     AsyncClient,
@@ -81,6 +83,9 @@ from .spider import AgenticSpider, AsyncSpider, Spider
 __version__ = "0.0.1"
 
 __all__ = [
+    "DedupePipeline",
+    "AsyncDedupePipeline",
+    "RequestDedupeConfig",
     "AsyncRequestQueue",
     "AsyncRequestSeen",
     "AsyncMemoryRequestQueue",

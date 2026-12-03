@@ -1,10 +1,9 @@
 import { Show, createSignal, onMount } from "solid-js";
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { FiBarChart2, FiEdit3, FiPlay } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
 import TableView from "~/components/TableView";
-import Layout from "~/layout/dashboard";
 
 type ProjectRow = {
   id: number;
@@ -88,15 +87,12 @@ export default function Projects() {
   });
 
   return (
-    <Layout currentTab="projects">
+    <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 class="text-3xl font-bold text-sky-400">Projects</h1>
           <p class="mt-1 text-sm text-gray-400">Project source files and local crawl executions</p>
         </div>
-        <Button as={A} href="/projects/create" variant="default">
-          Create project
-        </Button>
       </div>
 
       <section class="rounded-lg border border-gray-700 bg-gray-900 p-4">
@@ -164,6 +160,6 @@ export default function Projects() {
           )}
         />
       </section>
-    </Layout>
+    </>
   );
 }

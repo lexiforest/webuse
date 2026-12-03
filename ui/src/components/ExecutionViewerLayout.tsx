@@ -1,7 +1,6 @@
 import { For, Show, createMemo, type JSX } from "solid-js";
 
 import { Button } from "~/components/ui/button";
-import Layout from "~/layout/dashboard";
 import ValidationBadge from "~/components/ValidationBadge";
 
 export type ExecutionSummary = {
@@ -15,7 +14,6 @@ export type ExecutionSummary = {
 };
 
 type ExecutionViewerLayoutProps = {
-  currentTab: string;
   title: string;
   description: string;
   action?: JSX.Element;
@@ -41,7 +39,7 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
   });
 
   return (
-    <Layout currentTab={props.currentTab}>
+    <>
       <div class="mb-6 flex shrink-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 class="text-3xl font-bold text-sky-400">{props.title}</h1>
@@ -120,6 +118,6 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
           </Show>
         </section>
       </div>
-    </Layout>
+    </>
   );
 }

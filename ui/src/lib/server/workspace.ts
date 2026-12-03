@@ -1,13 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { chmodSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { homedir } from "node:os";
 import { spawn } from "node:child_process";
-import { databasePath } from "./db";
 import { runtime } from "./runtime";
+import { projectNameError } from "../project-name";
 
 export type ProjectFile = { path: string; content: string };
 type Entry = { path: string; hash: string; mode: number; size: number };
-export const workspaceRoot = resolve(process.env.WEBUSE_WORKSPACE_DIR || join(dirname(databasePath), "workspaces"));
+export const workspaceRoot = resolve(process.env.WEBUSE_WORKSPACE_DIR || join(homedir(), "webuse-projects"));
 const omittedNames = new Set([".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".DS_Store"]);
 const locks = runtime.workspaceLocks;
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -20,9 +21,19 @@ export function lockWorkspace(id: number) {
   assertWorkspaceIdle(id); locks.add(id);
   return () => locks.delete(id);
 }
-export function projectDirectory(id: number) { return join(workspaceRoot, String(id), "working"); }
+export function projectDirectory(name: string) {
+  const error = projectNameError(name);
+  if (error) throw new Error(error);
+  return join(workspaceRoot, name);
+}
+export function workspaceDisplayPath(path: string) {
+  const fromHome = relative(homedir(), path);
+  if (!fromHome) return "~";
+  if (isAbsolute(fromHome) || fromHome === ".." || fromHome.startsWith(`..${sep}`)) return path;
+  return `~/${fromHome.split(sep).join("/")}`;
+}
 export function includedPath(path: string) {
-  return !path.split("/").some(part => omittedNames.has(part) || part === ".env" || (part.startsWith(".env.") && part !== ".env.example"))
+  return !path.split("/").some(part => omittedNames.has(part))
     && path !== ".webuse/selectors.json";
 }
 export function validFilePath(path: string) {
@@ -85,6 +96,35 @@ export function readWorkspace(root: string) {
   }
   return { files, omitted, revision: revisionOf(manifest) };
 }
+
+export function readWorkspaceFile(root: string, path: string, offset = 0) {
+  const target = safePath(root, path);
+  if (!lstatSync(target).isFile()) throw new Error("Select a regular file.");
+  const descriptor = openSync(target, "r");
+  try {
+    const { size } = fstatSync(descriptor);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > size) throw new Error("Invalid file offset.");
+    const data = Buffer.alloc(Math.min(256_000, size - offset));
+    let end = readSync(descriptor, data, 0, data.length, offset);
+    if (!end && offset < size) throw new WorkspaceConflict("File changed while reading. Reload files.");
+    // Keep UTF-8 characters intact between pages, including four-byte characters.
+    if (offset + end < size && end) {
+      let start = end - 1;
+      while (start > 0 && (data[start] & 0xc0) === 0x80) start--;
+      const lead = data[start];
+      const width = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+      if (start + width > end) end = start;
+    }
+    let content: string;
+    try {
+      if (data.includes(0)) throw new Error("Binary data");
+      content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data.subarray(0, end));
+    } catch {
+      return { content: "", binary: true, size, nextOffset: null };
+    }
+    return { content, binary: false, size, nextOffset: offset + end < size ? offset + end : null };
+  } finally { closeSync(descriptor); }
+}
 export function checkRevision(root: string, expected: string | undefined) {
   if (!expected || revisionOf(entries(root)) !== expected) throw new WorkspaceConflict("Workspace changed on disk. Reload files and review your edits before saving again.");
 }
@@ -123,17 +163,20 @@ export function writeWorkspace(root: string, files: ProjectFile[], expected: str
   for (const path of editable) if (!seen.has(path)) rmSync(safePath(root, path));
   return readWorkspace(root);
 }
-export function initializeWorkspace(id: number, files: ProjectFile[]) {
-  const root = projectDirectory(id);
+export function initializeWorkspace(name: string, files: ProjectFile[]) {
+  const root = projectDirectory(name);
   mkdirSync(dirname(root), { recursive: true });
-  mkdirSync(root);
+  try { mkdirSync(root); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new WorkspaceConflict("A project folder with this name already exists. Choose another name.");
+    throw error;
+  }
   try { writeWorkspace(root, files, readWorkspace(root).revision); }
   catch (error) { rmSync(root, { recursive: true, force: true }); throw error; }
   return root;
 }
-export async function cloneWorkspace(id: number, url: string) {
+export async function cloneWorkspace(id: number, url: string, root: string) {
   const release = lockWorkspace(id);
-  const root = projectDirectory(id);
   try {
     await new Promise<void>((resolvePromise, reject) => {
       const child = spawn("git", ["clone", "--", url, root], { env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, stdio: ["ignore", "ignore", "pipe"] });

@@ -1,10 +1,6 @@
 version = 1
 revision = 3
-requires-python = ">=3.11"
-resolution-markers = [
-    "python_full_version >= '3.12'",
-    "python_full_version < '3.12'",
-]
+requires-python = ">=3.11.4"
 
 [[package]]
 name = "aiofile"
@@ -50,21 +46,35 @@ wheels = [
 ]
 
 [[package]]
-name = "async-timeout"
-version = "5.0.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a5/ae/136395dfbfe00dfc94da3f3e136d0b13f394cba8f4841120e34226265780/async_timeout-5.0.1.tar.gz", hash = "sha256:d9321a7a3d5a6a5e187e824d2fa0793ce379a202935782d555d6e9d2735677d3", size = 9274, upload-time = "2024-11-06T16:41:39.6Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/fe/ba/e2081de779ca30d473f21f5b30e0e737c438205440784c7dfc81efc2b029/async_timeout-5.0.1-py3-none-any.whl", hash = "sha256:39e3809566ff85354557ec2398b55e096c8364bacac9405a7a1fa429e77fe76c", size = 6233, upload-time = "2024-11-06T16:41:37.9Z" },
-]
-
-[[package]]
 name = "attrs"
 version = "26.1.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz", hash = "sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32", size = 952055, upload-time = "2026-03-19T14:22:25.026Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl", hash = "sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309", size = 67548, upload-time = "2026-03-19T14:22:23.645Z" },
+]
+
+[[package]]
+name = "brimp"
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "brimp-webkit" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5f/f3/ec481640349aa411719a57fe45af7f861c31ef837c61f46afc9e49272ed6/brimp-0.1.4-cp311-abi3-macosx_26_0_arm64.whl", hash = "sha256:de2706bd3ea326248bf1798a99fc0f92478a9506e876475dc961cb229194a2db", size = 20874810, upload-time = "2026-11-30T12:04:44.097Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/5a/5dccc230dbd66da41d3460ec4a39a0c5b046de48ca2116b86f8f7befcfbe/brimp-0.1.4-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:6770ea5822d79de0dc981f7798056e3d99092c3c0e3e8399798880df95190f2f", size = 50152757, upload-time = "2026-11-30T12:04:47.761Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/0d/7bd2d27b0c7018e72ec83190c6efcd8be35318852d57f2d800da861f5bce/brimp-0.1.4-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:07e7a114ccb7317376213b475a4c0ba9eeed4c741b921e0e73017e7ed0703d79", size = 51405536, upload-time = "2026-11-30T12:04:51.999Z" },
+    { url = "https://files.pythonhosted.org/packages/51/b8/88d92e93405832db599932fb6e008e0401e3ac1987b4e299a61353da2086/brimp-0.1.4-cp311-abi3-win_amd64.whl", hash = "sha256:9a452a466e012ebaa7ebf9e6cd7d1b70aafce56a651779c9ed2e4e6af2a535c2", size = 35474397, upload-time = "2026-11-30T12:04:56.139Z" },
+]
+
+[[package]]
+name = "brimp-webkit"
+version = "0.1.2"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bf/b2/8133cc025af81e6b307ac9fc41db83316efd9068c0939a1489e15a056712/brimp_webkit-0.1.2-py3-none-macosx_26_0_arm64.whl", hash = "sha256:0e29b2e612c3fbd7f8be42ca4a742a44ac397e321caaf91539fdea85065fcc4d", size = 34223230, upload-time = "2026-11-30T11:51:04.133Z" },
+    { url = "https://files.pythonhosted.org/packages/35/75/47cfd36fb28bc4e9d4aa4eb5c3fd5272362f8a9dc2facae20918e50b3156/brimp_webkit-0.1.2-py3-none-manylinux_2_39_x86_64.whl", hash = "sha256:998d8dfcc5f6e02a4870294ab07c798a45c9fc6d80c7836ee07db2e17ffb2f78", size = 93594258, upload-time = "2026-11-30T11:51:08.568Z" },
 ]
 
 [[package]]
@@ -674,9 +684,6 @@ wheels = [
 name = "redis"
 version = "8.1.0"
 source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "async-timeout", marker = "python_full_version < '3.11.3'" },
-]
 sdist = { url = "https://files.pythonhosted.org/packages/a8/99/604f0b666d4c616d891cf77ebb9db6bb21601344c051aebf1b72b9ff915f/redis-8.1.0.tar.gz", hash = "sha256:6e1a19beef9225c83efd689c7e6b7da2d5215b1f42cd13b7fc3714d0a09c7b25", size = 5254356, upload-time = "2026-07-30T08:51:00.269Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/66/9d/c5731f6e3608663d4d3656fd8d3aecee8b509c3082818f5a13eae925baea/redis-8.1.0-py3-none-any.whl", hash = "sha256:a4fe1aac3d3b3cc791d4b3d5931c5a956045dc951ee74d1c913ee3ac4d2ee9fb", size = 560618, upload-time = "2026-07-30T08:50:58.497Z" },
@@ -976,6 +983,7 @@ source = { editable = "." }
 dependencies = [
     { name = "aiofile" },
     { name = "aiosqlite" },
+    { name = "brimp" },
     { name = "curl-cffi" },
     { name = "jsonschema" },
     { name = "loguru" },
@@ -996,6 +1004,7 @@ dev = [
 requires-dist = [
     { name = "aiofile", specifier = ">=3.12.3" },
     { name = "aiosqlite", specifier = ">=0.22.1" },
+    { name = "brimp", specifier = ">=0.1.4" },
     { name = "curl-cffi", specifier = ">=0.16.0" },
     { name = "jsonschema", specifier = ">=4.26" },
     { name = "loguru", specifier = ">=0.7.3" },

@@ -4,6 +4,9 @@ from threading import BoundedSemaphore
 from contextlib import nullcontext
 from urllib.robotparser import RobotFileParser
 
+from ..dedupe import RequestDedupeConfig
+from .request_record import effective_request
+from .window_state import request_state
 from ..extract import extract_response
 from ..extract.schema import compile_extraction
 from ..http import Client
@@ -43,7 +46,7 @@ def crawl(
     max_requests: int | None = None,
     concurrency: int = 10,
     per_domain: int | None = None,
-    dedupe: bool = True,
+    dedupe: bool | dict | RequestDedupeConfig = True,
     allowed_domains: set[str] | None = None,
     robots_txt: bool = False,
     user_agent: str = "webuse",
@@ -68,8 +71,9 @@ def crawl(
     result = CrawlResult(stats=CrawlStats())
     signal_bus.send("crawl_started", result=result)
     owned_client = client is None
-    client = client or Client(**(request_defaults or {}))
-    seen = request_seen if request_seen is not None else MemoryRequestSeen()
+    seen, history = request_state(dedupe, request_seen)
+    if seen is None:
+        seen = MemoryRequestSeen()
     hasher = request_hasher or DefaultRequestHasher()
     robots_cache: dict[str, RobotFileParser] = {}
     domain_limits: dict[str, BoundedSemaphore] = {}
@@ -95,7 +99,9 @@ def crawl(
         if not classify_request(request, page_type_patterns):
             skip_request(request, "rules")
             return False
-        if dedupe and seen.contains(hasher.hash(request)):
+        if dedupe is not False and seen.contains(
+            hasher.hash(effective_request(request, request_defaults))
+        ):
             skip_request(request, "duplicate")
             return False
         scheduler_queue.put(request)
@@ -128,6 +134,8 @@ def crawl(
         pending.clear()
 
     try:
+        if owned_client:
+            client = Client(**(request_defaults or {}))
         signal_bus.send("state_loaded", **state_info(scheduler_queue, seen))
         for seed in coerce_requests(seeds):
             enqueue(seed, "start")
@@ -149,10 +157,20 @@ def crawl(
                         skip_request(request, "rules")
                         state_updated()
                         continue
-                    request_hash = hasher.hash(request)
-                    is_new = seen.add(request_hash)
+                    request_hash = (
+                        hasher.hash(effective_request(request, request_defaults))
+                        if dedupe is not False
+                        else str(id(request))
+                    )
+                    is_new = (
+                        history.begin(
+                            request_hash, effective_request(request, request_defaults)
+                        )
+                        if history is not None
+                        else seen.add(request_hash)
+                    )
                     state_updated()
-                    if dedupe and not is_new:
+                    if dedupe is not False and not is_new:
                         skip_request(request, "duplicate")
                         continue
                     normalized = request.url
@@ -163,6 +181,8 @@ def crawl(
                         client=client,
                         cache=robots_cache,
                     ):
+                        if history is not None:
+                            history.finish(request_hash, False)
                         result.stats.skipped_robots += 1
                         logger.info(
                             "crawl request skipped method={} url={} reason=robots",
@@ -182,15 +202,17 @@ def crawl(
                         request.depth,
                     )
                     signal_bus.send("request_before_downloader", request=request)
-                    pending[executor.submit(fetch, request)] = request
+                    pending[executor.submit(fetch, request)] = (request, request_hash)
                 if not pending:
                     continue
                 done, _ = wait(pending.keys(), return_when=FIRST_COMPLETED)
                 for future in done:
-                    request = pending.pop(future)
+                    request, request_hash = pending.pop(future)
                     try:
                         request, response = future.result()
                     except IgnoreRequest:
+                        if history is not None:
+                            history.finish(request_hash, False)
                         result.stats.skipped_ignored += 1
                         logger.info(
                             "crawl request skipped method={} url={} reason=ignored",
@@ -217,6 +239,8 @@ def crawl(
                         close_spider(exc.reason)
                         break
                     except Exception as exc:
+                        if history is not None:
+                            history.finish(request_hash, False)
                         result.errors.append({"url": request.url, "error": str(exc)})
                         signal_bus.send("request_error", request=request, error=exc)
                         logger.warning(
@@ -264,6 +288,8 @@ def crawl(
                             followups=callback_followups,
                         )
                     except IgnoreRequest:
+                        if history is not None:
+                            history.finish(request_hash, False)
                         signal_bus.send(
                             "parse_finished",
                             response=response,
@@ -341,13 +367,20 @@ def crawl(
                             scheduler_queue.clear()
                             state_updated()
                             break
+                    if history is not None:
+                        history.finish(
+                            request_hash,
+                            getattr(response, "status_code", 200) < 400,
+                        )
             signal_bus.send("scheduler_empty", result=result)
     except Exception as exc:
         result.close_reason = "error"
         signal_bus.send("crawl_error", result=result, error=exc)
         raise
     finally:
-        if owned_client:
+        if history is not None:
+            history.close()
+        if owned_client and client is not None:
             client.close()
         signal_bus.send(
             "crawl_finished", result=result, reason=result.close_reason or "finished"

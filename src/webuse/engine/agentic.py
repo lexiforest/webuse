@@ -98,6 +98,7 @@ async def agentic_crawl(
     process_item=None,
     request_queue: RequestQueue | None = None,
     request_seen: RequestSeen | None = None,
+    dedupe=True,
     request_hasher: RequestHasher | None = None,
     result: CrawlResult | None = None,
 ) -> CrawlResult:
@@ -114,6 +115,8 @@ async def agentic_crawl(
     A provided client/model belongs to the caller. Cancellation propagates;
     crawl_finished receives the partial result.
     """
+    if dedupe is False:
+        raise ValueError("Agentic crawls require request dedupe")
     limits = AgentLimits.model_validate(limits)
     if not isinstance(goal, str) or not goal.strip():
         raise ValueError("A nonempty goal is required")
@@ -153,6 +156,8 @@ async def agentic_crawl(
         process_item=process_item,
         request_queue=request_queue,
         request_seen=request_seen,
+        dedupe=dedupe,
+        request_defaults=request_defaults,
         request_hasher=request_hasher,
     )
     timeout = asyncio.timeout(limits.max_seconds)
@@ -401,6 +406,8 @@ async def agentic_crawl(
         await signal_bus.asend("crawl_error", result=result, error=exc)
         raise
     finally:
+        if runtime.history is not None:
+            runtime.history.close()
         try:
             if owned_model and model_instance is not None:
                 await model_instance.close()

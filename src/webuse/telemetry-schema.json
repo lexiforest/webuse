@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "fields": {
+    "workflow": ["ui", "harness", "cli", "custom_command"],
+    "outcome": ["succeeded", "failed", "cancelled"],
+    "duration": ["lt_1s", "1_10s", "10_60s", "1_5m", "gte_5m"],
+    "count": ["0", "1", "2_5", "6_20", "gt_20"],
+    "error": ["none", "timeout", "permission_denied", "unsupported_platform", "missing_dependency", "other"],
+    "tool": ["read", "write", "edit", "bash", "grep", "find", "ls", "workspace_info", "fetch_page", "browser_fetch", "run_python", "run_crawl", "inspect_execution", "codemode", "project_status", "list_executions", "other"],
+    "feature": ["harness", "home", "files", "visual", "dashboard", "create", "gen", "fetch", "crawl", "websocket", "serve"],
+    "kind": ["sample", "manual", "scheduled"],
+    "records": ["none", "some", "unknown"]
+  },
+  "events": {
+    "project_created": {"workflow": "workflow"},
+    "first_sample_records": {"duration": "duration"},
+    "feature_used": {"feature": "feature"},
+    "turn_completed": {"feature": "feature", "outcome": "outcome", "duration": "duration", "tools": "count", "retries": "count"},
+    "tool_completed": {"tool": "tool", "outcome": "outcome", "duration": "duration", "error": "error"},
+    "crawl_started": {"workflow": "workflow", "kind": "kind"},
+    "crawl_completed": {"workflow": "workflow", "kind": "kind", "outcome": "outcome", "duration": "duration", "records": "records"},
+    "command_completed": {"feature": "feature", "outcome": "outcome", "duration": "duration", "error": "error"}
+  }
+}

@@ -82,6 +82,7 @@ def fake_server(monkeypatch, tmp_path):
         "WEBUSE_PYTHON_COMMAND",
         "WEBUSE_DB_PATH",
         "WEBUSE_WORK_DIR",
+        "WEBUSE_WORKSPACE_DIR",
         "WEBUSE_UI_DATA_DIR",
         "WEBUSE_CONFIG_DIR",
     ):
@@ -121,6 +122,7 @@ def test_launch_uses_installed_python_and_writable_data(fake_server, tmp_path):
     assert Path(env["WEBUSE_DB_PATH"]) == tmp_path / "user data" / "webuse.db"
     assert Path(env["WEBUSE_CONFIG_DIR"]) == tmp_path
     assert Path(env["WEBUSE_WORK_DIR"]) == tmp_path / "user data" / "executions"
+    assert Path(env["WEBUSE_WORKSPACE_DIR"]) == Path.home() / "webuse-projects"
     assert fake_server["cwd"] == tmp_path / "user data"
     assert fake_server["url"] == "http://127.0.0.1:2951/"
     assert fake_server["stopped"]
@@ -132,6 +134,9 @@ def test_default_database_is_in_webuse_home(fake_server, monkeypatch, tmp_path):
     serve.serve_command(args)
     assert fake_server["env"]["WEBUSE_DB_PATH"] == str(
         tmp_path / "home" / ".webuse" / "webuse.db"
+    )
+    assert fake_server["env"]["WEBUSE_WORKSPACE_DIR"] == str(
+        tmp_path / "home" / "webuse-projects"
     )
 
 
@@ -145,6 +150,7 @@ def test_config_directory_override_is_preserved(fake_server, monkeypatch, tmp_pa
 def test_custom_paths_and_no_browser(fake_server, monkeypatch, tmp_path):
     monkeypatch.setenv("WEBUSE_DB_PATH", "custom/db.sqlite")
     monkeypatch.setenv("WEBUSE_WORK_DIR", "custom/executions")
+    monkeypatch.setenv("WEBUSE_WORKSPACE_DIR", "custom/projects")
     monkeypatch.setenv("WEBUSE_PYTHON_COMMAND", "/custom/python")
     args = build_parser().parse_args(
         [
@@ -165,6 +171,9 @@ def test_custom_paths_and_no_browser(fake_server, monkeypatch, tmp_path):
     )
     assert fake_server["env"]["WEBUSE_WORK_DIR"] == str(
         tmp_path / "custom" / "executions"
+    )
+    assert fake_server["env"]["WEBUSE_WORKSPACE_DIR"] == str(
+        tmp_path / "custom" / "projects"
     )
     assert fake_server["env"]["WEBUSE_PYTHON_COMMAND"] == "/custom/python"
     assert fake_server["env"]["PORT"] == "4010"

@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { APIEvent } from "@solidjs/start/server";
 
 // Seed the previous schema before loading the store, including a Git workspace and conversation.
-const directory = join(process.env.WEBUSE_WORKSPACE_DIR!, "legacy", "working");
+const directory = join(process.env.WEBUSE_WORKSPACE_DIR!, "legacy");
 mkdirSync(directory, { recursive: true });
 writeFileSync(join(directory, "crawler.py"), "print('existing crawler')\n");
 const legacy = new DatabaseSync(process.env.WEBUSE_DB_PATH!);
@@ -26,7 +26,7 @@ legacy.exec(`
     role TEXT NOT NULL, content TEXT NOT NULL, metadata TEXT, created_at INTEGER NOT NULL
   );
 `);
-legacy.prepare("INSERT INTO projects VALUES (1, 'Existing workspace', 'git', 'https://example.com/repo.git', '{}', ?, 'python crawler.py', NULL, NULL, 1, 1)").run(directory);
+legacy.prepare("INSERT INTO projects VALUES (1, 'Existing workspace', 'git', 'https://example.com/repo.git', '{}', ?, 'python crawler.py', NULL, NULL, 1, 1)").run("legacy");
 legacy.exec("INSERT INTO assistant_sessions VALUES (1, 1, 'Existing conversation', 1, 1); INSERT INTO assistant_messages VALUES (1, 1, 'user', 'Keep this conversation', '{}', 1);");
 legacy.close();
 
@@ -47,6 +47,7 @@ const event = (method: string, value?: unknown, id?: number) => ({ request: new 
   assert.equal(existing.crawlCommand, "python crawler.py");
   assert.equal(existing.files[0].content, "print('existing crawler')\n");
   assert.equal(store.listMessages(1)[0].content, "Keep this conversation");
+  assert.equal(store.getOrCreateSession(1)?.thinkingLevel, "medium", "Existing conversations default to medium thinking");
   const execution = store.createJob(1)!;
   assert.equal(execution.metadata.workspacePath, directory);
   store.cancelQueuedJob(execution.id);

@@ -2,9 +2,11 @@ import type { spawn } from "node:child_process";
 import type { DatabaseSync } from "node:sqlite";
 import type { AssistantEvent, ToolActivity } from "./assistant";
 
-export type TurnEvent = AssistantEvent | { type: "result"; [key: string]: unknown };
+export type TurnEvent = AssistantEvent | { type: "result" | "messages"; [key: string]: unknown };
 export type AssistantTurn = {
+  sessionId: number;
   text: string;
+  thinking: string;
   tools: ToolActivity[];
   status: string;
   listeners: Set<(event: TurnEvent) => void>;
@@ -12,6 +14,12 @@ export type AssistantTurn = {
 
 type RuntimeState = {
   database?: DatabaseSync;
+  homeAssistant?: { controller: AbortController; turn: AssistantTurn };
+  monitor: {
+    stopping: boolean; cursor: number; sweepAt: number;
+    timer?: ReturnType<typeof setInterval>; controller?: AbortController; task?: Promise<void>;
+    notify?: (projectId: number) => void;
+  };
   assistants: Map<number, AbortController>;
   assistantTurns: Map<number, AssistantTurn>;
   workspaceLocks: Set<number>;
@@ -30,6 +38,7 @@ type RuntimeState = {
 // Vinxi loads Nitro plugins and SSR routes as separate module graphs.
 const shared = globalThis as typeof globalThis & { __webuseRuntime?: RuntimeState };
 export const runtime: RuntimeState = shared.__webuseRuntime ??= {
+  monitor: { stopping: false, cursor: 0, sweepAt: 0 },
   assistants: new Map(),
   assistantTurns: new Map(),
   workspaceLocks: new Set(),
@@ -44,3 +53,4 @@ export const runtime: RuntimeState = shared.__webuseRuntime ??= {
 };
 // Preserve active turns across development module reloads as well as module graphs.
 runtime.assistantTurns ??= new Map();
+runtime.monitor ??= { stopping: false, cursor: 0, sweepAt: 0 };

@@ -34,8 +34,9 @@ const stream = (delta: unknown, finish: string, usage?: object) => {
   const chunk = (delta: unknown, finish_reason: string | null, usage?: object) => `data: ${JSON.stringify({ id: "limits", choices: [{ index: 0, delta, finish_reason }], usage })}\n\n`;
   return new Response(chunk({ role: "assistant", ...delta as object }, null) + chunk({}, finish, usage) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
 };
+let projectNumber = 0;
 const project = () => {
-  const p = store.createProject({ name: "Context regression", target: "https://example.com", files: [{ path: "crawler.py", content: "# crawler documentation\n".repeat(1100) }] });
+  const p = store.createProject({ name: `Context regression ${++projectNumber}`, target: "https://example.com", files: [{ path: "crawler.py", content: "# crawler documentation\n".repeat(1100) }] });
   return { projectId: p.id, sessionId: store.getOrCreateSession(p.id)!.id, message: "Inspect the crawler" };
 };
 try {

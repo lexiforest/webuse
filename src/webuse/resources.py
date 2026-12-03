@@ -9,6 +9,8 @@ import sys
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from ._browser import browser_info
+
 
 def documentation_root() -> Path | None:
     package = Path(__file__).resolve().parent
@@ -48,6 +50,7 @@ def framework_info() -> dict:
     return {
         "version": installed_version,
         "python": sys.executable,
+        "browser": browser_info(),
         "source": str(package),
         "docs": {"root": str(root), "pages": pages} if root else None,
         "docs_error": None

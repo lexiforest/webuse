@@ -1,7 +1,7 @@
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { A, useBeforeLeave, useNavigate } from "@solidjs/router";
 import cronstrue from "cronstrue";
-import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {
   FiAlertCircle,
   FiChevronRight,
@@ -21,14 +21,18 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 import { Button } from "~/components/ui/button";
 import Harness, { type HarnessMessage, type ToolActivity } from "~/components/Harness";
+import ThreadBar from "~/components/ThreadBar";
+import type { ThinkingLevel } from "~/lib/thinking";
+import ReadOnlyProjectFile from "~/components/ReadOnlyProjectFile";
 import ProjectVisual from "~/components/ProjectVisual";
 import ModelIndicator from "~/components/ModelIndicator";
+import { highlightCode } from "~/lib/highlight-code";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "~/components/ui/Collapsible";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/Tabs";
+import { TabsContent } from "~/components/ui/Tabs";
 
 export type ProjectFile = {
   path: string;
@@ -44,6 +48,7 @@ export type ProjectFormValue = {
   files?: ProjectFile[];
   revision?: string;
   workspacePath?: string;
+  workspaceDisplayPath?: string;
   omitted?: string[];
 };
 
@@ -53,11 +58,15 @@ type ProjectFormProps = {
   submitLabel: string;
   endpoint: string;
   projectId?: number;
+  sessionId?: number;
   defaultTab?: ProjectFormTab;
+  onTabChange: (tab: ProjectFormTab) => void;
+  onExpandedChange: (expanded: boolean) => void;
+  onChatScroll?: (direction: "up" | "down") => void;
   tabBasePath?: string;
 };
 
-type ProjectFormTab = "harness" | "settings" | "files" | "visual";
+export type ProjectFormTab = "harness" | "settings" | "files" | "visual";
 
 type ProjectSaveResponse = {
   project?: ProjectFormValue & {
@@ -75,11 +84,6 @@ type FileTreeNode = {
 
 function normalizeTab(value: unknown): ProjectFormTab | undefined {
   return value === "harness" || value === "settings" || value === "files" || value === "visual" ? value : undefined;
-}
-
-function tabFromPath(pathname: string): ProjectFormTab | undefined {
-  const segment = pathname.split("/").filter(Boolean).at(-1);
-  return normalizeTab(segment);
 }
 
 function isConfigObject(value: unknown): value is Record<string, unknown> {
@@ -108,14 +112,6 @@ function projectSnapshot(value: ProjectFormValue & { files: ProjectFile[] }) {
       .map(file => ({ path: file.path, content: file.content }))
       .sort((left, right) => left.path.localeCompare(right.path)),
   });
-}
-
-function isYamlPath(path: string) {
-  return path.endsWith(".yaml") || path.endsWith(".yml");
-}
-
-function isPythonPath(path: string) {
-  return path.endsWith(".py");
 }
 
 function sortTree(nodes: FileTreeNode[]) {
@@ -167,105 +163,6 @@ function buildFileTree(files: ProjectFile[]) {
   return root.children;
 }
 
-function highlightScalar(text: string): JSX.Element[] {
-  const pieces: JSX.Element[] = [];
-  const pattern = /("(?:\\.|[^"])*"|'(?:''|[^'])*'|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?)/gi;
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > cursor) {
-      pieces.push(text.slice(cursor, match.index));
-    }
-
-    const token = match[0];
-    const className =
-      token === "true" || token === "false" || token === "null"
-        ? "yaml-boolean"
-        : /^-?\d/.test(token)
-          ? "yaml-number"
-          : "yaml-string";
-    pieces.push(<span class={className}>{token}</span>);
-    cursor = match.index + token.length;
-  }
-
-  if (cursor < text.length) {
-    pieces.push(text.slice(cursor));
-  }
-
-  return pieces;
-}
-
-function highlightYamlLine(line: string): JSX.Element {
-  const commentIndex = line.search(/(^|[^\\])#/);
-  const hasComment = commentIndex !== -1;
-  const beforeComment = hasComment ? line.slice(0, commentIndex + (line[commentIndex] === "#" ? 0 : 1)) : line;
-  const comment = hasComment ? line.slice(beforeComment.length) : "";
-  const keyMatch = beforeComment.match(/^(\s*)(-\s*)?([A-Za-z_][\w.-]*)(:)(.*)$/);
-
-  if (!keyMatch) {
-    return (
-      <>
-        {highlightScalar(beforeComment)}
-        {comment && <span class="yaml-comment">{comment}</span>}
-      </>
-    );
-  }
-
-  return (
-    <>
-      {keyMatch[1]}
-      {keyMatch[2] && <span class="yaml-marker">{keyMatch[2]}</span>}
-      <span class="yaml-key">{keyMatch[3]}</span>
-      <span class="yaml-punctuation">{keyMatch[4]}</span>
-      {highlightScalar(keyMatch[5])}
-      {comment && <span class="yaml-comment">{comment}</span>}
-    </>
-  );
-}
-
-function highlightPythonLine(line: string): JSX.Element {
-  const pieces: JSX.Element[] = [];
-  const keywords =
-    "False|None|True|and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|match|nonlocal|not|or|pass|raise|return|try|while|with|yield";
-  const builtins =
-    "bool|dict|float|int|len|list|print|range|set|str|super|tuple|type";
-  const pattern = new RegExp(
-    `(#.*$|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|@[A-Za-z_][\\w.]*|\\b(?:${keywords})\\b|\\b(?:${builtins}|self|cls)\\b|\\b\\d+(?:\\.\\d+)?\\b)`,
-    "g",
-  );
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(line)) !== null) {
-    if (match.index > cursor) {
-      pieces.push(line.slice(cursor, match.index));
-    }
-
-    const token = match[0];
-    let className = "python-number";
-    if (token.startsWith("#")) {
-      className = "python-comment";
-    } else if (token.startsWith("\"") || token.startsWith("'")) {
-      className = "python-string";
-    } else if (token.startsWith("@")) {
-      className = "python-decorator";
-    } else if (new RegExp(`^(?:${keywords})$`).test(token)) {
-      className = "python-keyword";
-    } else if (/^(?:self|cls|bool|dict|float|int|len|list|print|range|set|str|super|tuple|type)$/.test(token)) {
-      className = "python-builtin";
-    }
-    pieces.push(<span class={className}>{token}</span>);
-    cursor = match.index + token.length;
-  }
-
-  if (cursor < line.length) {
-    pieces.push(line.slice(cursor));
-  }
-
-  return <>{pieces}</>;
-}
-
 async function readJsonResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) {
@@ -285,6 +182,8 @@ async function readError(response: Response, fallback: string) {
     .catch(() => fallback);
 }
 
+const projectActionClass = "h-8 min-w-24 px-3 !text-xs !leading-4 !font-medium";
+
 export default function ProjectForm(props: ProjectFormProps) {
   const navigate = useNavigate();
   const initialFileState = initialFiles(props.initialValue);
@@ -296,7 +195,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   const [revision, setRevision] = createSignal(props.initialValue.revision);
   const [omitted, setOmitted] = createSignal(props.initialValue.omitted ?? []);
   const [externalChange, setExternalChange] = createSignal(false);
-  const [selectedPath, setSelectedPath] = createSignal(files()[0]?.path ?? "webuse.yaml");
+  const [selectedPath, setSelectedPath] = createSignal(files()[0]?.path ?? omitted()[0] ?? "webuse.yaml");
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [fileSidebarOpen, setFileSidebarOpen] = createSignal(true);
@@ -306,19 +205,25 @@ export default function ProjectForm(props: ProjectFormProps) {
   const [harnessInput, setHarnessInput] = createSignal("");
   const [harnessMessages, setHarnessMessages] = createSignal<HarnessMessage[]>([]);
   const [harnessError, setHarnessError] = createSignal<string>();
-  const [harnessSessionId, setHarnessSessionId] = createSignal<number>();
+  const [harnessSessionId, setHarnessSessionId] = createSignal<number | undefined>(props.sessionId);
+  const [threadTitle, setThreadTitle] = createSignal("New thread");
+  const [projectBusy, setProjectBusy] = createSignal(false);
+  const [thinkingLevel, setThinkingLevel] = createSignal<ThinkingLevel>("medium");
+  const [thinkingSaving, setThinkingSaving] = createSignal(false);
   const [harnessLoading, setHarnessLoading] = createSignal(false);
   const [harnessSending, setHarnessSending] = createSignal(false);
   const [harnessText, setHarnessText] = createSignal("");
+  const [harnessThinking, setHarnessThinking] = createSignal("");
   const [harnessTools, setHarnessTools] = createSignal<ToolActivity[]>([]);
   const [harnessStatus, setHarnessStatus] = createSignal("");
+  const [queueSubmitting, setQueueSubmitting] = createSignal(false);
   let harnessRequest: AbortController | undefined;
   let harnessGeneration = 0;
+  let threadGeneration = 0;
   let disposed = false;
   onCleanup(() => { disposed = true; harnessRequest?.abort(); });
-  const [activeTab, setActiveTab] = createSignal<ProjectFormTab>(
-    props.defaultTab ?? "settings",
-  );
+  const activeTab = () => props.defaultTab ?? "settings";
+  createEffect(() => props.onExpandedChange(expanded()));
   const [savedSnapshot, setSavedSnapshot] = createSignal(
     projectSnapshot({ ...props.initialValue, files: initialFileState }),
   );
@@ -342,14 +247,14 @@ export default function ProjectForm(props: ProjectFormProps) {
     setExternalChange(false);
   };
   const reloadWorkspace = async (explicit = false) => {
-    if (!props.projectId || harnessSending() || saving()) return;
+    if (!props.projectId || projectBusy() || saving()) return;
     if (explicit && isDirty() && !window.confirm("Discard unsaved editor changes and reload files from disk?")) return;
     const loadedRevision = revision();
     try {
       const response = await fetch(props.endpoint);
       if (!response.ok) throw new Error(await readError(response, "Could not reload workspace."));
       const data = await response.json() as ProjectSaveResponse;
-      if (!data.project || harnessSending() || saving() || loadedRevision !== revision()) return;
+      if (!data.project || projectBusy() || saving() || loadedRevision !== revision()) return;
       if (!explicit && isDirty()) {
         if (data.project.revision !== revision()) setExternalChange(true);
         return;
@@ -364,7 +269,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     } catch (err) { if (explicit) setError(err instanceof Error ? err.message : String(err)); }
   };
   const saveFiles = async () => {
-    if (!props.projectId || harnessSending() || saving()) return;
+    if (!props.projectId || projectBusy() || saving()) return;
     setSaving(true); setError(undefined);
     try {
       const response = await fetch(props.endpoint, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files: files(), revision: revision() }) });
@@ -374,7 +279,8 @@ export default function ProjectForm(props: ProjectFormProps) {
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
     finally { setSaving(false); }
   };
-  const fileTree = createMemo(() => buildFileTree(files()));
+  const visibleFiles = createMemo(() => [...files(), ...omitted().map(path => ({ path, content: "" }))]);
+  const fileTree = createMemo(() => buildFileTree(visibleFiles()));
   const cronDescription = createMemo(() => {
     const value = cron().trim();
     if (!value) {
@@ -387,8 +293,10 @@ export default function ProjectForm(props: ProjectFormProps) {
       return { text: "Enter a valid cron expression, for example 0 * * * *.", valid: false };
     }
   });
-  const selectedFile = () => files().find(file => file.path === selectedPath()) ?? files()[0];
+  const selectedFile = () => visibleFiles().find(file => file.path === selectedPath()) ?? visibleFiles()[0];
+  const selectedReadOnly = () => omitted().includes(selectedFile()?.path ?? "");
   const selectedContent = () => selectedFile()?.content ?? "";
+  const highlightedContent = createMemo(() => highlightCode(selectedFile()?.path ?? "", selectedContent()));
   let lineNumberRef: HTMLDivElement | undefined;
   const codeLines = () => {
     const value = selectedContent();
@@ -405,6 +313,12 @@ export default function ProjectForm(props: ProjectFormProps) {
       return;
     }
 
+    // The shared project layout preserves edits when changing views or threads.
+    if (typeof event.to === "string") {
+      const path = new URL(event.to, window.location.href).pathname;
+      if (path.startsWith(`${props.tabBasePath}/`) && new URL(event.to, window.location.href).searchParams.has("thread")) return;
+      if (path.startsWith(`${props.tabBasePath}/threads/`)) return;
+    }
     if (!isDirty()) {
       return;
     }
@@ -417,17 +331,6 @@ export default function ProjectForm(props: ProjectFormProps) {
   });
 
   onMount(() => {
-    const syncTabFromPath = () => {
-      const nextTab = window.location.pathname.replace(/\/$/, "") === props.tabBasePath ? "harness" : tabFromPath(window.location.pathname);
-      if (nextTab) {
-        setActiveTab(nextTab);
-      }
-    };
-
-    syncTabFromPath();
-    window.addEventListener("popstate", syncTabFromPath);
-    onCleanup(() => window.removeEventListener("popstate", syncTabFromPath));
-
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!isDirty()) {
         return;
@@ -441,65 +344,76 @@ export default function ProjectForm(props: ProjectFormProps) {
     const poll = setInterval(refresh, 5000);
     window.addEventListener("focus", refresh);
     onCleanup(() => { clearInterval(poll); window.removeEventListener("focus", refresh); });
+  });
 
+  createEffect(on(() => props.sessionId, sessionId => {
+    threadGeneration++;
+    harnessGeneration++;
+    harnessRequest?.abort();
+    harnessRequest = undefined;
+    setExpanded(false);
+    setHarnessSessionId(sessionId);
+    setHarnessInput(""); setHarnessMessages([]); setHarnessError(undefined);
+    setThreadTitle("Loading thread…"); setThinkingLevel("medium"); setThinkingSaving(false);
+    setHarnessSending(false); setQueueSubmitting(false);
+    setHarnessText(""); setHarnessThinking(""); setHarnessTools([]); setHarnessStatus("");
+    setHarnessLoading(true);
+    const controller = new AbortController();
+    onCleanup(() => { controller.abort(); harnessRequest?.abort(); threadGeneration++; harnessGeneration++; });
     const projectId = props.projectId;
-    if (projectId) {
-      setHarnessLoading(true);
+    if (projectId && sessionId) {
       let historyLoading = false;
       const syncHistory = async () => {
-        if (historyLoading || harnessRequest || disposed) return;
+        if (historyLoading || harnessRequest || disposed || controller.signal.aborted) return;
         historyLoading = true;
         const generation = harnessGeneration;
         try {
-          const response = await fetch(`/api/assistant-project?project_id=${projectId}`);
+          const response = await fetch(`/api/assistant-project?project_id=${projectId}&session_id=${sessionId}`, { signal: controller.signal });
           if (!response.ok) {
             throw new Error(await readError(response, `Failed to load assistant history (${response.status})`));
           }
           const data = await readJsonResponse<{
-            session?: { id: number; title: string };
+            session?: { id: number; title: string; thinkingLevel: ThinkingLevel };
             messages?: HarnessMessage[];
             pendingMessageId?: number;
             running?: boolean;
-            progress?: { text: string; tools: ToolActivity[]; status: string };
+            projectRunning?: boolean;
+            progress?: { text: string; thinking?: string; tools: ToolActivity[]; status: string };
           }>(response);
-          if (disposed || harnessRequest || generation !== harnessGeneration) return;
+          if (disposed || controller.signal.aborted || harnessRequest || generation !== harnessGeneration) return;
           const wasRunning = harnessSending();
           setHarnessSessionId(data.session?.id);
+          if (!thinkingSaving()) setThinkingLevel(data.session?.thinkingLevel ?? "medium");
           setHarnessMessages(data.messages ?? []);
           setHarnessSending(!!data.running);
+          setProjectBusy(!!data.projectRunning);
           setHarnessText(data.progress?.text ?? "");
+          setHarnessThinking(data.progress?.thinking ?? "");
           setHarnessTools(data.progress?.tools ?? []);
           setHarnessStatus(data.progress?.status ?? "");
           setHarnessError(data.running ? undefined : data.messages?.at(-1)?.metadata?.error);
-          if (data.session?.title) applySessionTitle(data.session.title);
+          if (data.session?.title) setThreadTitle(data.session.title);
           setHarnessLoading(false);
           if (wasRunning && !data.running) {
             window.dispatchEvent(new Event("webuse:projects-changed"));
             void reloadWorkspace();
           }
-          if (data.pendingMessageId && !data.running) await sendHarnessMessage(data.pendingMessageId);
+          if (data.pendingMessageId && !data.projectRunning) await sendHarnessMessage(data.pendingMessageId);
         } catch (err) {
-          if (!disposed) setHarnessError(err instanceof Error ? err.message : "Failed to load assistant history");
+          if (!disposed && !controller.signal.aborted && generation === harnessGeneration) setHarnessError(err instanceof Error ? err.message : "Failed to load assistant history");
         } finally {
           historyLoading = false;
-          if (!disposed) setHarnessLoading(false);
+          if (!disposed && !controller.signal.aborted && generation === harnessGeneration) setHarnessLoading(false);
         }
       };
       void syncHistory();
       const historyPoll = setInterval(() => void syncHistory(), 2000);
       window.addEventListener("focus", syncHistory);
       onCleanup(() => { clearInterval(historyPoll); window.removeEventListener("focus", syncHistory); });
-    }
-  });
+    } else setHarnessError("Thread not found in this project.");
+  }));
 
-  const changeTab = (value: string) => {
-    const requestedTab = normalizeTab(value) ?? "settings";
-    const nextTab = requestedTab;
-    setActiveTab(nextTab);
-    if (props.tabBasePath) {
-      window.history.pushState(null, "", nextTab === "harness" ? props.tabBasePath : `${props.tabBasePath}/${nextTab}`);
-    }
-  };
+  const changeTab = (value: string) => props.onTabChange(normalizeTab(value) ?? "settings");
 
   const toggleExpanded = () => {
     if (!expanded()) {
@@ -553,9 +467,9 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const updateSelectedFile = (patch: Partial<ProjectFile>) => {
-    if (harnessSending() || saving()) return;
+    if (projectBusy() || saving()) return;
     const currentPath = selectedFile()?.path;
-    if (!currentPath) {
+    if (selectedReadOnly() || !currentPath) {
       return;
     }
     setFiles(current =>
@@ -573,12 +487,12 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const addFile = () => {
-    if (harnessSending() || saving()) return;
+    if (projectBusy() || saving()) return;
     const path = window.prompt("New file path", "spiders/new_spider.py")?.trim();
     if (!path) {
       return;
     }
-    if (files().some(file => file.path === path)) {
+    if (visibleFiles().some(file => file.path === path)) {
       setError(`File already exists: ${path}`);
       return;
     }
@@ -588,7 +502,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const renameFile = (path: string, nextPathValue: string) => {
-    if (harnessSending() || saving()) return;
+    if (omitted().includes(path) || projectBusy() || saving()) return;
     const nextPath = nextPathValue.trim();
     if (!nextPath) {
       return;
@@ -596,7 +510,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     if (nextPath === path) {
       return;
     }
-    if (files().some(file => file.path === nextPath)) {
+    if (visibleFiles().some(file => file.path === nextPath)) {
       setError(`File already exists: ${nextPath}`);
       return;
     }
@@ -618,7 +532,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const deleteFile = (path: string) => {
-    if (harnessSending() || saving()) return;
+    if (omitted().includes(path) || projectBusy() || saving()) return;
     if (files().length <= 1) {
       return;
     }
@@ -630,14 +544,10 @@ export default function ProjectForm(props: ProjectFormProps) {
     setSelectedPath(next[0]?.path ?? "webuse.yaml");
   };
 
-  const applySessionTitle = (title: string) => {
-    const saved = JSON.parse(savedSnapshot()) as ProjectFormValue;
-    if (name() === saved.name) setName(title);
-    setSavedSnapshot(projectSnapshot({ ...saved, name: title, files: saved.files ?? [] }));
-  };
-
   const sendHarnessMessage = async (pendingMessageId?: number) => {
-    if (harnessSending() || saving()) return;
+    if (queueSubmitting() || saving() || thinkingSaving() || harnessLoading()) return;
+    const generation = threadGeneration;
+    const current = () => !disposed && generation === threadGeneration;
     const prompt = harnessInput().trim();
     if (!prompt && !pendingMessageId) {
       return;
@@ -647,13 +557,36 @@ export default function ProjectForm(props: ProjectFormProps) {
       return;
     }
 
+    if (projectBusy() && !pendingMessageId) {
+      setQueueSubmitting(true);
+      setHarnessError(undefined);
+      setHarnessInput("");
+      try {
+        const response = await fetch("/api/assistant-project", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId: props.projectId, sessionId: harnessSessionId(), message: prompt, queue: true, selectedPath: selectedPath() }),
+        });
+        if (!response.ok) throw new Error(await readError(response, "Could not queue message."));
+        const data = await response.json();
+        if (current()) { setHarnessMessages(data.messages); setHarnessSending(!!data.running); setProjectBusy(!!data.projectRunning); }
+      } catch (error) {
+        if (current()) {
+          setHarnessError(error instanceof Error ? error.message : String(error));
+          setHarnessInput(current => current || prompt);
+        }
+      } finally { if (current()) setQueueSubmitting(false); }
+      return;
+    }
+
     harnessGeneration++;
     setHarnessError(undefined);
     setHarnessSending(true);
-    setHarnessText(""); setHarnessTools([]); setHarnessStatus("");
+    setProjectBusy(true);
+    setHarnessThinking(""); setHarnessText(""); setHarnessTools([]); setHarnessStatus("");
     harnessRequest = new AbortController();
     if (!pendingMessageId) setHarnessMessages(current => [...current, { role: "user", content: prompt }]);
-    setHarnessInput("");
+    if (!pendingMessageId) setHarnessInput("");
     let accepted = false;
     let completed = false;
 
@@ -676,7 +609,14 @@ export default function ProjectForm(props: ProjectFormProps) {
       if (!response.ok) {
         throw new Error(await readError(response, `Assistant request failed (${response.status})`));
       }
+      if (!current()) return;
       accepted = true;
+
+      if (response.status === 202) {
+        const data = await response.json();
+        if (current()) { setHarnessMessages(data.messages); setHarnessSending(!!data.running); setProjectBusy(!!data.projectRunning); }
+        return;
+      }
 
       // The server saves submitted files before starting the background turn.
       const saved = JSON.parse(savedSnapshot()) as ProjectFormValue;
@@ -687,9 +627,10 @@ export default function ProjectForm(props: ProjectFormProps) {
       const decoder = new TextDecoder();
       let buffer = "";
       const receive = (line: string) => {
-        if (disposed) return;
-        const data = JSON.parse(line) as { type: string; text?: string; tool?: ToolActivity; error?: string; session?: { id: number }; sessionTitle?: string; messages?: HarnessMessage[]; files?: ProjectFile[]; selectedPath?: string; revision?: string; omitted?: string[] };
-        if (data.type === "text") setHarnessText(current => current + (data.text || ""));
+        if (!current()) return;
+        const data = JSON.parse(line) as { type: string; text?: string; replace?: boolean; tool?: ToolActivity; error?: string; session?: { id: number }; sessionTitle?: string; messages?: HarnessMessage[]; files?: ProjectFile[]; selectedPath?: string; revision?: string; omitted?: string[] };
+        if (data.type === "text") setHarnessText(current => data.replace ? (data.text || "") : current + (data.text || ""));
+        if (data.type === "thinking") setHarnessThinking(current => current + (data.text || ""));
         if (data.type === "status") setHarnessStatus(data.text || "");
         if (data.type === "tool" && data.tool) {
           const tool = data.tool;
@@ -697,13 +638,14 @@ export default function ProjectForm(props: ProjectFormProps) {
           setHarnessStatus("");
         }
         if (data.type === "error") throw new Error(data.error || "Assistant failed.");
+        if (data.type === "messages" && data.messages) setHarnessMessages(data.messages);
         if (data.type === "result") {
           completed = true;
           if (data.session?.id) setHarnessSessionId(data.session.id);
           if (data.messages) setHarnessMessages(data.messages);
           if (data.error) setHarnessError(data.error);
           if (data.sessionTitle) {
-            applySessionTitle(data.sessionTitle);
+            setThreadTitle(data.sessionTitle);
           }
           if (data.files) {
             setFiles(data.files);
@@ -728,10 +670,10 @@ export default function ProjectForm(props: ProjectFormProps) {
         if (!completed) throw new Error("Assistant connection ended before the result arrived.");
       } finally { reader.releaseLock(); }
     } catch (err) {
-      if (!disposed) setHarnessError(err instanceof Error ? err.message : "Assistant request failed");
+      if (current()) setHarnessError(err instanceof Error ? err.message : "Assistant request failed");
     } finally {
-      harnessRequest = undefined;
-      if (!disposed) {
+      if (current()) {
+        harnessRequest = undefined;
         // History polling reconnects to the turn if only the stream was interrupted.
         if (completed || !accepted) setHarnessSending(false);
         window.dispatchEvent(new Event("webuse:projects-changed"));
@@ -741,20 +683,55 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const stopHarness = async () => {
+    const generation = threadGeneration;
+    const current = () => !disposed && generation === threadGeneration;
     setHarnessStatus("Stopping...");
     try {
-      const response = await fetch(`/api/assistant-project?project_id=${props.projectId}`, { method: "DELETE" });
+      const response = await fetch(`/api/assistant-project?project_id=${props.projectId}&session_id=${harnessSessionId()}`, { method: "DELETE" });
       if (!response.ok) throw new Error("Could not stop the assistant.");
-    } catch (error) { setHarnessError(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { if (current()) setHarnessError(error instanceof Error ? error.message : String(error)); }
+  };
+
+  const changeThinkingLevel = async (level: ThinkingLevel) => {
+    if (!props.projectId || thinkingSaving() || harnessLoading()) return;
+    const generation = threadGeneration;
+    const current = () => !disposed && generation === threadGeneration;
+    setThinkingSaving(true);
+    setHarnessError(undefined);
+    harnessGeneration++;
+    try {
+      const response = await fetch("/api/assistant-project", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: props.projectId, sessionId: harnessSessionId(), thinkingLevel: level }),
+      });
+      if (!response.ok) throw new Error(await readError(response, "Could not save thinking level."));
+      const data = await response.json();
+      if (current()) setThinkingLevel(data.session.thinkingLevel);
+    } catch (error) {
+      if (current()) setHarnessError(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (current()) { harnessGeneration++; setThinkingSaving(false); }
+    }
   };
 
   const renderHarness = () => (
     <>
+      <Show when={props.projectId && harnessSessionId()} keyed>{sessionId => <ThreadBar projectId={props.projectId!} sessionId={sessionId} title={threadTitle()} running={harnessSending()} disabled={harnessLoading()} onTitle={setThreadTitle} />}</Show>
       <Harness
+        filePaths={visibleFiles().map(file => file.path)}
+        onChatScroll={props.onChatScroll}
         messages={harnessMessages()}
         value={harnessInput()}
         pending={harnessSending()}
+        busy={projectBusy()}
+        waiting={!harnessSending() && harnessMessages().some(message => message.metadata?.queued)}
+        submitting={queueSubmitting()}
+        thinkingLevel={thinkingLevel()}
+        thinkingSaving={thinkingSaving()}
+        onThinkingLevelChange={level => void changeThinkingLevel(level)}
         streamedText={harnessText()}
+        streamedThinking={harnessThinking()}
         tools={harnessTools()}
         pendingText={harnessStatus()}
         onCancel={stopHarness}
@@ -813,39 +790,41 @@ export default function ProjectForm(props: ProjectFormProps) {
       >
         <FiFile size={14} stroke-width={2} aria-hidden="true" />
         <span>{node.name}</span>
-        <Button variant="outline"
-          aria-label={`Rename ${node.path}`}
-          class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
-          size="icon"
-          type="button"
-          onClick={event => {
-            event.stopPropagation();
-            promptRenameFile(node.path);
-          }}
-        >
-          <FiEdit3 size={12} stroke-width={2} aria-hidden="true" />
-        </Button>
-        <Button
-          aria-label={`Delete ${node.path}`}
-          class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
-          size="icon"
-          variant="destructive"
-          type="button"
-          disabled={files().length <= 1}
-          onClick={event => {
-            event.stopPropagation();
-            deleteFile(node.path);
-          }}
-        >
-          <FiTrash2 size={12} stroke-width={2} aria-hidden="true" />
-        </Button>
+        <Show when={!omitted().includes(node.path)} fallback={<span class="ml-auto text-xs text-gray-500">Read-only</span>}>
+          <Button variant="outline"
+            aria-label={`Rename ${node.path}`}
+            class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
+            size="icon"
+            type="button"
+            onClick={event => {
+              event.stopPropagation();
+              promptRenameFile(node.path);
+            }}
+          >
+            <FiEdit3 size={12} stroke-width={2} aria-hidden="true" />
+          </Button>
+          <Button
+            aria-label={`Delete ${node.path}`}
+            class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
+            size="icon"
+            variant="destructive"
+            type="button"
+            disabled={files().length <= 1}
+            onClick={event => {
+              event.stopPropagation();
+              deleteFile(node.path);
+            }}
+          >
+            <FiTrash2 size={12} stroke-width={2} aria-hidden="true" />
+          </Button>
+        </Show>
       </div>
     );
   };
 
   const submitProject = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (harnessSending() || saving()) return;
+    if (projectBusy() || saving()) return;
     setError(undefined);
     setSaving(true);
 
@@ -888,7 +867,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     <form
       class={`flex min-h-0 flex-1 flex-col overflow-hidden ${
         expanded() ? "fixed inset-2 z-50 rounded-lg border border-gray-700 bg-gray-900 p-4 shadow-2xl" : ""
-      }`}
+      } ${activeTab() === "harness" && !expanded() ? "-mx-3" : ""}`}
       onSubmit={submitProject}
     >
       {error() && (
@@ -897,27 +876,13 @@ export default function ProjectForm(props: ProjectFormProps) {
         </div>
       )}
       <div class="flex min-h-0 flex-1 flex-col gap-4">
-        <Tabs value={activeTab()} onChange={changeTab} class="min-h-0 flex-1">
-          <Show when={!expanded()}>
-            <TabsList>
-              <TabsTrigger value="harness">Harness</TabsTrigger>
-              <TabsTrigger value="files">Files</TabsTrigger>
-              <TabsTrigger value="visual">Visual</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
-            </TabsList>
-          </Show>
-
-          <Show when={props.projectId && activeTab() !== "harness"}>
-            <div class="shrink-0 text-xs text-gray-400">
-              <div class="break-all">Workspace: {props.initialValue.workspacePath}</div>
-              <div>Executions use the current files on disk. Save edits before running; use Git to track and restore code.</div>
-              <Show when={externalChange()}><div class="text-amber-300">Files changed on disk. Reload before saving; your editor changes have been kept.</div></Show>
-              <Show when={omitted().length}><div>{omitted().length} binary or large files are available on disk but omitted from this editor.</div></Show>
-            </div>
+        <div class="flex min-h-0 flex-1 flex-col gap-4">
+          <Show when={props.projectId && activeTab() !== "harness" && externalChange()}>
+            <div class="shrink-0 text-xs text-amber-300">Files changed on disk. Reload before saving; your editor changes have been kept.</div>
           </Show>
 
           <TabsContent value="harness" class="flex min-h-0 flex-1 flex-col">
-            <div class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+            <div class="project-harness-full flex min-h-0 w-full flex-1 flex-col">
               {renderHarness()}
             </div>
           </TabsContent>
@@ -929,7 +894,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 <TextFieldInput />
               </TextField>
 
-              <TextField value={target()} required onChange={value => setTarget(value)}>
+              <TextField value={target()} onChange={value => setTarget(value)}>
                 <TextFieldLabel>Target</TextFieldLabel>
                 <TextFieldInput />
               </TextField>
@@ -1042,16 +1007,17 @@ export default function ProjectForm(props: ProjectFormProps) {
                 </Show>
 
                 <div class="project-code-pane">
-                  {selectedFile() && isYamlPath(selectedFile()!.path) ? (
+                  <Show when={selectedReadOnly() && props.projectId} fallback={
                     <div class="highlighted-editor">
                       <div ref={lineNumberRef} class="editor-line-numbers" aria-hidden="true">
                         <For each={lineNumbers()}>{number => <div>{number}</div>}</For>
                       </div>
                       <pre ref={highlightRef} class="syntax-highlight" aria-hidden="true">
-                        <For each={codeLines()}>{line => <div>{highlightYamlLine(line)}</div>}</For>
+                        <code innerHTML={highlightedContent() + "\n"} />
                       </pre>
                       <textarea
-                        readOnly={harnessSending() || saving()}
+                        aria-label={selectedFile() ? `Edit ${selectedFile()!.path}` : "File editor"}
+                        readOnly={projectBusy() || saving()}
                         spellcheck={false}
                         value={selectedContent()}
                         wrap="off"
@@ -1059,39 +1025,9 @@ export default function ProjectForm(props: ProjectFormProps) {
                         onScroll={syncHighlightScroll}
                       />
                     </div>
-                  ) : selectedFile() && isPythonPath(selectedFile()!.path) ? (
-                    <div class="highlighted-editor">
-                      <div ref={lineNumberRef} class="editor-line-numbers" aria-hidden="true">
-                        <For each={lineNumbers()}>{number => <div>{number}</div>}</For>
-                      </div>
-                      <pre ref={highlightRef} class="syntax-highlight" aria-hidden="true">
-                        <For each={codeLines()}>{line => <div>{highlightPythonLine(line)}</div>}</For>
-                      </pre>
-                      <textarea
-                        readOnly={harnessSending() || saving()}
-                        spellcheck={false}
-                        value={selectedContent()}
-                        wrap="off"
-                        onInput={event => updateSelectedFile({ content: event.currentTarget.value })}
-                        onScroll={syncHighlightScroll}
-                      />
-                    </div>
-                  ) : (
-                    <div class="highlighted-editor">
-                      <div ref={lineNumberRef} class="editor-line-numbers" aria-hidden="true">
-                        <For each={lineNumbers()}>{number => <div>{number}</div>}</For>
-                      </div>
-                      <textarea
-                        readOnly={harnessSending() || saving()}
-                        class="code-editor"
-                        spellcheck={false}
-                        value={selectedContent()}
-                        wrap="off"
-                        onInput={event => updateSelectedFile({ content: event.currentTarget.value })}
-                        onScroll={syncHighlightScroll}
-                      />
-                    </div>
-                  )}
+                  }>
+                    <ReadOnlyProjectFile projectId={props.projectId!} path={selectedFile()!.path} revision={revision()} />
+                  </Show>
                 </div>
 
                 <div
@@ -1118,24 +1054,22 @@ export default function ProjectForm(props: ProjectFormProps) {
           <TabsContent value="visual" class="flex min-h-0 flex-1 flex-col">
             <ProjectVisual files={files()} target={target()} />
           </TabsContent>
-        </Tabs>
+        </div>
 
-        <Show when={activeTab() !== "harness"}>
-          <div class="flex justify-end gap-2">
-            <Show when={props.projectId}>
-              <Button variant="outline" type="button" size="sm" disabled={saving() || harnessSending()} onClick={() => void reloadWorkspace(true)}>Reload files</Button>
-              <Button variant="outline" type="button" size="sm" disabled={saving() || harnessSending()} onClick={() => void saveFiles()}>Save files</Button>
+        <Show when={activeTab() === "files" || activeTab() === "settings"}>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <Show when={props.projectId && activeTab() === "files"}>
+              <Button class={projectActionClass} variant="outline" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void reloadWorkspace(true)}>Reload files</Button>
+              <Button class={projectActionClass} variant="default" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void saveFiles()}>Save files</Button>
             </Show>
-            <Button variant="outline" as={A}
-              class="!text-xs !leading-4"
-              href="/projects"
-              size="sm"
-            >
-              Cancel
-            </Button>
-            <Button class="!text-xs !leading-4" variant="default" size="sm" type="submit" disabled={saving() || harnessSending()}>
-              {saving() ? "Saving..." : props.submitLabel}
-            </Button>
+            <Show when={activeTab() === "settings"}>
+              <Button class={projectActionClass} variant="outline" as={A} href="/projects" size="sm">
+                Cancel
+              </Button>
+              <Button class={projectActionClass} variant="default" size="sm" type="submit" disabled={saving() || projectBusy()}>
+                {saving() ? "Saving..." : props.submitLabel}
+              </Button>
+            </Show>
           </div>
         </Show>
       </div>

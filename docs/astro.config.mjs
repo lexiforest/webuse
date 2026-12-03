@@ -18,6 +18,7 @@ export default defineConfig({
           label: "User Guide",
           items: [
             { slug: "user-guide/harness" },
+            { slug: "user-guide/webie" },
             { slug: "user-guide/writing-code" },
             { slug: "user-guide/dashboard" },
             { slug: "user-guide/async" },
@@ -32,6 +33,7 @@ export default defineConfig({
           label: "References",
           items: [
             { slug: "references/harness" },
+            { slug: "references/telemetry" },
             { slug: "references/cli" },
             { slug: "references/config" },
             { slug: "references/pipelines" },
@@ -44,6 +46,7 @@ export default defineConfig({
           items: [
             { slug: "advanced/agentic" },
             { slug: "advanced/request-hooks" },
+            { slug: "advanced/browser" },
             { slug: "advanced/state" },
           ],
         },

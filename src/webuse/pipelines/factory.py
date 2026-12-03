@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Any
 
 from ..exceptions import PipelineError
+from .dedupe import AsyncDedupePipeline, DedupePipeline
 from .base import AsyncItemPipeline, ItemPipeline
+from .selection import AsyncSelectedPipeline, SelectedPipeline, item_names
 from .builtin import (
     AsyncAssetDownloadPipeline,
     AsyncCsvPipeline,
@@ -22,6 +24,7 @@ from .builtin import (
 
 
 _BUILTIN_PIPELINES = {
+    "dedupe": DedupePipeline,
     "assets": AssetDownloadPipeline,
     "jsonl": JsonlPipeline,
     "csv": CsvPipeline,
@@ -30,6 +33,7 @@ _BUILTIN_PIPELINES = {
 }
 
 _ASYNC_BUILTIN_PIPELINES = {
+    "dedupe": AsyncDedupePipeline,
     "assets": AsyncAssetDownloadPipeline,
     "jsonl": AsyncJsonlPipeline,
     "csv": AsyncCsvPipeline,
@@ -75,6 +79,17 @@ def create_pipeline(
         return spec()
     if isinstance(spec, dict):
         options = dict(spec)
+        if "items" in options:
+            names = item_names(options.pop("items"))
+            pipeline = create_pipeline(
+                options, base_dir=base_dir, asynchronous=asynchronous
+            )
+            wrapper = (
+                AsyncSelectedPipeline
+                if asynchronous or isinstance(pipeline, AsyncItemPipeline)
+                else SelectedPipeline
+            )
+            return wrapper(pipeline, names)
         pipeline_type = options.pop("type", None)
         pipeline_class = options.pop("class", None)
         if pipeline_type:

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { ModelStatusProvider } from "~/components/ModelIndicator";
 import { SidebarProvider } from "~/components/SidebarProvider";
 import { HarnessNotificationsProvider } from "~/components/HarnessNotifications";
+import Dashboard from "~/layout/dashboard";
 import "./app.css";
 
 export default function App() {
@@ -12,7 +13,7 @@ export default function App() {
   return (
     <Router
       root={props => (
-        <QueryClientProvider client={queryClient}><ModelStatusProvider><SidebarProvider><HarnessNotificationsProvider><Suspense>{props.children}</Suspense></HarnessNotificationsProvider></SidebarProvider></ModelStatusProvider></QueryClientProvider>
+        <QueryClientProvider client={queryClient}><ModelStatusProvider><SidebarProvider><HarnessNotificationsProvider><Dashboard><Suspense>{props.children}</Suspense></Dashboard></HarnessNotificationsProvider></SidebarProvider></ModelStatusProvider></QueryClientProvider>
       )}
     >
       <FileRoutes />

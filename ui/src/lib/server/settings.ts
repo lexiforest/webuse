@@ -6,7 +6,7 @@ import { prometheusUrl } from "../monitoring";
 export type SettingsValue = {
   runtime: { databasePath: string; workDirectory: string; concurrency: string };
   llm: { apiKey: string; baseUrl: string; model: string } & LimitOverrides;
-  harness: { maxToolCalls: string; turnTimeoutSeconds: string };
+  harness: { maxToolCalls: string; turnTimeoutSeconds: string; globalAgentsMd: string };
   monitoring: { prometheusUrl: string };
 };
 
@@ -21,7 +21,7 @@ export const defaults: SettingsValue = {
     baseUrl: process.env.WEBUSE_LLM_BASE_URL || process.env.OPENAI_BASE_URL || "",
     model: process.env.WEBUSE_LLM_MODEL || process.env.OPENAI_MODEL || "",
   },
-  harness: { maxToolCalls: "", turnTimeoutSeconds: "" },
+  harness: { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "" },
   monitoring: { prometheusUrl: "" },
 };
 
@@ -39,7 +39,7 @@ export function normalizedSettings(value: unknown): SettingsValue {
   return {
     runtime: { databasePath: text(runtime.databasePath), workDirectory: text(runtime.workDirectory), concurrency: text(runtime.concurrency) },
     llm: { apiKey: text(llm.apiKey), baseUrl: text(llm.baseUrl), model: text(llm.model), contextWindow: optionalTokens(llm.contextWindow, "Context window"), maxOutputTokens: optionalTokens(llm.maxOutputTokens, "Maximum output tokens") },
-    harness: { maxToolCalls: optionalLimit(harness.maxToolCalls, "Tool limit"), turnTimeoutSeconds: optionalLimit(harness.turnTimeoutSeconds, "Turn time limit", 2_147_483) },
+    harness: { maxToolCalls: optionalLimit(harness.maxToolCalls, "Tool limit"), turnTimeoutSeconds: optionalLimit(harness.turnTimeoutSeconds, "Turn time limit", 2_147_483), globalAgentsMd: text(harness.globalAgentsMd) },
     monitoring: { prometheusUrl: prometheusUrl(section(root.monitoring).prometheusUrl) },
   };
 }

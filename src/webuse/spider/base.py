@@ -6,6 +6,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
+
+from ..dedupe import RequestDedupeConfig, run_id
 
 from pydantic import BaseModel, ValidationError
 
@@ -64,7 +67,7 @@ class BaseSpider:
     max_requests: int | None = None
     concurrency: int | None = None
     per_domain: int | None = None
-    dedupe: bool = True
+    dedupe: bool | dict | RequestDedupeConfig = True
     robots_txt: bool | None = None
     user_agent: str | None = None
     allowed_domains: set[str] | list[str] | tuple[str, ...] | None = None
@@ -102,11 +105,15 @@ class BaseSpider:
         if isinstance(handler, str):
             handler = getattr(self, handler, None)
             if handler is None:
-                raise SpiderError(f"No parse route for request page_type: {page_type!r}")
+                raise SpiderError(
+                    f"No parse route for request page_type: {page_type!r}"
+                )
         if inspect.isfunction(handler):
             return lambda response: handler(self, response)
         if not callable(handler):
-            raise SpiderError(f"Parse route for page_type {page_type!r} is not callable")
+            raise SpiderError(
+                f"Parse route for page_type {page_type!r} is not callable"
+            )
         return handler
 
     def _config_path(self) -> Path | None:
@@ -155,7 +162,9 @@ class BaseSpider:
         project_base_dir: Path | None = None,
     ) -> list[ItemPipeline | AsyncItemPipeline]:
         if override is not UNSET:
-            return create_pipelines(override, asynchronous=self._async_pipelines)
+            return create_pipelines(
+                override, base_dir=project_base_dir, asynchronous=self._async_pipelines
+            )
         if self.pipelines is not None:
             return create_pipelines(
                 self.pipelines,
@@ -196,9 +205,7 @@ class BaseSpider:
                 project_config.concurrency if project_config else None
             ) or 10
         if values["per_domain"] is None:
-            values["per_domain"] = (
-                project_config.per_domain if project_config else None
-            )
+            values["per_domain"] = project_config.per_domain if project_config else None
         if values["robots_txt"] is None:
             values["robots_txt"] = (
                 project_config.robots_txt
@@ -335,6 +342,32 @@ class BaseSpider:
         settings, engine_overrides = self._resolve_settings(
             overrides, project_config=project_config, spider_config=spider_config
         )
+        project_base_dir = (
+            project_base_dir
+            or self.project_dir
+            or (
+                Path(self.spider_config_path).parent
+                if self.spider_config_path
+                else Path.cwd()
+            )
+        )
+        if (
+            settings.dedupe is not False
+            and engine_overrides.get("request_seen") is None
+        ):
+            config = (
+                settings.dedupe
+                if isinstance(settings.dedupe, RequestDedupeConfig)
+                else RequestDedupeConfig()
+            )
+            values = config.model_dump()
+            if "namespace" not in config.model_fields_set:
+                values["namespace"] = settings.name or type(self).__name__
+            path = Path(config.path).expanduser()
+            if not path.is_absolute():
+                path = Path(project_base_dir) / path
+            values["path"] = str(path)
+            settings.dedupe = RequestDedupeConfig(**values)
         pipelines = self._resolve_pipeline_chain(
             pipeline_override,
             spider_config=spider_config,
@@ -347,10 +380,12 @@ class BaseSpider:
         if self._run_state is not None:
             raise SpiderError("A spider instance can only run one crawl at a time")
         self._run_state = state
+        token = run_id.set(uuid4().hex)
         try:
             yield
         finally:
             self._run_state = None
+            run_id.reset(token)
 
     def _crawl_options(
         self,

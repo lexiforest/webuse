@@ -8,7 +8,8 @@ sample before running it. Your code and results stay on your machine.
 
 ## Run Locally
 
-You need Python 3.11+ and Node.js 22.19+.
+You need Python 3.11.4+ and Node.js 22.19+ on a
+[supported browser platform](../../references/harness/#tools).
 
 ```sh
 pip install webuse

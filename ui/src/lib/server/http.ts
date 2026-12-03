@@ -25,7 +25,7 @@ export function projectFiles(value: unknown): ProjectFile[] | undefined {
 export function projectInput(value: Record<string, unknown> | undefined): { input?: ProjectInput; error?: string } {
   if (!value || typeof value.name !== "string" || !value.name.trim()) return { error: "Project name is required." };
   if ("type" in value) return { error: "Project type is no longer supported. Provide project files and a crawl command instead." };
-  if (typeof value.target !== "string" || !value.target.trim()) return { error: "Project target is required." };
+  if (typeof value.target !== "string") return { error: "Project target must be text." };
   const cron = typeof value.cron === "string" ? value.cron.trim() : "";
   if (value.crawlCommand !== undefined && (typeof value.crawlCommand !== "string" || value.crawlCommand.length > 16_000 || value.crawlCommand.includes("\0"))) return { error: "Crawl command must be text under 16,000 characters without null bytes." };
   const crawlCommand = typeof value.crawlCommand === "string" ? value.crawlCommand.trim() : "";

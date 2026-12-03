@@ -1,0 +1,80 @@
+import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import { A } from "@solidjs/router";
+import { FiPlus } from "solid-icons/fi";
+import Harness, { type HarnessMessage, type ToolActivity } from "~/components/Harness";
+import type { ThinkingLevel } from "~/lib/thinking";
+
+type Snapshot = {
+  messages: HarnessMessage[];
+  thinkingLevel: ThinkingLevel;
+  running: boolean;
+  progress?: { text: string; thinking: string; tools: ToolActivity[]; status: string };
+};
+
+export default function HomeChat() {
+  const [snapshot, setSnapshot] = createSignal<Snapshot>({ messages: [], thinkingLevel: "medium", running: false });
+  const [value, setValue] = createSignal("");
+  const [loading, setLoading] = createSignal(true);
+  const [action, setAction] = createSignal<string>();
+  const [error, setError] = createSignal<string>();
+  const [readError, setReadError] = createSignal<string>();
+  const controller = new AbortController();
+  let revision = 0, reading = false;
+
+  async function refresh() {
+    if (reading || action()) return;
+    reading = true;
+    const current = revision;
+    try {
+      const response = await fetch("/api/home-assistant", { signal: controller.signal });
+      if (!response.ok) throw new Error("Could not refresh Webie. Retrying…");
+      const data = await response.json();
+      if (current === revision) { setSnapshot(data); setReadError(undefined); setLoading(false); }
+    } catch (cause) {
+      if (!controller.signal.aborted && current === revision) setReadError(String(cause instanceof Error ? cause.message : cause));
+    } finally { reading = false; }
+  }
+
+  async function update(method: string, body?: unknown) {
+    if (action()) return;
+    revision++;
+    setAction(method); setError(undefined);
+    try {
+      const response = await fetch("/api/home-assistant", { method, signal: controller.signal, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update Webie.");
+      if (!controller.signal.aborted) { setSnapshot(data); setReadError(undefined); return true; }
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not update Webie.");
+    } finally { setAction(undefined); }
+    return false;
+  }
+
+  async function send() {
+    const draft = value();
+    if (!draft.trim()) return;
+    if (await update("POST", { message: draft.trim() }) && value() === draft) setValue("");
+  }
+
+  onMount(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), 1500);
+    onCleanup(() => { clearInterval(timer); controller.abort(); });
+  });
+
+  return <section aria-label="Webie" class="home-chat project-harness-full flex min-h-0 min-w-0 flex-1 flex-col pb-2 pt-2 md:pt-10">
+    <header class="mb-5 flex items-center justify-end gap-3">
+      <A href="/projects/create" class="inline-flex items-center gap-2 rounded-lg border border-gray-600 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700 hover:text-white"><FiPlus />New project</A>
+    </header>
+    <Show when={error() || readError()}><div role="alert" class="mb-3 text-sm text-amber-300">{error() || readError()}</div></Show>
+    <Harness messages={snapshot().messages} value={value()} onValueChange={setValue} onSubmit={() => void send()}
+      assistantName="Webie" inputLabel="Message to Webie" placeholder="How are my projects doing?"
+      emptyTitle="How are your projects doing?" emptyDescription="Ask about recent runs, failures, or what needs attention."
+      loading={loading()} submitting={!!action()} busy={snapshot().running} pending={snapshot().running}
+      pendingText={snapshot().progress?.status || "Checking project activity…"} streamedText={snapshot().progress?.text}
+      streamedThinking={snapshot().progress?.thinking} tools={snapshot().progress?.tools}
+      thinkingLevel={snapshot().thinkingLevel} thinkingSaving={!!action()}
+      onThinkingLevelChange={level => void update("PATCH", { thinkingLevel: level })}
+      onCancel={() => void update("DELETE")} />
+  </section>;
+}

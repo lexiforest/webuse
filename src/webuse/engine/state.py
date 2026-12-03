@@ -5,6 +5,7 @@ from typing import Any, Iterable, Protocol
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from ..models import CrawlRequest
+from .request_record import json_value
 
 
 DEFAULT_IGNORED_QUERY_PARAMS = {
@@ -86,6 +87,10 @@ class DefaultRequestHasher:
                 request.url, ignored_query_params=self.ignored_query_params
             ),
         }
+        options = request.options.to_request_kwargs()
+        for key in ("params", "data", "json", "files", "multipart"):
+            if key in options:
+                payload[key] = json_value(options[key])
         if self.include_headers:
             payload["headers"] = {
                 key: headers[key]

@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { APIEvent } from "@solidjs/start/server";
+import { store } from "../src/lib/server/store";
+import { runtime } from "../src/lib/server/runtime";
+import { workspaceRoot } from "../src/lib/server/workspace";
+import { GET, POST, PATCH, DELETE } from "../src/routes/api/assistant-threads";
+import { GET as history, POST as send, DELETE as stop } from "../src/routes/api/assistant-project";
+import { POST as createProject } from "../src/routes/api/projects";
+
+const event = (path: string, value?: unknown) => ({ request: new Request(`http://localhost/api/${path}`, value === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) }) }) as APIEvent;
+const originalSettings = store.getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
+const requests: any[] = [];
+let finish: (() => void) | undefined;
+const waitFor = async (check: () => boolean) => {
+  const deadline = Date.now() + 5000;
+  while (!check()) { assert.ok(Date.now() < deadline, "Thread did not reach expected state"); await new Promise(resolve => setTimeout(resolve, 10)); }
+};
+globalThis.fetch = async (_input, init) => {
+  const request = JSON.parse(String(init?.body));
+  const chunk = (delta: unknown, finish_reason: string | null = null) => new TextEncoder().encode(`data: ${JSON.stringify({ id: "threads", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+  if (!request.tools?.length) return new Response(new ReadableStream({ start(output) { output.enqueue(chunk({ role: "assistant", content: "Generated thread title" })); output.enqueue(chunk({}, "stop")); output.close(); } }), { headers: { "content-type": "text/event-stream" } });
+  requests.push(request);
+  const last = JSON.stringify(request.messages.at(-1));
+  return new Response(new ReadableStream({ start(output) {
+    output.enqueue(chunk({ role: "assistant", content: "Thread response." }));
+    const done = () => { output.enqueue(chunk({}, "stop")); output.close(); };
+    if (last.includes("HOLD")) {
+      finish = done;
+      init?.signal?.addEventListener("abort", () => output.error(new DOMException("Aborted", "AbortError")), { once: true });
+    } else done();
+  } }), { headers: { "content-type": "text/event-stream" } });
+};
+try {
+  runtime.orchestrator.stopping = false;
+  store.saveSettings({ llm: { model: "threads", baseUrl: "http://threads.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
+  const project = store.createProject({ name: "Shared workspace", target: "", files: [{ path: "crawler.py", content: "keep me" }] });
+  const first = (await (await POST(event("assistant-threads", { projectId: project.id }))).json()).thread;
+  const second = (await (await POST(event("assistant-threads", { projectId: project.id }))).json()).thread;
+  const third = (await (await POST(event("assistant-threads", { projectId: project.id }))).json()).thread;
+  const other = store.createHarnessProject("Another project");
+  const otherThread = store.getOrCreateSession(other.id)!;
+  const url = (id: number) => `assistant-project?project_id=${project.id}&session_id=${id}`;
+  const post = (sessionId: number, message: string) => event("assistant-project", { projectId: project.id, sessionId, message, files: project.files, revision: project.revision });
+  assert.equal((await GET(event(`assistant-threads?project_id=${project.id}`)).json()).threads.length, 3);
+  assert.equal((await history(event(`assistant-project?project_id=${project.id}`))).status, 400);
+  assert.equal((await history(event(url(otherThread.id)))).status, 404);
+  assert.equal((await send(post(otherThread.id, "wrong project"))).status, 404);
+  assert.equal((await stop(event(url(otherThread.id)))).status, 404);
+  assert.equal((await DELETE(event(`assistant-threads?project_id=${project.id}&session_id=${otherThread.id}`))).status, 404);
+  assert.equal((await PATCH(event("assistant-threads", { projectId: project.id, sessionId: first.id, title: "First topic" }))).status, 200);
+  assert.equal(store.getProject(project.id)?.name, "Shared workspace");
+  assert.equal(store.getSession(second.id)?.title, "New thread");
+  const active = await send(post(first.id, "HOLD A_ONLY"));
+  await active.body!.cancel();
+  await waitFor(() => !!finish && !!runtime.assistantTurns.get(project.id)?.text);
+  const observed: any[] = [];
+  runtime.assistantTurns.get(project.id)!.listeners.add(e => observed.push(e));
+  assert.equal((await DELETE(event(`assistant-threads?project_id=${project.id}&session_id=${first.id}`))).status, 409);
+  assert.equal((await send(post(second.id, "B_ONLY"))).status, 202);
+  const waiting = await history(event(url(second.id))).json();
+  assert.equal(waiting.running, false);
+  assert.equal(waiting.projectRunning, true);
+  assert.equal(waiting.activeSessionId, first.id);
+  assert.equal(waiting.progress, undefined, "A different thread must not receive active progress");
+  assert.equal(waiting.messages[0].content, "B_ONLY");
+  assert.equal(observed.length, 0, "Another thread's message must not leak into this stream");
+  assert.equal((await send(post(third.id, "C_ONLY"))).status, 202);
+  assert.equal((await send(post(first.id, "A_NEXT"))).status, 202);
+  store.setAssistantThinking(second.id, "high");
+  const concurrent = await send(event("assistant-project", { projectId: other.id, sessionId: otherThread.id, message: "OTHER_PROJECT", files: other.files, revision: other.revision }));
+  await concurrent.text();
+  assert.ok(runtime.assistantTurns.has(project.id), "Other projects can run while this workspace is occupied");
+  finish!();
+  await waitFor(() => !runtime.assistantTurns.has(project.id));
+  const ours = requests.filter(request => !JSON.stringify(request.messages).includes("OTHER_PROJECT"));
+  assert.equal(ours.length, 4);
+  assert.match(JSON.stringify(ours[1].messages.at(-1)), /B_ONLY/);
+  assert.match(JSON.stringify(ours[2].messages.at(-1)), /C_ONLY/);
+  assert.match(JSON.stringify(ours[3].messages.at(-1)), /A_NEXT/);
+  assert.equal(ours[1].reasoning_effort, "high");
+  assert.ok(!JSON.stringify(ours[1].messages).includes("A_ONLY"), "Pi context is isolated between threads");
+  assert.ok(JSON.stringify(ours[3].messages).includes("A_ONLY"), "Pi restores the selected thread's prior context");
+  assert.ok(!JSON.stringify(ours[3].messages).includes("B_ONLY"));
+  assert.equal(store.getSession(first.id)?.title, "First topic", "Manual thread titles survive completion");
+  assert.equal(store.getSession(second.id)?.title, "Generated thread title");
+  assert.equal(store.getProject(project.id)?.name, "Shared workspace");
+  const notifications = store.assistantCompletions(0).completions.filter(c => c.projectId === project.id);
+  assert.ok(notifications.some(c => c.sessionId === second.id && c.thread === "Generated thread title"));
+
+  finish = undefined;
+  const heldAgain = await send(post(first.id, "HOLD AGAIN")); await heldAgain.body!.cancel();
+  await waitFor(() => !!finish);
+  await send(post(second.id, "CANCEL_B"));
+  assert.equal((await stop(event(url(second.id))).json()).stopped, false);
+  assert.equal(runtime.assistantTurns.get(project.id)?.sessionId, first.id, "Stopping waiting B must not stop active A");
+  finish!(); await waitFor(() => !runtime.assistantTurns.has(project.id));
+  assert.ok(!requests.some(request => JSON.stringify(request.messages.at(-1)).includes("CANCEL_B")));
+  const state = store.getAssistantState(first.id);
+  assert.equal((await DELETE(event(`assistant-threads?project_id=${project.id}&session_id=${second.id}`))).status, 200);
+  assert.equal(store.getSession(second.id), undefined);
+  assert.deepEqual(store.getAssistantState(first.id), state);
+  assert.equal(readFileSync(join(project.workspacePath, "crawler.py"), "utf8"), "keep me");
+
+  const directory = join(workspaceRoot, "existing-source"); mkdirSync(directory);
+  writeFileSync(join(directory, "spider.py"), "print('existing')");
+  const opened = await createProject(event("projects", { directory }));
+  assert.equal(opened.status, 400, "Arbitrary-directory creation is not supported");
+  assert.equal(readFileSync(join(directory, "spider.py"), "utf8"), "print('existing')");
+  const named = await createProject(event("projects", { prompt: "Generate a crawler", name: "Explicit project name", thinkingLevel: "low" }));
+  assert.equal(named.status, 201);
+  const namedData = await named.json();
+  assert.equal(namedData.project.name, "Explicit project name");
+  assert.equal(namedData.session.thinkingLevel, "low");
+  console.log("Threads passed: ownership, isolated history/streams, project FIFO, parallel projects, scoped Stop/delete, independent names, thinking levels, notifications, and rejected directory imports.");
+} finally {
+  globalThis.fetch = originalFetch;
+  store.saveSettings(originalSettings);
+  runtime.orchestrator.stopping = wasStopping;
+}

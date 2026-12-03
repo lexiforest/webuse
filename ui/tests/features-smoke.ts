@@ -122,7 +122,7 @@ const files = [
   { path: "spiders/books.py", content: 'class BooksSpider:\n    spider_config_path = "spiders/books.yaml"' },
   { path: "spiders/books.yaml", content: 'start_urls: [https://example.com]\npages:\n  default:\n    extract:\n      books:\n        fields:\n          title: title' },
 ];
-const visual = visualSpiders({ spiders: { books: { path: "spiders/books.py" }, direct: "spiders/books.yaml", missing: { config: "missing.yaml" } } }, files);
+const visual = visualSpiders({ spiders: { books: { path: "spiders/books.py" }, direct: "spiders/books.yaml", missing: { config: "missing.yaml" } } }, files, { "spiders/books.py": { classes: [{ name: "BooksSpider", configPath: "spiders/books.yaml", startUrls: [], routes: {}, handlers: [] }] } });
 assert.equal(visual.spiders.length, 2);
 assert.deepEqual(visual.spiders[0].config.start_urls, ["https://example.com"]);
 assert.ok(visual.notes.some(note => note.includes("missing.yaml")));

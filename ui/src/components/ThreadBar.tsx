@@ -1,0 +1,48 @@
+import { useNavigate } from "@solidjs/router";
+import { Show, createSignal, onCleanup } from "solid-js";
+import { FiEdit3, FiPlus, FiTrash2 } from "solid-icons/fi";
+import { Button } from "~/components/ui/button";
+
+export default function ThreadBar(props: { projectId: number; sessionId: number; title: string; running: boolean; disabled?: boolean; onTitle: (title: string) => void }) {
+  const navigate = useNavigate();
+  const [editing, setEditing] = createSignal(false);
+  const [title, setTitle] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string>();
+  let disposed = false;
+  onCleanup(() => { disposed = true; });
+  async function action(kind: "create" | "rename" | "delete") {
+    if (busy() || props.disabled) return;
+    if (kind === "delete" && !window.confirm("Delete this thread and its messages? Project files and executions will remain.")) return;
+    setBusy(true); setError(undefined);
+    try {
+      const response = await fetch(kind === "delete" ? `/api/assistant-threads?project_id=${props.projectId}&session_id=${props.sessionId}` : "/api/assistant-threads", {
+        method: kind === "create" ? "POST" : kind === "rename" ? "PATCH" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        ...(kind !== "delete" ? { body: JSON.stringify({ projectId: props.projectId, sessionId: props.sessionId, ...(kind === "rename" ? { title: title().trim() } : {}) }) } : {}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update thread.");
+      window.dispatchEvent(new Event("webuse:projects-changed"));
+      if (disposed) return;
+      if (kind === "rename") { props.onTitle(data.thread.title); setEditing(false); }
+      else navigate(kind === "create" ? `/projects/${props.projectId}/threads/${data.thread.id}` : `/projects/${props.projectId}`);
+    } catch (err) { if (!disposed) setError(err instanceof Error ? err.message : String(err)); }
+    finally { setBusy(false); }
+  }
+  return <div class="relative z-10 mb-2 shrink-0 rounded-lg border border-sky-300/15 bg-sky-900/30 px-3 text-xs text-gray-400 backdrop-blur-md">
+    <div class="flex flex-wrap items-center gap-1">
+      <Show when={editing()} fallback={<>
+        <span class="min-w-0 flex-1 truncate font-medium text-gray-300" title={props.title}>{props.title}</span>
+        <Button type="button" variant="ghost" size="sm" aria-label="Rename thread" disabled={busy() || props.disabled} onClick={() => { setTitle(props.title); setEditing(true); }}><FiEdit3 size={13} /></Button>
+      </>}>
+        <input aria-label="Thread title" class="min-w-0 flex-1 rounded border border-gray-600 bg-gray-900 px-2 py-1 text-sm" value={title()} maxLength={120} onInput={e => setTitle(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void action("rename"); } if (e.key === "Escape") setEditing(false); }} />
+        <Button type="button" variant="ghost" size="sm" disabled={busy() || !title().trim()} onClick={() => void action("rename")}>Save</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
+      </Show>
+      <Button type="button" variant="ghost" size="sm" aria-label="New thread" disabled={busy() || props.disabled} onClick={() => void action("create")}><FiPlus size={13} />New thread</Button>
+      <Button type="button" variant="ghost" size="sm" aria-label="Delete thread" disabled={busy() || props.disabled || props.running} onClick={() => void action("delete")}><FiTrash2 size={13} /></Button>
+    </div>
+    <Show when={error()}><div role="alert" class="mt-1 text-amber-300">{error()}</div></Show>
+  </div>;
+}

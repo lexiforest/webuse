@@ -1,9 +1,13 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
-import { For, Show } from "solid-js";
-import { FiSend } from "solid-icons/fi";
+import { For, Index, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from "solid-js";
+import { FiArrowUp, FiSquare } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
+import MarkdownBody from "~/components/MarkdownBody";
+import ThinkingLevelButton from "~/components/ThinkingLevelButton";
+import { fileMentionAt, fileMentionSuggestions, insertFileMention } from "~/lib/file-mentions";
+import type { ThinkingLevel } from "~/lib/thinking";
 
 marked.setOptions({ async: false, breaks: true, gfm: true });
 
@@ -11,6 +15,9 @@ export type HarnessMessage = {
   role: "user" | "assistant";
   content: string;
   metadata?: {
+    thinking?: string;
+    queued?: boolean;
+    cancelled?: boolean;
     changedFiles?: string[];
     toolResults?: ToolActivity[];
     titleError?: string;
@@ -31,6 +38,9 @@ type HarnessProps = {
   messages?: HarnessMessage[];
   value: string;
   pending?: boolean;
+  busy?: boolean;
+  waiting?: boolean;
+  submitting?: boolean;
   loading?: boolean;
   disabled?: boolean;
   placeholder: string;
@@ -38,12 +48,19 @@ type HarnessProps = {
   emptyDescription: string;
   userName?: string;
   assistantName?: string;
+  inputLabel?: string;
   pendingText?: string;
   streamedText?: string;
+  streamedThinking?: string;
+  thinkingLevel?: ThinkingLevel;
+  thinkingSaving?: boolean;
+  onThinkingLevelChange?: (value: ThinkingLevel) => void;
   tools?: ToolActivity[];
   onCancel?: () => void;
+  filePaths?: string[];
   onValueChange: (value: string) => void;
   onSubmit: () => void;
+  onChatScroll?: (direction: "up" | "down") => void;
 };
 
 function renderMarkdown(text: string) {
@@ -62,8 +79,104 @@ function renderMarkdown(text: string) {
 export default function Harness(props: HarnessProps) {
   const userName = () => props.userName || "You";
   const assistantName = () => props.assistantName || "Assistant";
+  let messagesElement!: HTMLDivElement;
+  let progressElement: HTMLDivElement | undefined;
+  let userMessageCount = 0;
+  let scrollFrame: number | undefined;
+  let scrollAnchor = 0;
+  let scrollDirection: "up" | "down" = "down";
+  let directionChangedAt = 0;
+
+  createEffect(() => {
+    if (props.loading) { scrollAnchor = 0; scrollDirection = "down"; directionChangedAt = 0; }
+  });
+
+  function handleChatScroll(event: Event & { currentTarget: HTMLDivElement; target: Element }) {
+    if (event.target !== event.currentTarget || props.loading) return;
+    const top = Math.max(0, event.currentTarget.scrollTop);
+    const delta = top - scrollAnchor;
+    if (Math.abs(delta) < 12) return;
+    scrollAnchor = top;
+    const direction = delta < 0 ? "up" : "down";
+    // Ignore the resize caused by the menu transition itself.
+    if (Date.now() - directionChangedAt < 200) return;
+    if (direction !== scrollDirection) { scrollDirection = direction; directionChangedAt = Date.now(); }
+    props.onChatScroll?.(direction);
+  }
+
+  createEffect(() => {
+    const count = props.messages?.filter(message => message.role === "user").length ?? 0;
+    if (count > userMessageCount) {
+      if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
+      scrollFrame = requestAnimationFrame(() => {
+        messagesElement.scrollTop = messagesElement.scrollHeight;
+        scrollAnchor = messagesElement.scrollTop;
+        scrollFrame = undefined;
+      });
+    }
+    userMessageCount = count;
+  });
+  onCleanup(() => {
+    if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
+  });
+
+  createEffect(on(
+    () => [props.pending, props.loading, props.streamedThinking, props.pendingText, props.tools?.map(tool => [tool.name, tool.status, tool.preview])],
+    () => {
+      if (!props.pending || props.loading) return;
+      const frame = requestAnimationFrame(() => {
+        if (progressElement?.isConnected) progressElement.scrollTop = progressElement.scrollHeight;
+      });
+      onCleanup(() => cancelAnimationFrame(frame));
+    },
+  ));
+
+  let composer!: HTMLTextAreaElement;
+  const pickerId = createUniqueId();
+  const [caret, setCaret] = createSignal(0);
+  const [focused, setFocused] = createSignal(false);
+  const [dismissed, setDismissed] = createSignal(false);
+  const [optionIndex, setOptionIndex] = createSignal(0);
+  const mention = createMemo(() => fileMentionAt(props.value, caret()));
+  const suggestions = createMemo(() => fileMentionSuggestions(props.filePaths ?? [], mention()?.query ?? ""));
+  const pickerOpen = () => focused() && !dismissed() && !!mention() && suggestions().length > 0 && !props.disabled && !props.loading;
+  createEffect(on(() => [mention()?.start, mention()?.query], () => { setOptionIndex(0); setDismissed(false); }));
+  const selectedIndex = () => Math.min(optionIndex(), suggestions().length - 1);
+  function updateCaret() {
+    setCaret(composer.selectionStart === composer.selectionEnd ? composer.selectionStart : -1);
+  }
+  function chooseFile(path: string) {
+    const current = mention();
+    if (!current) return;
+    const inserted = insertFileMention(props.value, current, path);
+    props.onValueChange(inserted.value);
+    setDismissed(true);
+    composer.focus();
+    composer.setSelectionRange(inserted.caret, inserted.caret);
+    setCaret(inserted.caret);
+  }
 
   function handleComposerKeyDown(event: KeyboardEvent) {
+    if (event.isComposing) return;
+    if (pickerOpen()) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setOptionIndex((selectedIndex() + (event.key === "ArrowDown" ? 1 : -1) + suggestions().length) % suggestions().length);
+        document.getElementById(`${pickerId}-${selectedIndex()}`)?.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+        event.preventDefault();
+        chooseFile(suggestions()[selectedIndex()]);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setDismissed(true);
+        return;
+      }
+    }
     if (event.key !== "Enter") {
       return;
     }
@@ -72,14 +185,14 @@ export default function Harness(props: HarnessProps) {
     }
 
     event.preventDefault();
-    if (!props.disabled && !props.pending && props.value.trim()) {
+    if (!props.disabled && !props.loading && !props.submitting && !props.thinkingSaving && props.value.trim()) {
       props.onSubmit();
     }
   }
 
   return (
     <>
-      <div class="llm-messages">
+      <div ref={messagesElement} class="llm-messages" onScroll={handleChatScroll}>
         <Show
           when={!props.loading}
           fallback={<div class="text-sm text-gray-500">Loading messages...</div>}
@@ -93,45 +206,60 @@ export default function Harness(props: HarnessProps) {
               </div>
             }
           >
-            <For each={props.messages ?? []}>
+            <Index each={props.messages ?? []}>
               {message => (
-                <article class={`llm-message ${message.role}`}>
+                <article class={`llm-message ${message().role}`}>
                   <div class="llm-message-role">
-                    {message.role === "user" ? userName() : assistantName()}
+                    {message().role === "user" ? userName() : assistantName()}
+                    <Show when={message().metadata?.queued}><span class="ml-2 text-sky-300">Queued</span></Show>
+                    <Show when={message().metadata?.cancelled}><span class="ml-2 text-gray-400">Cancelled</span></Show>
                   </div>
-                  <Show when={message.metadata?.toolResults?.length}>
+                  <Show when={message().metadata?.toolResults?.length}>
                     <details class="llm-message-meta llm-tool-activities">
-                      <summary>Tool activity ({message.metadata?.toolResults?.length})</summary>
-                      <For each={message.metadata?.toolResults}>{tool => <Activity tool={tool} />}</For>
+                      <summary>Tool activity ({message().metadata?.toolResults?.length})</summary>
+                      <For each={message().metadata?.toolResults}>{tool => <Activity tool={tool} />}</For>
                     </details>
                   </Show>
-                  <div class="llm-message-body" innerHTML={renderMarkdown(message.content)} />
-                  <Show when={message.metadata?.titleError}>
-                    <div class="llm-message-meta">{message.metadata?.titleError}</div>
+                  <Show when={message().metadata?.thinking}>
+                    <details class="llm-message-meta">
+                      <summary>Thinking</summary>
+                      <div class="llm-thinking-content whitespace-pre-wrap" role="region" aria-label="Thinking" tabIndex={0}>{message().metadata?.thinking}</div>
+                    </details>
                   </Show>
-                  <Show when={message.metadata?.changedFiles?.length}>
+                  <MarkdownBody html={renderMarkdown(message().content)} />
+                  <Show when={message().metadata?.titleError}>
+                    <div class="llm-message-meta">{message().metadata?.titleError}</div>
+                  </Show>
+                  <Show when={message().metadata?.changedFiles?.length}>
                     <div class="llm-message-meta">
-                      Changed: {message.metadata?.changedFiles?.join(", ")}
+                      Changed: {message().metadata?.changedFiles?.join(", ")}
                     </div>
                   </Show>
                 </article>
               )}
-            </For>
+            </Index>
+            <Show when={props.waiting}><div class="llm-message-meta" role="status">Waiting for another thread to finish…</div></Show>
             <Show when={props.pending}>
               <article class="llm-message assistant pending">
                 <div class="llm-message-role">{assistantName()}</div>
-                <div class="llm-message-meta llm-tool-activities" aria-live="polite">
-                  <For each={props.tools}>{tool => <Activity tool={tool} />}</For>
-                  <Show when={props.pendingText}><div>{props.pendingText}</div></Show>
+                <div ref={progressElement} class="llm-thinking-content" role="region" aria-label="Assistant progress" tabIndex={0}>
+                  <div class="llm-message-meta llm-tool-activities" aria-live="polite">
+                    <For each={props.tools}>{tool => <Activity tool={tool} />}</For>
+                    <Show when={props.pendingText}><div>{props.pendingText}</div></Show>
+                  </div>
+                  <Show when={props.streamedThinking}>
+                    <div class="llm-message-meta">Thinking</div>
+                    <div class="whitespace-pre-wrap">{props.streamedThinking}</div>
+                  </Show>
+                  <div class="llm-thinking" aria-label={props.pendingText || "Thinking"}>
+                    <span />
+                    <span />
+                    <span />
+                  </div>
                 </div>
                 <Show when={props.streamedText}>
-                  <div class="llm-message-body" innerHTML={renderMarkdown(props.streamedText || "")} />
+                  <MarkdownBody html={renderMarkdown(props.streamedText || "")} />
                 </Show>
-                <div class="llm-thinking" aria-label={props.pendingText || "Thinking"}>
-                  <span />
-                  <span />
-                  <span />
-                </div>
               </article>
             </Show>
           </Show>
@@ -139,25 +267,56 @@ export default function Harness(props: HarnessProps) {
       </div>
 
       <div class="llm-composer">
+        <Show when={pickerOpen()}>
+          <div class="llm-file-picker" id={pickerId} role="listbox" aria-label="Project files">
+            <For each={suggestions()}>{(path, index) => (
+              <button id={`${pickerId}-${index()}`} type="button" role="option" aria-selected={index() === selectedIndex()} tabIndex={-1}
+                onMouseDown={event => event.preventDefault()} onClick={() => chooseFile(path)}>{path}</button>
+            )}</For>
+          </div>
+        </Show>
         <textarea
+          ref={composer}
+          rows={1}
           value={props.value}
-          onInput={event => props.onValueChange(event.currentTarget.value)}
+          onInput={event => { props.onValueChange(event.currentTarget.value); updateCaret(); }}
+          onFocus={() => { setFocused(true); updateCaret(); }}
+          onBlur={() => setFocused(false)}
+          onSelect={updateCaret}
+          onClick={updateCaret}
+          onKeyUp={updateCaret}
+          role={props.filePaths ? "combobox" : undefined}
+          aria-autocomplete={props.filePaths ? "list" : undefined}
+          aria-haspopup={props.filePaths ? "listbox" : undefined}
+          aria-expanded={props.filePaths ? pickerOpen() : undefined}
+          aria-controls={pickerOpen() ? pickerId : undefined}
+          aria-activedescendant={pickerOpen() ? `${pickerId}-${selectedIndex()}` : undefined}
           onKeyDown={handleComposerKeyDown}
           placeholder={props.placeholder}
-          disabled={props.disabled || props.pending || props.loading}
+          aria-label={props.inputLabel || "Message to Harness"}
+          disabled={props.disabled || props.loading}
         />
-        <Show when={props.pending && props.onCancel}>
-          <Button variant="outline" size="sm" type="button" onClick={() => props.onCancel?.()} aria-label="Stop assistant">Stop</Button>
-        </Show>
-        <Button variant="outline"
-          aria-label="Send LLM message"
-          disabled={props.disabled || !props.value.trim() || props.pending || props.loading}
-          size="sm"
-          type="button"
-          onClick={props.onSubmit}
-        >
-          <FiSend size={13} stroke-width={2} aria-hidden="true" />
-        </Button>
+        <div class="llm-composer-toolbar">
+          <span class="llm-composer-hint">{props.busy ? "Messages sent now will run next." : props.filePaths ? "@ to reference a file · Enter to send" : "Enter to send · Shift+Enter for a new line"}</span>
+          <div class="llm-composer-actions">
+            <Show when={props.onThinkingLevelChange}>
+              <ThinkingLevelButton value={props.thinkingLevel ?? "medium"} disabled={props.disabled || props.loading || props.thinkingSaving} onChange={value => props.onThinkingLevelChange?.(value)} />
+            </Show>
+            <Show when={(props.pending || props.waiting) && props.onCancel}>
+              <Button variant="ghost" size="sm" type="button" onClick={() => props.onCancel?.()} aria-label="Stop this thread and cancel its queued messages" title="Stop this thread and cancel its queued messages"><FiSquare size={12} aria-hidden="true" />Stop</Button>
+            </Show>
+            <Button
+              class="llm-send-button"
+              aria-label="Send message"
+              disabled={props.disabled || !props.value.trim() || props.submitting || props.thinkingSaving || props.loading}
+              type="button"
+              onClick={props.onSubmit}
+            >
+              <FiArrowUp size={17} stroke-width={2.5} aria-hidden="true" />
+              {props.submitting ? "Sending…" : "Send"}
+            </Button>
+          </div>
+        </div>
       </div>
     </>
   );

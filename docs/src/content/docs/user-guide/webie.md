@@ -1,0 +1,84 @@
+---
+title: Webie monitoring
+description: Background crawler checks, useful advice, and follow-ups.
+---
+
+Webie monitors projects while the local server is running. It uses the configured
+model and posts advice in the home conversation when it finds a new actionable
+issue, a higher-severity problem, or evidence of recovery. It does not edit files,
+run crawlers, or change crawl schedules.
+
+Open **Settings → Webie monitoring** to pause or resume checks, select a project,
+choose **Check now**, or **Check after next run**. The latter waits for a new
+execution to finish, with a 24-hour fallback deadline. You can cancel that follow-up.
+You can also ask Webie:
+
+```text
+Check the books project now.
+Check books after its next run, or in two hours if it has not finished.
+Cancel the follow-up for books.
+```
+
+## When checks run
+
+| Trigger | Default behavior |
+| --- | --- |
+| Execution completion or changed access diagnostics | Combine changes for 20 seconds per project |
+| Workspace sweep | Every 60 seconds, check for failures, empty output, record drops, overdue schedules, inactivity, and Harness errors |
+| Follow-up | Check at its deadline, or sooner after a new run completes when requested |
+| Check now | Queue an immediate investigation, including unchanged evidence |
+
+A timer tick does not call the model. Unchanged evidence is skipped unless a
+follow-up or explicit check is due. Automatic checks have a 15-minute interval
+per project after a completed investigation. Only one background investigation
+runs at a time; pending interactive work takes priority when starting one.
+
+Inactivity defaults to 30 minutes without recorded logs or items. This is evidence
+to investigate, not proof that a crawl is stuck. Record-drop checks compare the
+latest full run with recent successful full runs; sample runs are excluded from
+that comparison. Missing diagnostics never mean that data is correct.
+
+## Limits and recovery
+
+Each investigation defaults to 90 seconds, six read-only tool calls, and a
+24,000-token reservation budget. Input tokens are estimated, and the full output
+allowance is reserved before each model request; this is an application budget,
+not an exact provider billing count. The controls expose the sweep interval,
+inactivity threshold, time limit, and token budget.
+
+SQLite stores pending checks, follow-ups, findings, and concise investigation
+notes separately from interactive chat context. A restart repeats interrupted
+read-only investigations using current evidence. Failed checks retry after one
+minute, doubling to at most one hour. Advice and successful completion are saved
+together, so a retry does not duplicate a saved notification. Repeated wording
+changes do not produce new notifications.
+
+Pausing cancels an active investigation and retains pending work. Nothing runs
+while the server is stopped; overdue follow-ups are checked when it starts again.
+
+## Monitor API
+
+`GET /api/monitor` returns configuration and per-project check/follow-up status.
+`PATCH /api/monitor` updates configuration, for example:
+
+```json
+{"enabled": true, "pollSeconds": 60, "maxTokens": 24000}
+```
+
+Queue a check with `POST /api/monitor`:
+
+```json
+{"projectId": 1, "action": "now"}
+```
+
+Schedule a follow-up, replacing the project's previous follow-up:
+
+```json
+{"projectId": 1, "action": "follow_up", "minutes": 120, "afterNextRun": true, "reason": "Verify recovery after the fix"}
+```
+
+Use `{"projectId": 1, "action": "cancel_follow_up"}` to cancel it. User deadlines
+range from one minute to seven days; model-proposed follow-ups have a 15-minute
+minimum. Settings also accept `debounceSeconds` (10–30), `staleMinutes` (1–1440),
+`timeoutSeconds` (10–300), `maxToolCalls` (1–20), `pollSeconds` (10–3600), and
+`maxTokens` (4096–200000).

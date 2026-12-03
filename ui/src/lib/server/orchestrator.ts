@@ -10,6 +10,7 @@ import { pythonCommand } from "./python";
 import { recordCollector } from "./records";
 import { effectiveSettings } from "./settings";
 import { readDiagnostics } from "./diagnostics";
+import { recordTelemetry, durationBucket } from "./telemetry";
 export { pythonCommand } from "./python";
 
 type Settings = {
@@ -28,6 +29,7 @@ export function crawlEnvironment() {
   const value = effectiveSettings();
   return {
     ...process.env,
+    WEBUSE_TELEMETRY_OWNER: "node",
     ...(value.llm.baseUrl ? { WEBUSE_LLM_API_KEY: value.llm.apiKey || "webuse-local" } : {}),
     ...(value.llm?.baseUrl ? { WEBUSE_LLM_BASE_URL: value.llm.baseUrl } : {}),
     ...(value.llm?.model ? { WEBUSE_LLM_MODEL: value.llm.model } : {}),
@@ -35,6 +37,10 @@ export function crawlEnvironment() {
 }
 
 async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
+  const telemetryStarted = Date.now();
+  const telemetryWorkflow = store.getProject(job.projectId)?.crawlCommand ? "custom_command" : "ui";
+  const telemetryKind = job.metadata.assistantSample ? "sample" : job.metadata.scheduled ? "scheduled" : "manual";
+  recordTelemetry("crawl_started", { workflow: telemetryWorkflow, kind: telemetryKind });
   const root = workDirectory();
   const jobDirectory = join(root, String(job.id));
   const projectDirectory = job.metadata.workspacePath as string;
@@ -120,12 +126,23 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
   } finally {
     if (diagnosticsTimer) clearInterval(diagnosticsTimer);
     if (sampleTimeout) clearTimeout(sampleTimeout);
-    if (child) await terminateProcess(child);
-    await closed;
+    try {
+      if (child) await terminateProcess(child);
+      await closed;
+    } catch (error) {
+      store.appendLog(job.id, "stderr", `Subprocess cleanup failed: ${String(error)}`);
+      child?.stdout?.destroy(); child?.stderr?.destroy(); child?.unref();
+    }
     await records?.stop();
     collectDiagnostics();
     active.delete(job.id);
     cancelling.delete(job.id);
+    const finished = store.getJob(job.id);
+    if (telemetryKind === "sample" && finished?.status === "succeeded" && finished.items > 0) {
+      const age = store.firstSampleRecordsAge(job.projectId, job.id);
+      if (age !== undefined) recordTelemetry("first_sample_records", { duration: durationBucket(age) });
+    }
+    if (finished) recordTelemetry("crawl_completed", { workflow: telemetryWorkflow, kind: telemetryKind, outcome: finished.status === "succeeded" ? "succeeded" : finished.status === "cancelled" ? "cancelled" : "failed", duration: durationBucket(Date.now() - telemetryStarted), records: finished.items > 0 ? "some" : "none" });
   }
 }
 
@@ -156,7 +173,11 @@ export function ensureOrchestrator() {
 
 export function cancelExecution(id: number) {
   const child = active.get(id);
-  if (child) { cancelling.add(id); void terminateProcess(child); return true; }
+  if (child) {
+    cancelling.add(id);
+    void terminateProcess(child).catch(error => store.appendLog(id, "stderr", `Subprocess cleanup failed: ${String(error)}`));
+    return true;
+  }
   return store.cancelQueuedJob(id);
 }
 
@@ -188,11 +209,25 @@ export function terminateProcess(child: ReturnType<typeof spawn>, signal: NodeJS
         killer.once("close", () => resolve());
       });
     } else {
+      let warned = false;
       const send = (value: NodeJS.Signals | 0) => {
         try { process.kill(-child.pid!, value); return true; }
         catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
-          return false;
+          const code = (error as NodeJS.ErrnoException).code;
+          if (code === "ESRCH") return false;
+          if (code !== "EPERM") throw error;
+          if (!warned) {
+            warned = true;
+            console.warn(`Permission denied signalling process group ${child.pid}; trying the direct child. Descendant cleanup cannot be guaranteed.`);
+          }
+          // Sandboxed browser descendants can prevent group signalling even
+          // when the Python process we started is still under our control.
+          if (child.exitCode !== null || child.signalCode !== null) return false;
+          try { process.kill(child.pid!, value); return true; }
+          catch (fallbackError) {
+            if ((fallbackError as NodeJS.ErrnoException).code === "ESRCH") return false;
+            throw new Error(`Could not stop subprocess ${child.pid}: process-group and direct signals failed (${(fallbackError as NodeJS.ErrnoException).code}). The subprocess may still be running.`, { cause: fallbackError });
+          }
         }
       };
       if (send(signal)) {
@@ -202,7 +237,12 @@ export function terminateProcess(child: ReturnType<typeof spawn>, signal: NodeJS
         if (send(0)) send("SIGKILL");
       }
     }
-    await closed;
+    let closeTimeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([closed, new Promise<never>((_, reject) => {
+        closeTimeout = setTimeout(() => reject(new Error(`Subprocess ${child.pid} did not close after termination; descendants may still be running.`)), 1500);
+      })]);
+    } finally { clearTimeout(closeTimeout); }
   })();
   state.terminations.set(child, task);
   return task;

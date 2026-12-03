@@ -1,21 +1,40 @@
-import { runAssistant, type AssistantEvent } from "./assistant";
+import { assistantRunning, runAssistant, type AssistantEvent } from "./assistant";
 import { runtime, type AssistantTurn, type TurnEvent } from "./runtime";
 import { store } from "./store";
 
-export function turnProgress(projectId: number) {
+export function turnProgress(projectId: number, sessionId?: number) {
   const turn = runtime.assistantTurns.get(projectId);
-  return turn ? { text: turn.text, tools: turn.tools, status: turn.status } : undefined;
+  return turn && (sessionId === undefined || turn.sessionId === sessionId) ? { text: turn.text, thinking: turn.thinking ?? "", tools: turn.tools, status: turn.status } : undefined;
+}
+
+export function publishAssistantMessages(projectId: number, sessionId: number) {
+  const messages = store.listMessages(sessionId);
+  const turn = runtime.assistantTurns.get(projectId);
+  if (turn?.sessionId === sessionId) for (const listener of turn.listeners) listener({ type: "messages", messages });
+  return messages;
+}
+
+export function startQueuedAssistantTurn(projectId: number) {
+  if (assistantRunning(projectId) || runtime.assistantTurns.has(projectId) || runtime.orchestrator.stopping) return;
+  const queued = store.nextQueuedMessage(projectId);
+  if (!queued) return;
+  const sessionId = queued.sessionId;
+  const next = store.listMessages(sessionId).find(message => message.id === queued.id);
+  if (!next) return;
+  const message = store.claimPendingMessage(sessionId, next.id);
+  if (message) return startAssistantTurn({ projectId, sessionId, message, selectedPath: typeof next.metadata.selectedPath === "string" ? next.metadata.selectedPath : undefined });
 }
 
 export function startAssistantTurn(options: { projectId: number; sessionId: number; message: string; selectedPath?: string }) {
   if (runtime.assistantTurns.has(options.projectId)) throw new Error("This project already has an active assistant turn.");
-  const turn: AssistantTurn = { text: "", tools: [], status: "", listeners: new Set() };
+  const turn: AssistantTurn = { sessionId: options.sessionId, text: "", thinking: "", tools: [], status: "", listeners: new Set() };
   runtime.assistantTurns.set(options.projectId, turn);
   const publish = (event: TurnEvent) => {
     for (const listener of turn.listeners) listener(event);
   };
   const onEvent = (event: AssistantEvent) => {
-    if (event.type === "text") turn.text += event.text;
+    if (event.type === "text") turn.text = event.replace ? event.text : turn.text + event.text;
+    if (event.type === "thinking") turn.thinking = (turn.thinking ?? "") + event.text;
     if (event.type === "status") turn.status = event.text;
     if (event.type === "tool") {
       const index = turn.tools.findIndex(tool => tool.id === event.tool.id);
@@ -29,19 +48,20 @@ export function startAssistantTurn(options: { projectId: number; sessionId: numb
   void runAssistant({ ...options, onEvent }).catch(error => ({
     content: `Assistant error: ${error instanceof Error ? error.message : String(error)}`,
     error: error instanceof Error ? error.message : String(error),
-    changedFiles: [], toolResults: turn.tools, stopped: false, titleError: undefined,
+    thinking: turn.thinking, changedFiles: [], toolResults: turn.tools, stopped: false, titleError: undefined,
   })).then(result => {
     store.appendMessage(options.sessionId, "assistant", result.content, {
-      backgroundTurn: true, changedFiles: result.changedFiles, toolResults: result.toolResults,
+      backgroundTurn: true, thinking: result.thinking, changedFiles: result.changedFiles, toolResults: result.toolResults,
       stopped: result.stopped, error: result.error, titleError: result.titleError,
     });
-    publish({ type: "result", session: store.getOrCreateSession(options.projectId), messages: store.listMessages(options.sessionId), ...result });
+    publish({ type: "result", session: store.getSession(options.sessionId), messages: store.listMessages(options.sessionId), ...result });
   }).catch(error => {
     console.error("Could not persist assistant result", error);
     publish({ type: "result", error: "Could not save the assistant response. Check server logs." });
   }).finally(() => {
     runtime.assistantTurns.delete(options.projectId);
     turn.listeners.clear();
+    startQueuedAssistantTurn(options.projectId);
   });
   return turn;
 }

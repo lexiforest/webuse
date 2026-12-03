@@ -1,8 +1,10 @@
 import type { APIEvent } from "@solidjs/start/server";
 import { body, json, projectFiles, projectInput, queryInt } from "~/lib/server/http";
 import { ensureOrchestrator } from "~/lib/server/orchestrator";
+import { isThinkingLevel } from "~/lib/thinking";
 import { store } from "~/lib/server/store";
 import { WorkspaceConflict } from "~/lib/server/workspace";
+import { recordTelemetry } from "~/lib/server/telemetry";
 
 function failure(error: unknown) { return json({ error: error instanceof Error ? error.message : String(error) }, error instanceof WorkspaceConflict ? 409 : 400); }
 
@@ -14,17 +16,28 @@ export function GET(event: APIEvent) {
 export async function POST(event: APIEvent) {
   ensureOrchestrator();
   const value = await body(event);
+  if (value && "directory" in value) {
+    return json({ error: "Choose a project name. Projects are created inside the configured projects folder." }, 400);
+  }
   if (value && "prompt" in value) {
     const prompt = typeof value.prompt === "string" ? value.prompt.trim() : "";
     if (!prompt || prompt.length > 32_000) return json({ error: "A prompt is required and must be under 32,000 characters." }, 400);
-    try { return json({ project: store.createHarnessProject(prompt) }, 201); }
+    const thinkingLevel = value.thinkingLevel === undefined ? "medium" : value.thinkingLevel;
+    if (!isThinkingLevel(thinkingLevel)) return json({ error: "Thinking level must be off, low, medium, or high." }, 400);
+    if (value.name !== undefined && (typeof value.name !== "string" || value.name.length > 120)) return json({ error: "Project name must be text under 120 characters." }, 400);
+    try {
+      const project = store.createHarnessProject(prompt, thinkingLevel, value.name as string | undefined);
+      recordTelemetry("project_created", { workflow: "harness" });
+      return json({ project, session: store.getOrCreateSession(project.id) }, 201);
+    }
     catch (error) { return failure(error); }
   }
   const result = projectInput(value);
   if (!result.input) return json({ error: result.error }, 400);
   try {
     const project = store.createProject(result.input);
-    return json({ project }, 201);
+    recordTelemetry("project_created", { workflow: result.input.crawlCommand ? "custom_command" : "ui" });
+    return json({ project, session: store.getOrCreateSession(project.id) }, 201);
   } catch (error) { return failure(error); }
 }
 export async function PUT(event: APIEvent) {

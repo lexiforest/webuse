@@ -1,0 +1,4 @@
+name: browser_quotes
+spiders:
+  quotes:
+    path: spiders/quotes.py

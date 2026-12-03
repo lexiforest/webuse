@@ -8,7 +8,9 @@ from typing import Any
 from pydantic import BaseModel
 
 from ..exceptions import DropItem, PipelineError
+from .dedupe import item_transaction
 from .base import AsyncItemPipeline, ItemPipeline
+from .selection import SelectedPipeline
 
 
 def ensure_pipeline_item(item: Any) -> BaseModel:
@@ -130,28 +132,34 @@ def _process_items(
     processed = []
     for item in items:
         emit("item_extracted", item=item)
-        current = coerce_item(item) if pipelines else item
-        for pipeline in pipelines:
-            try:
-                emit("pipeline_started", pipeline=pipeline, item=current)
-                result = _sync_result(pipeline.process_item(current))
-                if result is None:
-                    raise DropItem("Pipeline returned None")
-                current = result
-                emit("pipeline_finished", pipeline=pipeline, item=current)
-                current = ensure_pipeline_item(current)
-            except DropItem as error:
-                emit("pipeline_finished", pipeline=pipeline, item=current)
-                emit("item_dropped", item=item, error=error)
-                current = None
-                break
-            except Exception as error:
-                emit("pipeline_error", pipeline=pipeline, item=current, error=error)
-                emit("item_error", item=item, error=error)
-                raise
-        if current is not None or not pipelines:
-            emit("item_processed", item=current)
-            processed.append(current)
+        with item_transaction() as accepted:
+            current = coerce_item(item) if pipelines else item
+            for pipeline in pipelines:
+                if isinstance(pipeline, SelectedPipeline):
+                    if not pipeline.matches(current):
+                        continue
+                    pipeline = pipeline.pipeline
+                try:
+                    emit("pipeline_started", pipeline=pipeline, item=current)
+                    result = _sync_result(pipeline.process_item(current))
+                    if result is None:
+                        raise DropItem("Pipeline returned None")
+                    current = result
+                    emit("pipeline_finished", pipeline=pipeline, item=current)
+                    current = ensure_pipeline_item(current)
+                except DropItem as error:
+                    emit("pipeline_finished", pipeline=pipeline, item=current)
+                    emit("item_dropped", item=item, error=error)
+                    current = None
+                    break
+                except Exception as error:
+                    emit("pipeline_error", pipeline=pipeline, item=current, error=error)
+                    emit("item_error", item=item, error=error)
+                    raise
+            if current is not None or not pipelines:
+                emit("item_processed", item=current)
+                accepted[0] = True
+                processed.append(current)
     return processed
 
 
@@ -165,30 +173,37 @@ async def _aprocess_items(
     """Apply hooks in item order; concurrent workers use the same pipelines."""
     async for item in items:
         await emit("item_extracted", item=item)
-        current = coerce_item(item) if pipelines else item
-        for pipeline in pipelines:
-            try:
-                await emit("pipeline_started", pipeline=pipeline, item=current)
-                result = pipeline.process_item(current)
-                result = await result if inspect.isawaitable(result) else result
-                if result is None:
-                    raise DropItem("Pipeline returned None")
-                current = result
-                await emit("pipeline_finished", pipeline=pipeline, item=current)
-                current = ensure_pipeline_item(current)
-            except DropItem as error:
-                await emit("pipeline_finished", pipeline=pipeline, item=current)
-                await emit("item_dropped", item=item, error=error)
-                current = None
-                break
-            except Exception as error:
-                await emit(
-                    "pipeline_error", pipeline=pipeline, item=current, error=error
-                )
-                await emit("item_error", item=item, error=error)
-                raise
-        if current is not None or not pipelines:
-            await emit("item_processed", item=current)
+        with item_transaction() as accepted:
+            current = coerce_item(item) if pipelines else item
+            for pipeline in pipelines:
+                if isinstance(pipeline, SelectedPipeline):
+                    if not pipeline.matches(current):
+                        continue
+                    pipeline = pipeline.pipeline
+                try:
+                    await emit("pipeline_started", pipeline=pipeline, item=current)
+                    result = pipeline.process_item(current)
+                    result = await result if inspect.isawaitable(result) else result
+                    if result is None:
+                        raise DropItem("Pipeline returned None")
+                    current = result
+                    await emit("pipeline_finished", pipeline=pipeline, item=current)
+                    current = ensure_pipeline_item(current)
+                except DropItem as error:
+                    await emit("pipeline_finished", pipeline=pipeline, item=current)
+                    await emit("item_dropped", item=item, error=error)
+                    current = None
+                    break
+                except Exception as error:
+                    await emit(
+                        "pipeline_error", pipeline=pipeline, item=current, error=error
+                    )
+                    await emit("item_error", item=item, error=error)
+                    raise
+            if current is not None or not pipelines:
+                await emit("item_processed", item=current)
+                accepted[0] = True
+        if accepted[0]:
             yield current
 
 

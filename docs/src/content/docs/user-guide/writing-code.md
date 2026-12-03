@@ -497,6 +497,72 @@ dispatches to `parse_<page_type>()` or an entry in `routes`; YAML spiders use th
 matching extraction rules. Already-seen requests are checked before queueing and
 again before downloading.
 
+## Organize a growing project
+
+`webuse gen` produces a compact starter with a model, pipeline, and spider in
+one Python file. As the crawler grows, separate its responsibilities. Around
+**200 lines in a Python file** is a useful point to review and split it; it is
+not a hard limit. Extract reusable or substantial independent logic earlier.
+
+Use this layout as a reference, creating only the modules you need:
+
+```text
+webuse.yaml
+items.py               # Pydantic record schemas
+pipelines.py           # Cleaning, validation, output processing
+browser.py             # Browser/session lifecycle
+parsing.py             # Reusable parsing functions
+spiders/
+  products.py          # Crawl flow and callbacks
+  products.yaml        # Crawl configuration and pipeline references
+```
+
+Keep tiny helpers beside their callers. Give substantial authentication,
+signing, and browser code its own named module, rather than accumulating it in
+`utils.py`. Spiders import models and helpers; those modules should not import
+the spiders. Preserve existing project conventions and avoid unrelated rewrites.
+
+For example, move the record schema to `items.py`:
+
+```python
+from pydantic import BaseModel
+
+
+class Product(BaseModel):
+    title: str
+```
+
+Then wire it into `spiders/products.py`, keeping your existing callbacks there:
+
+```python
+import webuse
+from items import Product
+
+
+class ProductsSpider(webuse.Spider):
+    spider_config_path = "spiders/products.yaml"
+    item_model = Product
+```
+
+If you move `CleanPipeline` to `pipelines.py`, change its reference in
+`spiders/products.yaml` too:
+
+```yaml
+pipelines:
+  - class: pipelines.CleanPipeline
+```
+
+Keep the spider registered in `webuse.yaml`. Review imports, YAML references,
+and session cleanup after splitting, then validate from the project directory:
+
+```bash
+cd my_project
+webuse crawl --spider products --max-requests 3 -o sample.jsonl
+```
+
+Inspect the sample records as well as the exit status. Splitting should preserve
+the crawler's behavior and existing entry points.
+
 ## Going async
 
 For those who prefer performance and async API, we fully support asyncio.

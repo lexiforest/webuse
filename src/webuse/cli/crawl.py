@@ -349,6 +349,7 @@ async def _arun_single_spider(
     *,
     project_dir: Path,
     attributes: dict[str, str] | None = None,
+    registered_name: str | None = None,
     state: str | None = None,
     max_requests: int | None = None,
     output: ItemPipeline | None = None,
@@ -377,6 +378,8 @@ async def _arun_single_spider(
                 stack.push_async_callback(backend.aclose)
             else:
                 stack.callback(backend.client.close)
+        if registered_name is not None:
+            options["name"] = registered_name
         if max_requests is not None:
             options["max_requests"] = max_requests
         async with _astream_spider_output(spider, output) as write_remaining:
@@ -408,13 +411,17 @@ async def acrawl_command(
     remaining = args.max_requests
     output = _output_pipeline(args.output, asynchronous=True) if args.output else None
     async with _apipeline_lifecycle([output] if output is not None else []):
-        for target in targets:
+        names = (
+            [args.spider] if args.spider else list(_project_config(project_dir).spiders)
+        )
+        for registered_name, target in zip(names, targets, strict=True):
             if remaining is not None and remaining <= 0:
                 break
             current = await _arun_single_spider(
                 target,
                 project_dir=project_dir,
                 attributes=attributes,
+                registered_name=registered_name,
                 state=args.state,
                 max_requests=remaining,
                 output=output,
@@ -423,6 +430,9 @@ async def acrawl_command(
             results.append(current)
             if remaining is not None:
                 remaining -= current.stats.queued
+    args._telemetry_records = (
+        "some" if any(current.items for current in results) else "none"
+    )
     return (
         0
         if all(

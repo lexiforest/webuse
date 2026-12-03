@@ -1,5 +1,2 @@
-import ProjectEditorPage from "~/components/ProjectEditorPage";
-
-export default function EditProjectSettings() {
-  return <ProjectEditorPage defaultTab="settings" />;
-}
+// The shared project layout renders this view.
+export default function ProjectView() { return null; }

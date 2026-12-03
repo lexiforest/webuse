@@ -556,3 +556,30 @@ pages:
     assert code == 0
     assert out == ""
     assert output.read_text(encoding="utf-8") == '{"title": "Home", "_type": "page"}\n'
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_registered_name_is_request_namespace(tmp_path, monkeypatch, asynchronous):
+    from webuse import cli
+
+    (tmp_path / "webuse.yaml").write_text("spiders:\n  catalog: spider.py\n")
+    (tmp_path / "spider.py").write_text(
+        "from webuse import Spider, AsyncSpider\n"
+        + f"class Example({'AsyncSpider' if asynchronous else 'Spider'}):\n"
+        + "    name = 'class-name'\n"
+        + "    start_urls = ['https://example.com']\n"
+    )
+
+    def response(self, method, url, **kwargs):
+        return Response(url=url, status_code=200, content=b"ok")
+
+    async def aresponse(self, method, url, **kwargs):
+        return response(self, method, url, **kwargs)
+
+    monkeypatch.setattr("webuse.engine.sync.Client.request", response)
+    monkeypatch.setattr("webuse.engine.aio.AsyncClient.request", aresponse)
+    assert cli.main(["crawl", str(tmp_path)]) == 0
+    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+        assert db.execute("SELECT DISTINCT namespace FROM requests").fetchall() == [
+            ("catalog",)
+        ]

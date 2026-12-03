@@ -84,10 +84,27 @@ sqlite.exec(`
     panels text NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS home_messages (
+    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    role text NOT NULL,
+    content text NOT NULL,
+    metadata text NOT NULL DEFAULT '{}',
+    pending integer NOT NULL DEFAULT 0,
+    created_at integer NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS home_state (
+    id integer PRIMARY KEY CHECK (id = 1),
+    entries text NOT NULL DEFAULT '[]',
+    thinking_level text NOT NULL DEFAULT 'medium'
+  );
+  INSERT OR IGNORE INTO home_state (id) VALUES (1);
+
   CREATE TABLE IF NOT EXISTS assistant_sessions (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
     project_id integer NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     title text,
+    thinking_level text NOT NULL DEFAULT 'medium',
+    title_pending integer NOT NULL DEFAULT 1,
     created_at integer NOT NULL,
     updated_at integer NOT NULL
   );
@@ -105,6 +122,15 @@ sqlite.exec(`
     entries text NOT NULL
   );
 `);
+
+if (!(sqlite.prepare("PRAGMA table_info(assistant_sessions)").all() as { name: string }[]).some(column => column.name === "thinking_level")) {
+  sqlite.exec("ALTER TABLE assistant_sessions ADD COLUMN thinking_level text NOT NULL DEFAULT 'medium'");
+}
+
+if (!(sqlite.prepare("PRAGMA table_info(assistant_sessions)").all() as { name: string }[]).some(column => column.name === "title_pending")) {
+  sqlite.exec("ALTER TABLE assistant_sessions ADD COLUMN title_pending integer NOT NULL DEFAULT 0");
+  sqlite.exec("UPDATE assistant_sessions SET title_pending = 1 WHERE id IN (SELECT session_id FROM assistant_messages WHERE role = 'user' AND json_extract(metadata, '$.titlePending') = 1)");
+}
 
 transaction(() => {
   const columns = (sqlite.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map(column => column.name);

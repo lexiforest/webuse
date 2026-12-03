@@ -2,7 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import { createContext, createSignal, For, onCleanup, onMount, useContext, type ParentProps } from "solid-js";
 import { Button } from "~/components/ui/button";
 
-type Completion = { id: number; projectId: number; project: string; outcome: "completed" | "failed" | "stopped" };
+type Completion = { id: number; projectId: number; sessionId: number; project: string; thread: string; outcome: "completed" | "failed" | "stopped" };
 const PermissionContext = createContext<{
   permission: () => NotificationPermission | "unsupported";
   enable: () => Promise<void>;
@@ -40,12 +40,12 @@ export function HarnessNotificationsProvider(props: ParentProps) {
           localStorage.setItem(key, String(completion.id));
         } catch { /* Notifications still work without storage. */ }
         try {
-          const notification = new Notification(title(completion), { body: completion.project, tag: `webuse-harness-${completion.id}` });
+          const notification = new Notification(title(completion), { body: `${completion.project} · ${completion.thread}`, tag: `webuse-harness-${completion.id}` });
           notifications.add(notification);
           notification.onclose = () => notifications.delete(notification);
           notification.onclick = () => {
             window.focus();
-            navigate(`/projects/${completion.projectId}`);
+            navigate(`/projects/${completion.projectId}/threads/${completion.sessionId}`);
             dismiss(completion.id);
             notification.close();
           };
@@ -68,7 +68,8 @@ export function HarnessNotificationsProvider(props: ParentProps) {
           if (completion.outcome === "stopped") continue;
           setNotices(current => [...current.filter(item => item.id !== completion.id), completion].slice(-5));
           const viewingProject = window.location.pathname.match(/^\/projects\/(\d+)(?:\/|$)/)?.[1] === String(completion.projectId);
-          if (document.visibilityState !== "visible" || !viewingProject) void notify(completion);
+          const viewingThread = (window.location.pathname.match(/\/threads\/(\d+)/)?.[1] || new URLSearchParams(window.location.search).get("thread")) === String(completion.sessionId);
+          if (document.visibilityState !== "visible" || !viewingProject || !viewingThread) void notify(completion);
         }
         if (data.completions.length) window.dispatchEvent(new Event("webuse:projects-changed"));
         cursor = data.cursor;
@@ -94,9 +95,9 @@ export function HarnessNotificationsProvider(props: ParentProps) {
       <div class="pointer-events-none fixed bottom-4 right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
         <For each={notices()}>{notice => (
           <div class="pointer-events-auto flex w-80 max-w-full items-start gap-3 rounded-lg border border-gray-600 bg-gray-900 p-3 text-sm text-white shadow-xl">
-            <A class="min-w-0 flex-1" href={`/projects/${notice.projectId}`} onClick={() => dismiss(notice.id)}>
+            <A class="min-w-0 flex-1" href={`/projects/${notice.projectId}/threads/${notice.sessionId}`} onClick={() => dismiss(notice.id)}>
               <div class="font-medium">{title(notice)}</div>
-              <div class="truncate text-gray-400">{notice.project}</div>
+              <div class="truncate text-gray-400">{notice.project} · {notice.thread}</div>
             </A>
             <button type="button" class="text-gray-400 hover:text-white" aria-label="Dismiss notification" onClick={() => dismiss(notice.id)}>×</button>
           </div>

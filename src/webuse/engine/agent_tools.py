@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ..agent import AgentTool
 from ..log import logger
 from ..models import CrawlRequest
+from .request_record import effective_request
+from .window_state import request_state
 from .policy import domain, normalize_url, robots_parser_from_response, robots_url
 from .state import (
     DefaultRequestHasher,
@@ -83,6 +85,8 @@ class CrawlTools:
         request_queue=None,
         request_seen=None,
         request_hasher=None,
+        dedupe=True,
+        request_defaults=None,
     ):
         self.item_model = item_model
         self.limits = limits
@@ -107,7 +111,10 @@ class CrawlTools:
         self.queue = (
             request_queue if request_queue is not None else MemoryRequestQueue()
         )
-        self.seen = request_seen if request_seen is not None else MemoryRequestSeen()
+        self.seen, self.history = request_state(dedupe, request_seen)
+        self.request_defaults = request_defaults
+        self.current_hashes = []
+        self.current_success = False
         self.enqueued = MemoryRequestSeen()
         self.current = None
         self.current_page = None
@@ -133,7 +140,7 @@ class CrawlTools:
         return request
 
     async def _enqueue(self, request, *, source):
-        key = self.hasher.hash(request)
+        key = self._hash(request)
         if self.seen.contains(key) or not self.enqueued.add(key):
             self.result.stats.skipped_duplicates += 1
             await self.signals.asend(
@@ -149,17 +156,38 @@ class CrawlTools:
         return await self._enqueue(self._request(args.url), source="follow")
 
     def seen_exist(self, args):
-        return {"seen": self.seen.contains(self.hasher.hash(self._request(args.url)))}
+        return {"seen": self.seen.contains(self._hash(self._request(args.url)))}
 
     async def seen_add(self, args):
         request = self._request(args.url)
-        added = self.seen.add(self.hasher.hash(request))
+        added = self.seen.add(self._hash(request))
         await self._state_updated()
         return {"url": request.url, "added": added}
+
+    def _hash(self, request):
+        return self.hasher.hash(effective_request(request, self.request_defaults))
+
+    def _begin_request(self, request):
+        record = effective_request(request, self.request_defaults)
+        key = self.hasher.hash(record)
+        if self.history is None:
+            return self.seen.add(key)
+        accepted = self.history.begin(key, record)
+        if accepted:
+            self.current_hashes.append(key)
+        return accepted
+
+    def _finish_current(self):
+        if self.history is not None:
+            for key in self.current_hashes:
+                self.history.finish(key, self.current_success)
+        self.current_hashes.clear()
+        self.current_success = False
 
     async def queue_pop(self, args):
         # A pop is the callback-return boundary: all preceding extraction and
         # pipeline work has been awaited before the next request is selected.
+        self._finish_current()
         self.current = None
         self.current_page = None
         while not self.queue.empty():
@@ -167,7 +195,7 @@ class CrawlTools:
             if request is None:
                 break
             self.known.setdefault(normalize_url(request.url), request)
-            if not self.seen.add(self.hasher.hash(request)):
+            if not self._begin_request(request):
                 self.result.stats.skipped_duplicates += 1
                 await self.signals.asend(
                     "request_skipped", request=request, reason="duplicate"
@@ -183,6 +211,7 @@ class CrawlTools:
                     {"url": request.url, "error": str(exc), "stage": "request"}
                 )
                 logger.warning("agent request failed url={} error={}", request.url, exc)
+                self._finish_current()
                 self.current = None
         await self._state_updated()
         return {"queue_empty": True, "current_request": None}
@@ -337,7 +366,7 @@ class CrawlTools:
         return self.robots[url].can_fetch(self.user_agent, request.url)
 
     async def _fetch(self, request):
-        original_hash = self.hasher.hash(request)
+        original_hash = self._hash(request)
         for redirect in range(11):
             try:
                 self._admit(request.url, request.depth)
@@ -347,12 +376,17 @@ class CrawlTools:
                     "request_skipped", request=request, reason="rules"
                 )
                 raise
-            key = self.hasher.hash(request)
-            if redirect and not self.seen.add(key) and key not in self.fetched:
+            key = self._hash(request)
+            if (
+                redirect
+                and not self._begin_request(request)
+                and key not in self.fetched
+            ):
                 raise ToolError("Redirect target was already handled")
             if key in self.fetched:
                 self.result.stats.skipped_duplicates += 1
                 self.fetched[original_hash] = self.fetched[key]
+                self.current_success = self.pages[self.fetched[key]].status_code < 400
                 return {"page_id": self.fetched[key], "cached": True}
             if not await self._robots_allowed(request):
                 self.result.stats.skipped_robots += 1
@@ -379,6 +413,7 @@ class CrawlTools:
             await self.signals.asend(
                 "response_received", response=response, request=request
             )
+            self.current_success = response.status_code < 400
             return {
                 "page_id": page_id,
                 "url": response.url,
@@ -458,9 +493,9 @@ class CrawlTools:
             urls = [
                 {
                     "url": url,
-                    "page_id": self.fetched.get(self.hasher.hash(request)),
+                    "page_id": self.fetched.get(self._hash(request)),
                     "depth": request.depth,
-                    "seen": self.seen.contains(self.hasher.hash(request)),
+                    "seen": self.seen.contains(self._hash(request)),
                 }
                 for url, request in islice(
                     self.known.items(), args.offset, args.offset + 20
