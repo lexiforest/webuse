@@ -18,8 +18,8 @@ and follow-ups.
 
 ## Model configuration
 
-Click the model indicator to open **Settings**. LM Studio and Ollama are discovered
-automatically when no provider is configured. Select a discovered model, or fill
+Click the model indicator to open **Settings**. Local OpenAI-compatible services
+are discovered automatically when no provider is configured. Select a discovered model, or fill
 in the **Model** fields:
 
 - **Base URL**: your provider's OpenAI-compatible API endpoint.
@@ -27,13 +27,35 @@ in the **Model** fields:
 - **API key**: your provider's key, if required.
 
 Click **Save & Apply**. Choose a model and endpoint that support streaming and
-tool calls so the assistant can inspect pages, edit files, and test your crawler.
+Responses API function calls so the assistant can inspect pages, edit files, and
+test your crawler. Direct Google Gemini endpoints use the native Gemini API.
+Known model families automatically enable provider-side web search; see
+[Harness tools](../../references/harness/#tools). Discovery does not verify
+Responses or search support. Python extraction still uses Chat Completions,
+so a shared endpoint must support both protocols when you use both features.
 Saved model settings in SQLite override framework configuration. Otherwise Harness
 loads environment variables over the nearest `.webuserc.yaml`, over
 `~/.config/webuse/config.yaml`. Lookup starts in the launch directory and walks
 up through home, or the filesystem root when outside home. Only the nearest
-file is loaded. With no configured model, discovery tries LM Studio,
-then Ollama. Set `WEBUSE_CONFIG_DIR` to override the config lookup directory.
+file is loaded. With no configured model, discovery tries these endpoints in order:
+
+| Service | Base URL |
+| --- | --- |
+| LM Studio | `http://127.0.0.1:1234/v1` |
+| Ollama | `http://127.0.0.1:11434/v1` |
+| llama.cpp | `http://127.0.0.1:9931/v1`, then `http://127.0.0.1:8080/v1` |
+| vLLM | `http://127.0.0.1:8000/v1` |
+| LiteLLM | `http://127.0.0.1:4000/v1` |
+
+Discovery lists `/models` without credentials or inference requests. Other
+OpenAI-compatible services on these ports can also respond; service labels reflect
+the expected port, not verified server identity. Custom ports and authenticated
+services require explicit settings. A local router may forward requests to hosted
+models. Listing a model does not verify streaming or tool-call support; Harness
+requires both. If its context window is unknown, enter it in Settings.
+
+Set `WEBUSE_LOCAL_MODEL_HOST=host.docker.internal` when the UI runs in Docker and
+model servers run on the host. Set `WEBUSE_CONFIG_DIR` to override the config lookup directory.
 The indicator shows **Disconnected** if no model is available. Availability checks
 list models without generating a response.
 

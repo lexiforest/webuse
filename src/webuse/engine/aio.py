@@ -56,6 +56,7 @@ async def acrawl(
     request_seen: AsyncRequestSeen | None = None,
     request_hasher: RequestHasher | None = None,
     signals: SignalBus | None = None,
+    resume: bool = False,
 ) -> CrawlResult:
     page_rules = compile_pages_config(pages)
     extract = compile_extraction(extract if extract is not None else page_rules.extract)
@@ -68,7 +69,9 @@ async def acrawl(
     result = CrawlResult(stats=CrawlStats())
     await signal_bus.asend("crawl_started", result=result)
     queue = request_queue if request_queue is not None else AsyncMemoryRequestQueue()
-    seen, history = request_state(dedupe, request_seen)
+    if resume and request_queue is not None:
+        raise ValueError("Resume requires the built-in SQLite request state and queue")
+    seen, history = request_state(dedupe, request_seen, resume=resume)
     if history is not None:
         seen = AsyncSeenView(history)
     elif seen is None:
@@ -108,6 +111,10 @@ async def acrawl(
         ):
             await skip_request(request, "duplicate")
             return False
+        if history is not None:
+            record = effective_request(request, request_defaults)
+            if not history.enqueue(hasher.hash(record), record):
+                return False
         await queue.put(request)
         async with condition:
             condition.notify_all()
@@ -143,6 +150,8 @@ async def acrawl(
         nonlocal active
         async with condition:
             while result.close_reason is None:
+                if max_requests is not None and result.stats.queued >= max_requests:
+                    return None
                 request = await queue.pop()
                 if request is not None:
                     active += 1
@@ -210,6 +219,7 @@ async def acrawl(
                     continue
                 # Check after robots awaits so concurrent workers share one budget.
                 if max_requests is not None and result.stats.queued >= max_requests:
+                    claimed_hash = None
                     continue
                 result.visited.add(normalized)
                 result.stats.queued += 1
@@ -317,8 +327,6 @@ async def acrawl(
                             "request_skipped", request=next_request, reason="rules"
                         )
                         continue
-                    if max_requests is not None and result.stats.queued >= max_requests:
-                        break
                     if result.close_reason is not None:
                         break
                     if await enqueue(next_request, "follow"):
@@ -372,6 +380,9 @@ async def acrawl(
                     )
                 if on_error:
                     await maybe_await(on_error(exc, request))
+            except asyncio.CancelledError:
+                claimed_hash = None
+                raise
             finally:
                 if history is not None and claimed_hash is not None:
                     history.finish(claimed_hash, success)
@@ -386,8 +397,19 @@ async def acrawl(
             client_options.setdefault("max_clients", concurrency)
             client = AsyncClient(**client_options)
         await state_signal("state_loaded")
-        for seed in coerce_requests(seeds):
-            await enqueue(seed, "start")
+        if resume:
+            for request in history.restore():
+                await queue.put(request)
+        else:
+            for seed in coerce_requests(seeds):
+                await enqueue(seed, "start")
+        if history is not None:
+            await signal_bus.asend(
+                "checkpoint_ready",
+                path=history.config.path,
+                namespace=history.config.namespace,
+                run_id=history.window.run,
+            )
         workers = [asyncio.create_task(worker()) for _ in range(concurrency)]
         await asyncio.gather(*workers)
         await state_signal()

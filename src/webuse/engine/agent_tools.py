@@ -86,6 +86,7 @@ class CrawlTools:
         request_seen=None,
         request_hasher=None,
         dedupe=True,
+        resume=False,
         request_defaults=None,
     ):
         self.item_model = item_model
@@ -111,7 +112,12 @@ class CrawlTools:
         self.queue = (
             request_queue if request_queue is not None else MemoryRequestQueue()
         )
-        self.seen, self.history = request_state(dedupe, request_seen)
+        if resume and request_queue is not None:
+            raise ValueError(
+                "Resume requires the built-in SQLite request state and queue"
+            )
+        self.resume = resume
+        self.seen, self.history = request_state(dedupe, request_seen, resume=resume)
         self.request_defaults = request_defaults
         self.current_hashes = []
         self.current_success = False
@@ -121,8 +127,22 @@ class CrawlTools:
 
     async def start(self):
         await self.signals.asend("state_loaded", **state_info(self.queue, self.seen))
-        for request in self.seeds:
-            await self._enqueue(request, source="start")
+        if self.resume:
+            for request in self.history.restore():
+                self.queue.put(request)
+                self.known[request.url] = request
+                self.enqueued.add(self._hash(request))
+        else:
+            for request in self.seeds:
+                await self._enqueue(request, source="start")
+
+        if self.history is not None:
+            await self.signals.asend(
+                "checkpoint_ready",
+                path=self.history.config.path,
+                namespace=self.history.config.namespace,
+                run_id=self.history.window.run,
+            )
 
     async def _state_updated(self):
         await self.signals.asend("state_updated", **state_info(self.queue, self.seen))
@@ -147,6 +167,8 @@ class CrawlTools:
                 "request_skipped", request=request, reason="duplicate"
             )
             return {"url": request.url, "queued": False, "duplicate": True}
+        if self.history is not None:
+            self.history.enqueue(key, effective_request(request, self.request_defaults))
         self.queue.put(request)
         await self.signals.asend("request_queued", request=request, source=source)
         await self._state_updated()

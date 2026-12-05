@@ -193,5 +193,6 @@ Async memory and Redis backends are available; CLI `--state` also works with asy
 execution. See [Crawl State](../../advanced/state/) for configuration.
 
 Use a separate spider instance for each concurrent execution. Async execution still
-accumulates items and responses in the final result, and cancellation does not
-save a checkpoint for resuming later.
+accumulates items and responses in the final result. With SQLite request state,
+cancelled in-flight requests remain recoverable using `resume=True` or CLI
+`--resume`. This restores unfinished requests, not live Python or client state.

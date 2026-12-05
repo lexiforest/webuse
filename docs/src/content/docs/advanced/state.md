@@ -2,7 +2,8 @@
 title: "Crawl State"
 ---
 
-Requests use SQLite dedupe by default; the pending queue remains in memory.
+Requests use SQLite by default to persist deduplication and unfinished work.
+The scheduler keeps an in-memory queue backed by request lifecycle records.
 Request and item dedupe share `within` semantics: accept an identity once in a
 window. Configure them in the spider YAML:
 
@@ -74,10 +75,12 @@ JSON-compatible options or disable request dedupe. Settings internal to an injec
 HTTP client are not available to the record serializer. Records may include private
 headers and bodies; the state directory is local runtime data and belongs outside Git.
 
-Request status is `pending`, `succeeded`, or `failed`. Success requires an HTTP
+Request status moves from `enqueued` to `in_flight`, then `succeeded` or `failed`.
+The `run_id` column identifies the crawl; `crawl_runs` selects the latest checkpoint
+for each namespace. Success requires an HTTP
 status below 400 and completion of parsing, pipelines, and follow discovery.
 `fetched_at` is a UTC Unix timestamp recorded on successful completion; it is null
-for pending or failed requests. Agentic crawls acknowledge a page when the model
+for unfinished or failed requests. Agentic crawls acknowledge a page when the model
 advances with `queue_pop`. Manual `seen_add` exclusions last only for that execution.
 
 Item dedupe requires a nonempty string `kind` and a string or integer `id` on the
@@ -87,15 +90,47 @@ only after the remaining pipeline chain and item-processing signals succeed.
 
 ## Recovery and concurrency
 
-Failed requests and unfinished records remain eligible on a later attempt; request
-records left `pending` by an interrupted process are also retryable. They are not
-automatically put back in the queue. State files retain past run/calendar windows;
-no automatic retention or resume mechanism is provided.
+Use `--resume` to restore the latest checkpoint for a registered spider:
 
-Concurrent workers within one execution suppress in-flight duplicates. Separate
-executions can overlap before either writes a successful result; this is not a
-distributed claim service. SQLite dedupe and external outputs are separate commits,
-so a crash after writing output can cause that output to be repeated on retry.
+```bash
+cd books_project
+webuse crawl --spider books -o books.jsonl
+# After interruption, append to the same output and finish outstanding requests:
+webuse crawl --spider books --resume -o books.jsonl
+```
+
+Python callers use `crawl(..., resume=True)`, `acrawl(..., resume=True)`, or
+`spider.run(resume=True)`. Resume restores `enqueued` and `in_flight` requests
+(and legacy `pending` records belonging to the checkpoint), preserving request
+options, binary bodies, depth, and metadata. It keeps the run's dedupe identity,
+skips completed requests, and does not re-add seeds. Failed requests are terminal
+for resume; a normal crawl can retry them. A missing checkpoint is an error.
+
+CLI progress is stored in `state/crawl-<selection>.json` for each selected set of
+spiders. This lets an interrupted multi-spider command skip completed spiders and
+start those it had not reached. The orchestrator keeps this progress with its
+execution records instead.
+
+Without `--resume`, a new run starts from seeds and becomes the latest checkpoint.
+Unprocessed work at `max_requests` remains resumable. Existing databases gain a
+`run_id` column, but older runs without checkpoint metadata cannot be resumed.
+Keep the same spider configuration, request defaults, hasher, and state location.
+Changing the dedupe window or timezone is rejected on resume.
+
+Harness `control_execution` supports `pause` and `resume` for full executions
+using the default Webuse command and SQLite state. Pause terminates the process
+and retains its checkpoint. Resume restarts the same execution, appends output,
+skips completed spiders, and continues to later spiders. Paused executions survive
+server restarts. Other managed runs of the same project wait until the execution
+is resumed or cancelled. Custom commands and bounded samples cannot pause.
+
+This is request recovery, not a process snapshot: live clients, cookies changed
+inside a session, Python variables, and agentic memory/drafts are not restored.
+Interrupted requests run again. SQLite acknowledgements and external outputs are
+separate commits, so replay can repeat records or request side effects. Use stable
+item identities and idempotent destinations where needed. Do not run another
+process against the same namespace while resuming. State history has no automatic
+retention policy.
 
 ## Redis State
 

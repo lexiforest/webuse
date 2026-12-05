@@ -1,6 +1,6 @@
 import { Show, createSignal, onMount } from "solid-js";
-import { useNavigate } from "@solidjs/router";
-import { FiBarChart2, FiEdit3, FiPlay } from "solid-icons/fi";
+import { A, useNavigate } from "@solidjs/router";
+import { FiBarChart2, FiCloud, FiEdit3, FiPlay } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
 import TableView from "~/components/TableView";
@@ -93,6 +93,7 @@ export default function Projects() {
           <h1 class="text-3xl font-bold text-sky-400">Projects</h1>
           <p class="mt-1 text-sm text-gray-400">Project source files and local crawl executions</p>
         </div>
+        <Button as={A} href="/projects/convert" variant="outline">Convert a Scrapy project</Button>
       </div>
 
       <section class="rounded-lg border border-gray-700 bg-gray-900 p-4">
@@ -128,6 +129,17 @@ export default function Projects() {
                 >
                   <FiPlay size={13} stroke-width={2} aria-hidden="true" />
                   Run
+                </Button>
+                <Button
+                  class="gap-1.5"
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  disabled
+                  title="Cloud deployment is coming soon"
+                >
+                  <FiCloud size={13} stroke-width={2} aria-hidden="true" />
+                  Deploy
                 </Button>
                 <Button variant="outline"
                   class="gap-1.5"

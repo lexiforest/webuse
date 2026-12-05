@@ -38,9 +38,9 @@ native transport fields. `response.request` is the native HTTP request;
 `response.crawl_request` holds crawl metadata. HTML parsing happens only when
 document operations need it.
 
-Both sync and async crawls support Redis scheduler state through `--state`.
-Persistent queue and seen data do not provide a full checkpoint or guarantee
-recovery of in-flight work.
+Both engines persist request lifecycle records in SQLite and support `--resume`
+for unfinished requests. This does not restore live Python or client state.
+Redis scheduler state through `--state` has no in-flight request recovery.
 
 ## Local Control Plane
 

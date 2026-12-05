@@ -1,4 +1,5 @@
 import type { APIEvent } from "@solidjs/start/server";
+import { createHash } from "node:crypto";
 import { body, json, projectFiles, projectInput, queryInt } from "~/lib/server/http";
 import { ensureOrchestrator } from "~/lib/server/orchestrator";
 import { isThinkingLevel } from "~/lib/thinking";
@@ -11,7 +12,18 @@ function failure(error: unknown) { return json({ error: error instanceof Error ?
 export function GET(event: APIEvent) {
   ensureOrchestrator(); const id = queryInt(event, "id");
   if (!id) return json({ projects: store.listProjects() });
-  try { const project = store.getProject(id); return project ? json({ project }) : json({ error: "Project not found." }, 404); } catch (error) { return failure(error); }
+  try {
+    const query = new URL(event.request.url).searchParams;
+    const editor = query.get("watch") === "1";
+    const force = query.get("force") === "1";
+    const project = store.getProject(id, editor ? { force } : undefined);
+    if (!project) return json({ error: "Project not found." }, 404);
+    if (!editor) return json({ project });
+    // Include metadata so settings edits and project renames refresh too.
+    const { files, omitted, ...metadata } = project;
+    const version = createHash("sha256").update(JSON.stringify(metadata)).digest("hex");
+    return !force && query.get("since") === version ? json({ unchanged: true, version }) : json({ project, version });
+  } catch (error) { return failure(error); }
 }
 export async function POST(event: APIEvent) {
   ensureOrchestrator();

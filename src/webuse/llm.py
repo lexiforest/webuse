@@ -20,6 +20,10 @@ class OpenAISettings:
 _LOCAL_OPENAI_ENDPOINTS = (
     ("lmstudio", "http://127.0.0.1:1234/v1", "lm-studio"),
     ("ollama", "http://127.0.0.1:11434/v1", "ollama"),
+    ("llama.cpp", "http://127.0.0.1:9931/v1", "webuse-local"),
+    ("llama.cpp", "http://127.0.0.1:8080/v1", "webuse-local"),
+    ("vllm", "http://127.0.0.1:8000/v1", "webuse-local"),
+    ("litellm", "http://127.0.0.1:4000/v1", "webuse-local"),
 )
 _DEFAULT_SETTINGS: OpenAISettings | None = None
 _RUN_SETTINGS: ContextVar[OpenAISettings | None] = ContextVar(
@@ -143,7 +147,7 @@ def _local_openai_settings(*, timeout: float):
             )
         except Exception:
             continue
-        if getattr(response, "status_code", 0) >= 400:
+        if not 200 <= getattr(response, "status_code", 0) < 300:
             continue
         try:
             models = _model_ids(response.json())
@@ -156,7 +160,7 @@ def _local_openai_settings(*, timeout: float):
 
 
 def discover_local_openai_settings(*, timeout: float = 0.2) -> list[OpenAISettings]:
-    """Discover models in LM Studio, then Ollama, for local model selectors."""
+    """List models at known local OpenAI-compatible endpoints, in priority order."""
     return list(_local_openai_settings(timeout=timeout))
 
 

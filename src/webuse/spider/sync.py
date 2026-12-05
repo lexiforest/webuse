@@ -44,7 +44,7 @@ class Spider(BaseSpider):
             extract=lambda response: self._extract_callback(response, state),
         )
         options["signals"] = state.signals
-        with self._activate_run(state):
+        with self._activate_run(state, resume=engine_overrides.get("resume", False)):
             reason = "error"
             try:
                 state.signals.send("spider_open", spider=self)

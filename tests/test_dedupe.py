@@ -100,6 +100,7 @@ def test_requests_persist_until_window_expires(
             "window",
             "status",
             "fetched_at",
+            "run_id",
         ]
         row = db.execute("SELECT request, status FROM requests LIMIT 1").fetchone()
         assert json.loads(row[0])["url"] == "https://example.com/"

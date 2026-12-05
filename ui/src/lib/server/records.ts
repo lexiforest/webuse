@@ -4,8 +4,8 @@ import { store } from "./store";
 
 // Read only appended bytes. A line split across writes is held until complete;
 // the final unterminated line is considered when the worker exits.
-export function recordCollector(jobId: number, path: string) {
-  let offset = 0;
+export function recordCollector(jobId: number, path: string, initialOffset = 0) {
+  let offset = initialOffset;
   let remainder = "";
   let decoder = new StringDecoder("utf8");
   let pending = Promise.resolve();

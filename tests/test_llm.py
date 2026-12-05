@@ -180,8 +180,18 @@ def test_discover_all_local_models_and_docker_host(monkeypatch):
     def get(url, **kwargs):
         seen.append(url)
         assert kwargs["allow_redirects"] is False
-        models = (
-            ["studio-a", "studio-b", "studio-a"] if ":1234/" in url else ["ollama-a"]
+        assert "headers" not in kwargs
+        models = next(
+            names
+            for port, names in {
+                1234: ["studio-a", "studio-b", "studio-a"],
+                11434: ["ollama-a"],
+                9931: ["llama-a"],
+                8080: ["llama-a"],
+                8000: ["vllm-a"],
+                4000: ["router-a"],
+            }.items()
+            if f":{port}/" in url
         )
         return SimpleNamespace(
             status_code=200,
@@ -192,11 +202,58 @@ def test_discover_all_local_models_and_docker_host(monkeypatch):
 
     monkeypatch.setattr(llm.requests, "get", get)
     models = llm.discover_local_openai_settings()
-    assert [model.model for model in models] == ["studio-a", "studio-b", "ollama-a"]
+    assert [model.model for model in models] == [
+        "studio-a",
+        "studio-b",
+        "ollama-a",
+        "llama-a",
+        "llama-a",
+        "vllm-a",
+        "router-a",
+    ]
     assert seen == [
         "http://host.docker.internal:1234/v1/models",
         "http://host.docker.internal:11434/v1/models",
+        "http://host.docker.internal:9931/v1/models",
+        "http://host.docker.internal:8080/v1/models",
+        "http://host.docker.internal:8000/v1/models",
+        "http://host.docker.internal:4000/v1/models",
     ]
+
+
+@pytest.mark.parametrize(
+    ("port", "provider"),
+    [(9931, "llama.cpp"), (8080, "llama.cpp"), (8000, "vllm"), (4000, "litellm")],
+)
+def test_defaults_fall_back_to_compatible_servers(monkeypatch, port, provider):
+    _reset(monkeypatch)
+
+    def get(url, **kwargs):
+        assert kwargs == {"timeout": 0.2, "allow_redirects": False}
+        return SimpleNamespace(
+            status_code=200 if f":{port}/" in url else 404,
+            json=lambda: {"data": [{"id": "available-model"}]},
+        )
+
+    monkeypatch.setattr(llm.requests, "get", get)
+    settings = llm.configure_openai_defaults()
+    assert settings.model == "available-model"
+    assert settings.base_url == f"http://127.0.0.1:{port}/v1"
+    assert settings.provider == provider
+    assert settings.api_key == "webuse-local"
+
+
+@pytest.mark.parametrize("status", [301, 401, 403, 500])
+def test_discovery_rejects_unsuccessful_model_lists(monkeypatch, status):
+    _reset(monkeypatch)
+    monkeypatch.setattr(
+        llm.requests,
+        "get",
+        lambda *args, **kwargs: SimpleNamespace(
+            status_code=status, json=lambda: {"data": [{"id": "unavailable"}]}
+        ),
+    )
+    assert llm.discover_local_openai_settings() == []
 
 
 def test_discovery_skips_unavailable_or_malformed_servers(monkeypatch):

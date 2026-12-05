@@ -112,7 +112,7 @@ export async function modelStatus() {
     source: explicit ? "configured" : "discovered", localModels: result.localModels,
     limits,
     message: connected ? (limits.contextWindow ? "Model available. Streaming and tool support depend on the model." : "Model available, but its context window is unknown. Configure it in Settings before using Harness.")
-      : result.error || (explicit ? "The configured model was not found at this endpoint." : "No local model found. Start LM Studio or Ollama, or configure a provider."),
+      : result.error || (explicit ? "The configured model was not found at this endpoint." : "No local model found. Start a supported local model server or configure a provider."),
   };
 }
 

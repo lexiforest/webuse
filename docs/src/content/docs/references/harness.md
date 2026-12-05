@@ -29,6 +29,7 @@ in the conversation as it happens.
 | Global agents.md | Shared instructions saved in Settings, applied to all projects. |
 | Project `AGENTS.md` | Instructions read from the project root, taking precedence over global defaults. |
 | Webuse skill | Explains crawler creation, testing, debugging, and documentation lookup. |
+| Scrapy migration skill | Guides complete project conversion and focused validation without requiring a full crawl. |
 | `workspace_info` | Reports the actual runtime, files, capabilities, and limits. |
 | Runtime configuration | Supplies endpoints and credentials to executing code. |
 
@@ -36,12 +37,35 @@ Harness reads the installed Webuse documentation before inspecting framework
 source. It can use targeted source reads for debugging. Ambient Pi extensions,
 skills, and credentials are not loaded.
 
+**Convert a Scrapy project** on **Projects** or **New project** copies a local
+source directory into a new workspace and starts a conversion conversation.
+An empty project conversation also offers a conversion starter. Harness reads
+the bundled migration skill for these requests; `workspace_info` reports its
+path as `skills.scrapyMigration`. See [Scrapy conversion](../../user-guide/vs-scrapy/#convert-a-scrapy-project).
+
 Global instructions and the project's root `AGENTS.md` are loaded through Pi's
 context-file mechanism at the start of every turn, including existing sessions.
 Edits apply on the next turn. Parent-directory instruction files are not loaded.
 See [Global agents.md](../../user-guide/settings/#global-agentsmd) for setup.
 
 ## Tools
+
+Harness, Webie, and monitoring use the OpenAI-compatible Responses API
+(`POST /responses`) with locally stored conversation history. Configure a base
+URL, API key, and model whose endpoint supports this protocol. Direct Google
+Gemini endpoints use Pi's native Gemini adapter instead; an `/openai` suffix is
+removed from Google's versioned base URL.
+
+Server-side search is enabled automatically for GPT (excluding GPT-OSS), Grok,
+Gemini, and DeepSeek model names, including names with a provider prefix.
+GPT/Grok and Gemini gateways receive `web_search`; direct Gemini receives
+`googleSearch`; DeepSeek receives `deepseek_web_search` (`web_search` for
+`deepseek-v4-pro`). The endpoint and selected model must support that tool.
+Other models use Responses without a search declaration. There is no automatic
+fallback to Chat Completions if the endpoint rejects the request.
+
+Search runs at the provider and may incur provider charges. It is not a local
+Pi function call and does not count toward Webuse's local tool-call limit.
 
 These tools are called by the model; you can request their work in ordinary chat.
 
@@ -51,7 +75,11 @@ These tools are called by the model; you can request their work in ordinary chat
 | `write`, `edit` | Change project files on disk immediately. |
 | `bash` | Run shell commands in the project workspace. |
 | `codemode` | Run JavaScript in Pi's QuickJS runtime to coordinate tools and filter results. Direct tool calls remain available. |
-| `workspace_info` | Discover files, Python interpreter, Webuse version, local docs, capabilities, and limits. |
+| `workspace_info` | Discover files, project settings, Python interpreter, Webuse version, local docs, capabilities, and limits. |
+| `ask_user` | Ask a question with optional choices and wait for a submitted answer or cancellation. Free-text answers are always available. |
+| `update_project_settings` | Update this project's target, five-field UTC cron, or crawl command. Empty cron disables future scheduled runs. |
+| `control_execution` | `start` queues a full crawl and returns its ID immediately; `stop` cancels an execution; `pause` retains unfinished requests and `resume` restarts a paused execution. |
+| `list_executions` | List recent executions belonging to this project. |
 | `fetch_page` | Fetch an HTTP(S) URL with `curl_cffi`; return status, final URL, and bounded HTML. No JavaScript rendering. |
 | `browser_fetch` | Render an HTTP(S) page with brimp's WebKit engine. Return rendered HTML, title, current URL, and navigation response status/URL. Optionally wait for a CSS selector. |
 | `run_python` | Run a Python check in the project directory. Each call starts a new subprocess; file changes persist. |
@@ -62,6 +90,16 @@ For example:
 
 > Inspect the failed execution. Explain what the response diagnostics show,
 > check the selectors, and test your correction on two pages.
+
+You can also ask: “Run this crawler every day at 02:00 UTC,” “Start a full crawl,”
+or “Stop execution 42.” Full executions continue after the chat turn ends.
+Confirm a stop with `inspect_execution`; stopping a run does not disable its
+schedule. Ask “Pause execution 42” or “Resume execution 42” for a full crawl using
+the default Webuse command and SQLite request state. Pause stops its process;
+resume replays unfinished requests and preserves existing records. Custom commands
+and sample crawls cannot pause. See [Crawl State](../../advanced/state/#recovery-and-concurrency).
+Project renaming remains in Project
+Settings because it moves the directory used by the active agent.
 
 `fetch_page` uses its own request settings. Its result may differ from the
 crawler's configured session, headers, or proxy.
@@ -87,6 +125,15 @@ see [brimp's platform setup](https://docs.brimp.ai/development/packaging/#webkit
 Local tools run with the UI user's filesystem and process access. Their time
 limits are not a security sandbox. Supply secrets through runtime configuration;
 keep them out of prompts, skill text, and generated source.
+
+`ask_user` displays a question card in the conversation. Choose an option, enter
+text, or both, then select **Submit answer**. **Skip question** returns a cancelled
+result without granting permission; **Stop** cancels the assistant turn as well.
+Questions and answers are saved in SQLite and survive page refreshes. A server
+restart cancels interrupted questions; send a message to continue the conversation.
+Time spent waiting for an answer does not consume the Harness turn time limit.
+Answers record decisions, not service configuration. Managed proxy and CAPTCHA
+choices require runtime discovery to report those services as available.
 
 ## Tool and Turn Limits
 
@@ -125,6 +172,17 @@ and Pi session entries. New crawlers use the YAML/Python layout described in
 | **Save files** | Saves changes made in the UI editor. |
 | **Reload files** | Loads external file changes into the editor. |
 | **Save project** | Saves files and project settings, including the schedule. |
+
+Open editors check for updates every five seconds and on window focus. A shared
+filesystem watcher invalidates the cached workspace after a short debounce;
+unchanged polls avoid rereading files. A full scan every minute catches missed
+events, and unavailable watchers fall back to scanning on each poll. Watchers
+close after two minutes without editor requests or when the server shuts down.
+
+External changes load automatically when the editor has no unsaved changes.
+Otherwise it shows a warning and keeps your edits. **Reload files** always reads
+disk and asks before discarding edits. Saves always check the current files on
+disk for conflicts, independently of the watcher cache.
 
 Manual, scheduled, and sample executions read the current project files directly.
 Edits can affect queued or running jobs. Use Git to track and restore source.
@@ -167,8 +225,9 @@ scheduling affect delivery; in-app notices remain available.
 
 ## Model Context and Output
 
-The endpoint must support streaming OpenAI-compatible **Chat Completions tool
-calls**. A model catalog entry alone does not establish endpoint compatibility.
+The endpoint must support streaming **Responses API function calls**, or the
+native Gemini API for direct Google endpoints. A model catalog entry alone does
+not establish endpoint compatibility.
 See [Settings](../../user-guide/settings/) for connection configuration.
 
 Harness resolves model limits in this order:
@@ -237,9 +296,9 @@ findings do not guarantee correct data. Check records, logs, and site-specific e
 
 ## Service Availability
 
-`workspace_info` reports available capabilities. The local Harness currently
-reports web search, cloud deployment, managed proxies, hosted browsers, CAPTCHA
-solving, and hosted extraction as unavailable built-in services.
+`workspace_info` reports available capabilities, including the configured model's
+server-side search declaration. Cloud deployment, managed proxies, hosted browsers,
+CAPTCHA solving, and hosted extraction remain unavailable built-in services.
 
 Project code can use services you configure. See
 [Signing & CAPTCHAs](../../advanced/request-hooks/) for request hooks and session handling.

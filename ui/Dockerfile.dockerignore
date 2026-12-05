@@ -1,0 +1,29 @@
+# This Dockerfile is built with the repository root as its context.
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!src/**
+!ui/
+!ui/**
+
+# Keep host dependencies, generated assets, runtime state, and credentials out.
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
+**/.webuserc.yaml
+**/*.sqlite
+**/*.sqlite-*
+**/*.db
+**/*.db-*
+ui/.output
+ui/.vinxi
+ui/.nitro
+ui/executions
+ui/webuse-projects
+src/webuse/_ui
+src/webuse/_docs

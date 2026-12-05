@@ -1,3 +1,4 @@
+import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { contextBudgets, modelCatalog, resolveModelLimits } from "../src/lib/server/model-limits";
 import { normalizedSettings } from "../src/lib/server/settings";
@@ -31,8 +32,8 @@ let mode: "recover" | "threshold" | "failed-summary" | "empty" | "exhausted" = "
 let calls = 0;
 let summaries = 0;
 const stream = (delta: unknown, finish: string, usage?: object) => {
-  const chunk = (delta: unknown, finish_reason: string | null, usage?: object) => `data: ${JSON.stringify({ id: "limits", choices: [{ index: 0, delta, finish_reason }], usage })}\n\n`;
-  return new Response(chunk({ role: "assistant", ...delta as object }, null) + chunk({}, finish, usage) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  const chunk = responseChunks();
+  return new Response(chunk({ role: "assistant", ...delta as object }, null) + chunk({}, finish, usage), { headers: { "content-type": "text/event-stream" } });
 };
 let projectNumber = 0;
 const project = () => {
@@ -44,10 +45,10 @@ try {
   store.saveSettings({ llm: { model: "limits-test", baseUrl: "http://limits.invalid/v1", contextWindow: "32768", maxOutputTokens: "8192" } });
   globalThis.fetch = async (_input, init) => {
     const request = JSON.parse(String(init?.body));
-    assert.ok(request.max_tokens >= 1024, "Never send a one-token response budget");
+    assert.ok(request.max_output_tokens >= 1024, "Never send a one-token response budget");
     if (!request.tools?.length) {
       summaries++;
-      assert.ok(request.max_tokens <= 2048, "Summary budget scales to a 32K context");
+      assert.ok(request.max_output_tokens <= 2048, "Summary budget scales to a 32K context");
       return stream({ content: "The crawler was inspected. Finish the response." }, mode === "failed-summary" ? "length" : "stop");
     }
     calls++;

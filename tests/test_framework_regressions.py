@@ -59,7 +59,10 @@ def test_parse_failure_propagates_and_emits_error_signals(asynchronous):
 @pytest.mark.parametrize("asynchronous", [False, True])
 def test_download_errors_are_recorded_and_state_signals_are_emitted(
     asynchronous,
+    tmp_path,
+    monkeypatch,
 ):
+    monkeypatch.chdir(tmp_path)
     events = defaultdict(list)
     bus = SignalBus()
     for name in ("request_error", "state_loaded", "state_updated"):

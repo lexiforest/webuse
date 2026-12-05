@@ -24,8 +24,25 @@ running it. Manual and scheduled executions use the current files on disk.
 
 Projects have no Type setting: YAML and Python files can coexist in the same
 workspace, and the crawl command determines how they run. **Create project**
-offers YAML and Python starter files. Built-in Git import is currently hidden;
+creates a named workspace. Built-in Git import is currently hidden;
 previously imported workspaces remain usable.
+
+### Convert an existing Scrapy project
+
+Choose **Convert a Scrapy project** on **Projects** or **New project**. Enter the
+source folder on the computer running Webuse, name the destination project, and
+choose whether to preserve behavior or allow adaptations. **Review conversion**
+shows the destination and files to copy, including exclusions.
+
+**Convert with agent** copies the files into a new workspace and opens Harness
+with the conversion request. The original folder stays unchanged. Git history,
+installed environments, caches, and `.env` secrets are excluded; supply credentials
+through runtime configuration. The agent checks all spiders and supporting code
+using the migration skill, with focused validation rather than a required full
+crawl. Review its changes, blockers, and unverified behavior before execution.
+
+An empty project conversation also offers a conversion starter. To keep using
+Scrapy without conversion, configure a [custom command](#custom-commands).
 
 ![Projects page listing saved crawlers and their run actions.](/screenshots/harness/06-run-and-schedule.png)
 

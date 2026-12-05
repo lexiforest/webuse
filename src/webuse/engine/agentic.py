@@ -99,6 +99,7 @@ async def agentic_crawl(
     request_queue: RequestQueue | None = None,
     request_seen: RequestSeen | None = None,
     dedupe=True,
+    resume=False,
     request_hasher: RequestHasher | None = None,
     result: CrawlResult | None = None,
 ) -> CrawlResult:
@@ -157,6 +158,7 @@ async def agentic_crawl(
         request_queue=request_queue,
         request_seen=request_seen,
         dedupe=dedupe,
+        resume=resume,
         request_defaults=request_defaults,
         request_hasher=request_hasher,
     )

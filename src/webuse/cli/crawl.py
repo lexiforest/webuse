@@ -34,6 +34,7 @@ from ..spider import AgenticSpider, AsyncSpider, Spider
 from ..spider.config import SpiderConfig
 from ..log import configure_logger
 from .utils import _pair
+from .checkpoint import ExecutionCheckpoint
 from .project import load_project_config as _project_config, require_project_dir
 
 
@@ -283,7 +284,9 @@ def _spider_targets_from_crawl_target(
     return _spider_targets_from_project_config(project_dir, spider), project_dir
 
 
-def _output_pipeline(output: str, *, asynchronous: bool = False) -> ItemPipeline:
+def _output_pipeline(
+    output: str, *, asynchronous: bool = False, resume: bool = False
+) -> ItemPipeline:
     path = Path(output)
     extension = path.suffix.lower()
     pipeline_class = _OUTPUT_EXTENSIONS.get(extension)
@@ -292,7 +295,7 @@ def _output_pipeline(output: str, *, asynchronous: bool = False) -> ItemPipeline
         raise SystemExit(
             f"unsupported output extension: {extension or '<none>'}. Supported extensions: {supported}"
         )
-    if pipeline_class is SQLitePipeline and path.exists():
+    if pipeline_class is SQLitePipeline and path.exists() and not resume:
         path.unlink()
     if asynchronous:
         pipeline_class = {
@@ -306,7 +309,7 @@ def _output_pipeline(output: str, *, asynchronous: bool = False) -> ItemPipeline
         AsyncJsonlPipeline,
         AsyncCsvPipeline,
     }:
-        return pipeline_class(path, append=False)
+        return pipeline_class(path, append=resume)
     return pipeline_class(path)
 
 
@@ -351,6 +354,8 @@ async def _arun_single_spider(
     attributes: dict[str, str] | None = None,
     registered_name: str | None = None,
     state: str | None = None,
+    resume: bool = False,
+    checkpoint: ExecutionCheckpoint | None = None,
     max_requests: int | None = None,
     output: ItemPipeline | None = None,
     spider_class: type[Spider] | type[AsyncSpider] = AsyncSpider,
@@ -360,6 +365,15 @@ async def _arun_single_spider(
         attributes or {},
     )
     async with AsyncExitStack() as stack:
+        if checkpoint is not None:
+            signals = spider.signals or SignalBus()
+            spider.signals = signals
+
+            def ready(**state):
+                checkpoint.ready(registered_name, **state)
+
+            signals.connect("checkpoint_ready", ready)
+            stack.callback(signals.disconnect, "checkpoint_ready", ready)
         name = (
             target.name
             if isinstance(target, _InlineSpiderTarget)
@@ -378,6 +392,8 @@ async def _arun_single_spider(
                 stack.push_async_callback(backend.aclose)
             else:
                 stack.callback(backend.client.close)
+        if resume:
+            options["resume"] = True
         if registered_name is not None:
             options["name"] = registered_name
         if max_requests is not None:
@@ -402,6 +418,11 @@ async def acrawl_command(
 ) -> int:
     if args.max_requests is not None and args.max_requests < 1:
         raise SystemExit("--max-requests must be positive")
+    resume = getattr(args, "resume", False)
+    if resume and args.state:
+        raise SystemExit(
+            "--resume requires SQLite request state; --state Redis is unsupported"
+        )
     targets, project_dir = _spider_targets_from_crawl_target(
         args.directory, args.spider
     )
@@ -409,12 +430,19 @@ async def acrawl_command(
     attributes = _attributes(args.attribute)
     results = []
     remaining = args.max_requests
-    output = _output_pipeline(args.output, asynchronous=True) if args.output else None
+    output = (
+        _output_pipeline(args.output, asynchronous=True, resume=resume)
+        if args.output
+        else None
+    )
     async with _apipeline_lifecycle([output] if output is not None else []):
         names = (
             [args.spider] if args.spider else list(_project_config(project_dir).spiders)
         )
+        checkpoint = ExecutionCheckpoint(project_dir, names, resume=resume)
         for registered_name, target in zip(names, targets, strict=True):
+            if checkpoint.completed(registered_name):
+                continue
             if remaining is not None and remaining <= 0:
                 break
             current = await _arun_single_spider(
@@ -423,11 +451,18 @@ async def acrawl_command(
                 attributes=attributes,
                 registered_name=registered_name,
                 state=args.state,
+                resume=checkpoint.should_resume(registered_name, resume),
+                checkpoint=checkpoint,
                 max_requests=remaining,
                 output=output,
                 spider_class=spider_class,
             )
             results.append(current)
+            checkpoint.finish(
+                registered_name,
+                failed=bool(current.errors)
+                or (current.agent is not None and current.close_reason != "finished"),
+            )
             if remaining is not None:
                 remaining -= current.stats.queued
     args._telemetry_records = (
@@ -435,7 +470,8 @@ async def acrawl_command(
     )
     return (
         0
-        if all(
+        if not checkpoint.value.get("failed")
+        and all(
             not current.errors
             and (current.agent is None or current.close_reason == "finished")
             for current in results
@@ -462,4 +498,9 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     )
     crawl_parser.add_argument("--async", dest="use_async", action="store_true")
     crawl_parser.add_argument("--max-requests", type=int)
+    crawl_parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="resume unfinished requests from the latest SQLite crawl checkpoint",
+    )
     crawl_parser.set_defaults(func=crawl_command, async_func=acrawl_command)

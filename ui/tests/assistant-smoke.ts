@@ -1,8 +1,9 @@
+import { responseChunks, encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { assistantRunning, cancelAssistant, runAssistant, toolPreview, type AssistantEvent } from "../src/lib/server/assistant";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createWebuseTools, installSkill, skillPath } from "../src/lib/server/assistant-tools";
+import { createWebuseTools, installSkill, skillPath, migrationSkillPath } from "../src/lib/server/assistant-tools";
 import { stopOrchestrator } from "../src/lib/server/orchestrator";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
@@ -29,7 +30,7 @@ let failTitle = false;
 let truncateTitle = false;
 let lastTitlePrompt = "";
 globalThis.fetch = async (input, init) => {
-  assert.match(String(input), /^http:\/\/model.invalid\/v1\/chat\/completions$/);
+  assert.match(String(input), /^http:\/\/model.invalid\/v1\/responses$/);
   assert.equal(new Headers(init?.headers).get("authorization"), "Bearer literal-test-key");
   const request = JSON.parse(String(init?.body));
   if (request.tools?.length) requests.push(request);
@@ -42,52 +43,53 @@ globalThis.fetch = async (input, init) => {
     if (init?.signal?.aborted) stop();
   });
   if (mode === "background" && request.tools?.length) {
-    const chunk = (delta: unknown, finish_reason: string | null) => new TextEncoder().encode(`data: ${JSON.stringify({ id: "background", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+    const chunk = encodedResponseChunks();
     return new Response(new ReadableStream({ start(output) {
       output.enqueue(chunk({ role: "assistant", content: "Working in the background." }, null));
       output.enqueue(chunk({ reasoning_content: "Check the background task." }, null));
       finishBackground = () => {
         output.enqueue(chunk({ content: " Finished." }, null));
         output.enqueue(chunk({}, "stop"));
-        output.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
         output.close();
       };
     } }), { headers: { "content-type": "text/event-stream" } });
   }
   if (!request.tools?.length) {
     titleRequests++;
-    assert.equal(request.max_tokens, 2048);
-    const titleContent = request.messages.at(-1).content;
+    assert.equal(request.max_output_tokens, 2048);
+    const titleContent = request.input.at(-1).content;
     lastTitlePrompt = JSON.parse(Array.isArray(titleContent) ? titleContent.map((part: any) => part.text || "").join("") : titleContent).request;
-    assert.equal(request.messages.length, 2, "Title request must not contain tool history");
+    assert.equal(request.input.length, 2, "Title request must not contain tool history");
     if (failTitle) return new Response(JSON.stringify({ error: { message: "Title unavailable" } }), { status: 400 });
-    const titleChunk = (delta: unknown, finish_reason: string | null) => `data: ${JSON.stringify({ id: "title", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    const titleChunk = responseChunks();
     const reasoning = titleChunk({ role: "assistant", reasoning_content: "Consider the crawler's purpose. ".repeat(80) }, null);
-    return new Response(reasoning + (truncateTitle ? "" : titleChunk({ content: '"Book Price Crawler"' }, null)) + titleChunk({}, truncateTitle ? "length" : "stop") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+    return new Response(reasoning + (truncateTitle ? "" : titleChunk({ content: '"Book Price Crawler"' }, null)) + titleChunk({}, truncateTitle ? "length" : "stop"), { headers: { "content-type": "text/event-stream" } });
   }
-  const tools = request.tools.map((tool: any) => tool.function.name);
+  assert.ok(JSON.stringify(request.input[0]).includes(migrationSkillPath), "The model can discover the bundled migration skill");
+  const tools = request.tools.map((tool: any) => tool.name);
   assert.ok(tools.includes("run_crawl"));
   assert.ok(tools.includes("browser_fetch"));
+  for (const name of ["update_project_settings", "control_execution", "list_executions"]) assert.ok(tools.includes(name), name);
   for (const name of ["read", "write", "edit", "bash", "grep", "find", "ls"]) assert.ok(tools.includes(name), name);
   assert.ok(!tools.includes("read_file"));
   let delta: Record<string, unknown>;
   if (mode === "chat") {
     delta = { content: "Let's build this crawler." };
   } else if (mode === "resume") {
-    assert.ok(request.messages.some((message: any) => message.role === "tool"), "Pi must restore tool history");
+    assert.ok(request.input.some((message: any) => message.type === "function_call_output"), "Pi must restore tool history");
     delta = { content: "I remember the verified edit." };
   } else if (turn++ === 0) {
     delta = { content: "First I will inspect the crawler.", tool_calls: [{ index: 0, id: "read-1", type: "function", function: { name: "read", arguments: JSON.stringify({ path: "crawler.py" }) } }] };
   } else if (turn === 2) {
-    assert.ok(request.messages.some((message: any) => message.role === "tool" && message.content.includes("before")));
+    assert.ok(request.input.some((message: any) => message.type === "function_call_output" && message.output.includes("before")));
     delta = { tool_calls: [{ index: 0, id: "edit-1", type: "function", function: { name: "edit", arguments: JSON.stringify({ path: "crawler.py", oldText: "before", newText: "after" }) } }] };
   } else if (turn === 3) {
     delta = { tool_calls: [{ index: 0, id: "shell-1", type: "function", function: { name: "bash", arguments: JSON.stringify({ command: "printf 'native shell' > generated.txt", timeout: 5 }) } }] };
   } else {
     delta = { content: "Updated the crawler draft." };
   }
-  const chunk = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
-  return new Response(chunk({ id: "chat-test", object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", reasoning_content: "Check the crawler carefully.", ...delta }, finish_reason: null }] }) + chunk({ id: "chat-test", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: delta.tool_calls ? "tool_calls" : "stop" }] }) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  const chunk = responseChunks();
+  return new Response(chunk({ role: "assistant", reasoning_content: "Check the crawler carefully.", ...delta }) + chunk({}, delta.tool_calls ? "tool_calls" : "stop"), { headers: { "content-type": "text/event-stream" } });
 };
 
 try {
@@ -98,14 +100,14 @@ try {
   const visibleText = events.reduce((text, event) => event.type === "text" ? (event.replace ? event.text : text + event.text) : text, "");
   assert.equal(visibleText, first.content, "Streaming clients must replace intermediate text too");
   assert.equal(requests.length, 4);
-  assert.match(JSON.stringify(requests[0].messages.at(-1)), /Referenced project files/);
-  assert.match(JSON.stringify(requests[0].messages.at(-1)), /crawler.py/);
-  assert.match(JSON.stringify(requests[0].messages.at(-1)), /keep.txt/);
-  assert.ok(requests.every(request => request.reasoning_effort === "medium"), "Thinking defaults to medium for every tool-loop request");
+  assert.match(JSON.stringify(requests[0].input.at(-1)), /Referenced project files/);
+  assert.match(JSON.stringify(requests[0].input.at(-1)), /crawler.py/);
+  assert.match(JSON.stringify(requests[0].input.at(-1)), /keep.txt/);
+  assert.ok(requests.every(request => request.reasoning?.effort === "medium"), "Thinking defaults to medium for every tool-loop request");
   assert.equal(first.thinking, ["Check the crawler carefully.", "First I will inspect the crawler.", ...Array(3).fill("Check the crawler carefully.")].join("\n\n"));
   assert.ok(events.some(event => event.type === "thinking"));
   assert.ok(!first.content.includes("Check the crawler carefully."));
-  assert.ok(!JSON.stringify(requests[0].messages.filter((message: any) => message.role === "system")).includes("<project_instructions"), "No custom instructions are injected when settings and AGENTS.md are absent");
+  assert.ok(!JSON.stringify(requests[0].input.filter((message: any) => message.role === "system")).includes("<project_instructions"), "No custom instructions are injected when settings and AGENTS.md are absent");
   assert.equal(titleRequests, 1);
   assert.equal(store.getProject(project.id)?.name, "Pi smoke", "Thread titles must not rename the project");
   assert.equal(store.getOrCreateSession(project.id)?.title, "Book Price Crawler");
@@ -126,7 +128,7 @@ try {
   const resumed = await runAssistant({ projectId: project.id, sessionId: session.id, message: "What changed?" });
   assert.equal(resumed.error, undefined, resumed.content);
   assert.match(resumed.content, /remember/);
-  assert.equal(requests.at(-1)?.reasoning_effort, undefined, "Turning thinking off applies to an existing session on the next turn");
+  assert.equal(requests.at(-1)?.reasoning?.effort, "none", "Turning thinking off applies to an existing session on the next turn");
   store.setAssistantThinking(session.id, "medium");
   assert.equal(titleRequests, 1, "Follow-ups must keep the first title");
   assert.deepEqual(resumed.changedFiles, []);
@@ -342,7 +344,7 @@ try {
     assert.equal((await getConversation(event(`assistant-project?project_id=${project.id}`)).json()).session.thinkingLevel, level);
     const result = await runAssistant({ projectId: project.id, sessionId: session.id, message: "Check the thinking level" });
     assert.equal(result.error, undefined, result.content);
-    assert.equal(requests.at(-1)?.reasoning_effort, level === "off" ? undefined : level);
+    assert.equal(requests.at(-1)?.reasoning?.effort, level === "off" ? "none" : level);
     assert.equal(store.getAssistantThinking(independentSession.id), "medium", "Preferences must stay isolated between conversations");
   }
   console.log("Conversation thinking passed: default medium, per-session isolation, first-turn selection, persistence, level validation, and Pi request options.");
@@ -370,7 +372,7 @@ try {
   assert.equal(live.running, true);
   assert.equal(live.progress.text, "Working in the background.");
   assert.equal(live.progress.thinking, "Check the background task.");
-  assert.equal(requests.at(-1)?.reasoning_effort, "medium", "Thinking can be enabled again for existing sessions");
+  assert.equal(requests.at(-1)?.reasoning?.effort, "medium", "Thinking can be enabled again for existing sessions");
   assert.equal(requests.length, requestCount, "Reconnecting must not restart the model turn");
   finishBackground!();
   await waitFor(() => !runtime.assistantTurns.has(project.id));
@@ -410,7 +412,7 @@ try {
     await activeResponse.body!.cancel();
     await waitFor(() => runtime.assistantTurns.get(project.id)?.text === "Working in the background.");
     const activeRequestCount = requests.length;
-    assert.equal(requests.at(-1)?.reasoning_effort, "medium");
+    assert.equal(requests.at(-1)?.reasoning?.effort, "medium");
     assert.equal((await setConversationThinking(event("assistant-project", { projectId: project.id, thinkingLevel: "high" }))).status, 200);
     assert.equal(requests.length, activeRequestCount, "Changing thinking must not restart an active turn");
     const firstQueued = await sendMessage(event("assistant-project", { projectId: project.id, message: "QUEUED_FIRST: test two pages using @keep.txt", files: [{ path: "keep.txt", content: "must not overwrite workspace" }], revision: "stale" }));
@@ -425,12 +427,12 @@ try {
     finishBackground!();
     await waitFor(() => !runtime.assistantTurns.has(project.id));
     assert.equal(requests.length, activeRequestCount + 2);
-    assert.equal(requests[activeRequestCount].reasoning_effort, "high", "Queued turns use the conversation's current thinking level");
-    assert.equal(requests[activeRequestCount + 1].reasoning_effort, "high");
-    assert.match(JSON.stringify(requests[activeRequestCount].messages.at(-1)), /QUEUED_FIRST/);
-    assert.match(JSON.stringify(requests[activeRequestCount].messages.at(-1)), /Referenced project files/);
-    assert.match(JSON.stringify(requests[activeRequestCount].messages.at(-1)), /keep.txt/);
-    assert.match(JSON.stringify(requests[activeRequestCount + 1].messages.at(-1)), /QUEUED_SECOND/);
+    assert.equal(requests[activeRequestCount].reasoning?.effort, "high", "Queued turns use the conversation's current thinking level");
+    assert.equal(requests[activeRequestCount + 1].reasoning?.effort, "high");
+    assert.match(JSON.stringify(requests[activeRequestCount].input.at(-1)), /QUEUED_FIRST/);
+    assert.match(JSON.stringify(requests[activeRequestCount].input.at(-1)), /Referenced project files/);
+    assert.match(JSON.stringify(requests[activeRequestCount].input.at(-1)), /keep.txt/);
+    assert.match(JSON.stringify(requests[activeRequestCount + 1].input.at(-1)), /QUEUED_SECOND/);
     assert.ok(!store.listMessages(session.id).some(message => message.metadata.queued || message.metadata.pending));
 
     mode = "abort";
@@ -448,7 +450,7 @@ try {
     const idleQueued = await sendMessage(event("assistant-project", { projectId: project.id, message: "QUEUE_AFTER_FINISH_RACE", queue: true }));
     assert.equal(idleQueued.status, 202);
     await waitFor(() => !runtime.assistantTurns.has(project.id));
-    assert.match(JSON.stringify(requests.at(-1)!.messages.at(-1)), /QUEUE_AFTER_FINISH_RACE/);
+    assert.match(JSON.stringify(requests.at(-1)!.input.at(-1)), /QUEUE_AFTER_FINISH_RACE/);
     assert.equal((await sendMessage(event("assistant-project", { projectId: project.id, message: " ", queue: true }))).status, 400);
 
     runtime.orchestrator.stopping = true;
@@ -462,7 +464,7 @@ try {
     await getConversation(event(`assistant-project?project_id=${project.id}`));
     await waitFor(() => !runtime.assistantTurns.has(project.id));
     assert.equal(requests.length, beforeRecovery + 1);
-    assert.match(JSON.stringify(requests.at(-1)!.messages.at(-1)), /RESUME_SAVED_QUEUE/);
+    assert.match(JSON.stringify(requests.at(-1)!.input.at(-1)), /RESUME_SAVED_QUEUE/);
     console.log("Assistant queue passed: FIFO turns, disconnected clients, history visibility, no stale workspace writes, Stop cancellation, completion races, shutdown, and saved queue recovery.");
   } finally { runtime.orchestrator.stopping = wasStopping; }
 
@@ -472,7 +474,7 @@ try {
   const systemInstructions = async (projectId: number) => {
     const result = await runAssistant({ projectId, sessionId: store.getOrCreateSession(projectId)!.id, message: "Check project instructions." });
     assert.equal(result.error, undefined, result.content);
-    return JSON.stringify(requests.at(-1)!.messages.filter((message: any) => message.role === "system"));
+    return JSON.stringify(requests.at(-1)!.input.filter((message: any) => message.role === "system"));
   };
   try {
     store.saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V1: Prefer JSONL output." } });

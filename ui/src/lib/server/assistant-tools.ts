@@ -4,16 +4,22 @@ import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { cancelExecution, crawlEnvironment, ensureOrchestrator, pythonCommand, terminateProcess } from "./orchestrator";
+import { cancelExecution, pauseExecution, resumeExecution, crawlEnvironment, ensureOrchestrator, pythonCommand, terminateProcess } from "./orchestrator";
 import { store } from "./store";
 import { workspaceRoot } from "./workspace";
 import { harnessLimits } from "./settings";
+import { runtime } from "./runtime";
 import { parseDiagnostics } from "./diagnostics";
+import { modelSearch } from "./model-search";
 import skill from "../../../skills/webuse-crawlers/SKILL.md?raw";
+import migrationSkill from "../../../skills/webuse-scrapy-migration/SKILL.md?raw";
 
 const MAX_OUTPUT = 24_000;
 export const skillPath = join(dirname(store.databasePath), "skills", "webuse-crawlers", "SKILL.md");
+export const migrationSkillPath = join(dirname(store.databasePath), "skills", "webuse-scrapy-migration", "SKILL.md");
 export function installSkill() {
+  mkdirSync(dirname(migrationSkillPath), { recursive: true });
+  writeFileSync(migrationSkillPath, migrationSkill);
   mkdirSync(dirname(skillPath), { recursive: true });
   writeFileSync(skillPath, skill);
   const legacyDirectory = join(workspaceRoot, "skills", "webuse-crawlers");
@@ -74,9 +80,12 @@ async function runPython(directory: string, code: string, signal?: AbortSignal, 
   });
 }
 
-export function createWebuseTools(projectId: number, directory: string, limits = harnessLimits()) {
+export function createWebuseTools(projectId: number, directory: string, limits = harnessLimits(), model = "", baseUrl = "") {
   let samples = 0;
   let framework: unknown;
+  const projectSettings = (project: { name: string; target: string; cron: string; crawlCommand: string; nextExecutionAt: string }) => ({
+    name: project.name, target: project.target, cron: project.cron, timezone: "UTC", crawlCommand: project.crawlCommand, nextExecutionAt: project.nextExecutionAt,
+  });
   function inspectExecution(id: number) {
     const job = store.getJob(id);
     if (!job || job.projectId !== projectId) throw new Error("Execution not found in this project.");
@@ -106,7 +115,46 @@ export function createWebuseTools(projectId: number, directory: string, limits =
         }
       }
       const execution = { command: project.crawlCommand || "Default Webuse crawl", output: "Write JSONL to WEBUSE_OUTPUT_PATH", sampleLimit: "Custom commands must honor WEBUSE_MAX_REQUESTS; only the 60-second timeout is enforced externally." };
-      return textResult({ projectId, directory, crawl: execution, files: project.files.map(file => file.path), omittedFromEditor: project.omitted, skill: skillPath, python: pythonCommand(), framework, execution: "Trusted local filesystem and subprocess access, not a sandbox", limits: { toolCallsPerTurn: limits.maxToolCalls || null, turnSeconds: limits.turnTimeoutSeconds || null, unlimited: "null means no turn limit; configured limits stop after the current tool finishes", pythonSeconds: 30, browserSeconds: 60, sampleSeconds: 60, sampleRequests: 10, samplesPerTurn: 3 }, capabilities: ["native filesystem tools", "shell execution", "HTTP inspection via curl_cffi", "browser_fetch via brimp/WebKit (installation: framework.browser)", "persistent Python execution", "Webuse sample crawls", "execution logs and records"], unavailable: ["web search", "cloud deployment", "managed proxies", "hosted browsers", "CAPTCHA solving", "hosted extraction API"] });
+      return textResult({ projectId, directory, settings: projectSettings(project), crawl: execution, files: project.files.map(file => file.path), omittedFromEditor: project.omitted, skill: skillPath, skills: { crawlers: skillPath, scrapyMigration: migrationSkillPath }, python: pythonCommand(), framework, execution: "Trusted local filesystem and subprocess access, not a sandbox", limits: { toolCallsPerTurn: limits.maxToolCalls || null, turnSeconds: limits.turnTimeoutSeconds || null, unlimited: "null means no turn limit; configured limits stop after the current tool finishes", pythonSeconds: 30, browserSeconds: 60, sampleSeconds: 60, sampleRequests: 10, samplesPerTurn: 3 }, capabilities: [...(modelSearch(model, baseUrl) ? [`Provider-side web search (${modelSearch(model, baseUrl)})`] : []), "Scrapy code conversion with the bundled migration skill", "native filesystem tools", "shell execution", "HTTP inspection via curl_cffi", "browser_fetch via brimp/WebKit (installation: framework.browser)", "persistent Python execution", "Webuse sample crawls", "project settings: target, cron, crawlCommand", "start, stop, pause and resume full executions", "execution logs and records"], unavailable: ["project rename during an assistant turn (use Project Settings)", ...(!modelSearch(model, baseUrl) ? ["web search"] : []), "cloud deployment", "managed proxies", "hosted browsers", "CAPTCHA solving", "hosted extraction API"] });
+    } }),
+    defineTool({ name: "update_project_settings", label: "Update project settings", description: "Update this project's target, UTC five-field cron schedule, or crawl command. Omitted fields stay unchanged. Empty cron disables future scheduled runs; empty crawlCommand restores the default Webuse command. Does not stop existing executions or edit files. Rename the project in Project Settings after the turn, since renaming moves the workspace.", parameters: Type.Object({
+      target: Type.Optional(Type.String()), cron: Type.Optional(Type.String()), crawlCommand: Type.Optional(Type.String({ maxLength: 16_000 })),
+    }, { additionalProperties: false }), async execute(_id, args, signal) {
+      signal?.throwIfAborted();
+      if (!Object.keys(args).length) throw new Error("Provide target, cron, or crawlCommand to update.");
+      const project = store.updateProjectSettings(projectId, args);
+      if (!project) throw new Error("Project not found.");
+      return textResult({ projectId, settings: projectSettings(project) });
+    } }),
+    defineTool({ name: "control_execution", label: "Control execution", description: "Start, stop, pause, or resume a full execution for this project. Start queues the current project files and returns immediately; the execution continues after this chat turn ends. Stop requires executionId and cancels a queued job or requests termination of a running job. Use list_executions to find IDs and inspect_execution to confirm the final status. Pause stops a default Webuse execution and retains its SQLite request checkpoint; resume restarts unfinished requests in the same execution. Interrupted requests may emit records again. Custom commands and sample runs cannot pause. Use run_crawl for bounded sample tests.", parameters: Type.Object({
+      action: Type.Union([Type.Literal("start"), Type.Literal("stop"), Type.Literal("pause"), Type.Literal("resume")]), executionId: Type.Optional(Type.Integer({ minimum: 1 })),
+    }, { additionalProperties: false }), async execute(_id, args, signal) {
+      signal?.throwIfAborted();
+      if (args.action === "start") {
+        if (args.executionId !== undefined) throw new Error("Start does not accept an executionId.");
+        if (runtime.orchestrator.stopping) throw new Error("The server is shutting down; cannot start an execution.");
+        const job = store.createJob(projectId);
+        if (!job) throw new Error("Project not found.");
+        ensureOrchestrator();
+        return textResult({ action: "start", execution: { id: job.id, status: store.getJob(job.id)!.status }, message: "Execution queued. Inspect its status to confirm the outcome." });
+      }
+      if (!["stop", "pause", "resume"].includes(args.action)) throw new Error("Supported execution actions are start, stop, pause, and resume.");
+      if (!Number.isSafeInteger(args.executionId) || args.executionId! < 1) throw new Error(`${args.action} requires an executionId.`);
+      const job = store.getJob(args.executionId!);
+      if (!job || job.projectId !== projectId) throw new Error("Execution not found in this project.");
+      if (args.action === "pause" || args.action === "resume") {
+        const changed = args.action === "pause" ? await pauseExecution(job.id) : await resumeExecution(job.id);
+        if (!changed) throw new Error(`Execution cannot ${args.action} from its current status. Inspect it again.`);
+        return textResult({ action: args.action, execution: { id: job.id, status: store.getJob(job.id)!.status }, message: args.action === "pause" ? "Execution paused. Unfinished requests will be replayed on resume." : "Execution queued to resume. Inspect its status to confirm the outcome." });
+      }
+      if (!["queued", "running", "pausing", "paused"].includes(job.status)) return textResult({ action: "stop", execution: { id: job.id, status: job.status }, stopRequested: false, message: "Execution has already finished." });
+      if (!cancelExecution(job.id)) throw new Error("Execution could not be stopped. Inspect its current status.");
+      return textResult({ action: "stop", execution: { id: job.id, status: store.getJob(job.id)!.status }, stopRequested: true, message: "Stop requested. Inspect its status to confirm termination." });
+    } }),
+    defineTool({ name: "list_executions", label: "List executions", description: "List the latest executions for this project, including IDs needed to stop, pause, resume, or inspect a crawl.", parameters: Type.Object({ limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50 })) }), async execute(_id, args) {
+      const limit = args.limit ?? 10;
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) throw new Error("Limit must be between 1 and 50.");
+      return textResult({ executions: store.listJobs(projectId, limit).map(job => ({ id: job.id, status: job.status, items: job.items, startedAt: job.startedAt, finishedAt: job.finishedAt, sample: !!job.metadata.assistantSample })) });
     } }),
     defineTool({ name: "fetch_page", label: "Inspect page", description: "Fetch an HTTP(S) page with curl_cffi and return status, final URL, and bounded HTML. No JavaScript rendering.", parameters: Type.Object({ url: Type.String() }), async execute(_id, args, signal) {
       const url = new URL(args.url);

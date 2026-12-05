@@ -1,3 +1,4 @@
+import { encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { sqlite } from "../src/lib/server/db";
 import { store } from "../src/lib/server/store";
@@ -125,13 +126,13 @@ try {
   store.saveSettings({ llm: { model: "monitor", baseUrl: "http://monitor.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
   let mode: "answer" | "tool" | "loop" | "hold" | "error" = "tool", calls = 0, toolUsed = false;
   globalThis.fetch = async (input, init) => {
-    assert.equal(String(input), "http://monitor.invalid/v1/chat/completions");
+    assert.equal(String(input), "http://monitor.invalid/v1/responses");
     calls++;
     const request = JSON.parse(String(init?.body));
-    assert.deepEqual(request.tools.map((tool: any) => tool.function.name).sort(), ["inspect_execution", "list_executions", "project_status"]);
-    assert.ok(request.max_tokens <= 2048);
+    assert.deepEqual(request.tools.map((tool: any) => tool.name).sort(), ["inspect_execution", "list_executions", "project_status"]);
+    assert.ok(request.max_output_tokens <= 2048);
     if (mode === "error") return new Response(JSON.stringify({ error: { message: "Model unavailable" } }), { status: 400 });
-    const chunk = (delta: unknown, finish_reason: string | null = null) => new TextEncoder().encode(`data: ${JSON.stringify({ id: "monitor", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+    const chunk = encodedResponseChunks();
     return new Response(new ReadableStream({ start(output) {
       if (mode === "hold") { init?.signal?.addEventListener("abort", () => output.error(new DOMException("Aborted", "AbortError")), { once: true }); return; }
       const useTool = mode === "loop" || mode === "tool" && !toolUsed;

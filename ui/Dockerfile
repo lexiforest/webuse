@@ -2,13 +2,16 @@ FROM node:22-trixie-slim
 
 # brimp-webkit requires glibc 2.39+ and a display/D-Bus session on Linux.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash git ripgrep fd-find \
       ca-certificates xvfb xauth dbus-x11 bubblewrap xdg-dbus-proxy \
       fonts-dejavu-core fontconfig libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 \
+    && ln -s /usr/bin/fdfind /usr/local/bin/fd \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -m 700 /tmp/webuse-runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV UV_PYTHON=3.13
 ENV WEBUSE_PYTHON_COMMAND=/app/.venv/bin/python
 ENV PORT=2951
 ENV XDG_RUNTIME_DIR=/tmp/webuse-runtime
@@ -26,7 +29,7 @@ WORKDIR /app/ui
 RUN npm ci
 
 COPY ui /app/ui
-RUN npm run build
+RUN NODE_OPTIONS=--max-old-space-size=8192 npm run build
 
 EXPOSE 2951
 

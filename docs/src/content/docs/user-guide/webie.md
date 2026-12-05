@@ -19,6 +19,26 @@ Check books after its next run, or in two hours if it has not finished.
 Cancel the follow-up for books.
 ```
 
+## Global settings in chat
+
+Interactive Webie can read and change global runtime, model, Harness, Prometheus,
+background-monitor, and telemetry settings when you ask. For example:
+
+```text
+Set crawler concurrency to 3.
+Pause background monitoring.
+Set the monitor's token budget to 16000.
+Limit Harness turns to 20 tool calls.
+```
+
+Unspecified settings stay unchanged. Model and Harness changes apply to subsequent
+turns. Changing the model or endpoint clears old token-limit overrides unless you
+provide new ones. Changing the endpoint also clears its saved API key; enter keys
+in **Settings**, not chat. Webie sees only whether a key is configured.
+
+The background monitor has no settings-mutation tools. Browser notification
+permissions require the browser UI, and the database path is fixed at startup.
+
 ## When checks run
 
 | Trigger | Default behavior |

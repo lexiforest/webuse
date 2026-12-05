@@ -1,3 +1,4 @@
+import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -23,18 +24,18 @@ const run = (value: ReturnType<typeof project>, script: string, onEvent?: (event
   return runAssistant({ ...value, onEvent });
 };
 globalThis.fetch = async (input, init) => {
-  assert.equal(String(input), "http://codemode.invalid/v1/chat/completions");
+  assert.equal(String(input), "http://codemode.invalid/v1/responses");
   const request = JSON.parse(String(init?.body));
   let delta: Record<string, unknown> = { content: "Finished." };
   if (request.tools?.length) {
-    const names = request.tools.map((tool: any) => tool.function.name);
+    const names = request.tools.map((tool: any) => tool.name);
     for (const name of ["codemode", "read", "write", "bash", "run_crawl"]) assert.ok(names.includes(name), name);
     assert.ok(!names.includes("ambient_tool"), "Only Webuse's explicit extensions should load");
     if (requests++ === 0) delta = { tool_calls: [{ index: 0, id: `script-${Date.now()}`, type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] };
-    else toolOutput = request.messages.filter((message: any) => message.role === "tool").at(-1)?.content ?? "";
+    else toolOutput = request.input.filter((message: any) => message.type === "function_call_output").at(-1)?.output ?? "";
   }
-  const chunk = (delta: unknown, finish_reason: string | null) => `data: ${JSON.stringify({ id: "codemode", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
-  return new Response(chunk({ role: "assistant", ...delta }, null) + chunk({}, delta.tool_calls ? "tool_calls" : "stop") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  const chunk = responseChunks();
+  return new Response(chunk({ role: "assistant", ...delta }, null) + chunk({}, delta.tool_calls ? "tool_calls" : "stop"), { headers: { "content-type": "text/event-stream" } });
 };
 
 try {

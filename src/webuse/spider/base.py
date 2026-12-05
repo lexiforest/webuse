@@ -9,6 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 from ..dedupe import RequestDedupeConfig, run_id
+from ..engine.window_state import checkpoint_run
 
 from pydantic import BaseModel, ValidationError
 
@@ -376,11 +377,14 @@ class BaseSpider:
         return SpiderRun(settings, pipelines, signals), engine_overrides
 
     @contextmanager
-    def _activate_run(self, state: SpiderRun) -> Iterator[None]:
+    def _activate_run(self, state: SpiderRun, *, resume=False) -> Iterator[None]:
         if self._run_state is not None:
             raise SpiderError("A spider instance can only run one crawl at a time")
+        if resume and not isinstance(state.settings.dedupe, RequestDedupeConfig):
+            raise SpiderError("Resume requires SQLite request dedupe")
+        identity = checkpoint_run(state.settings.dedupe) if resume else uuid4().hex
         self._run_state = state
-        token = run_id.set(uuid4().hex)
+        token = run_id.set(identity)
         try:
             yield
         finally:

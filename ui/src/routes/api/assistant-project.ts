@@ -6,12 +6,14 @@ import { WorkspaceConflict } from "~/lib/server/workspace";
 import { isThinkingLevel } from "~/lib/thinking";
 import { runtime } from "~/lib/server/runtime";
 import { store } from "~/lib/server/store";
+import { cancelInterruptedQuestions } from "~/lib/server/assistant-questions";
 
 export function GET(event: APIEvent) {
   const projectId = queryInt(event, "project_id"), sessionId = queryInt(event, "session_id");
   if (!projectId || !sessionId) return json({ error: "Valid project_id and session_id are required." }, 400);
   const session = store.getSession(sessionId, projectId);
   if (!session) return json({ error: "Thread not found in this project." }, 404);
+  cancelInterruptedQuestions(sessionId);
   startQueuedAssistantTurn(projectId);
   const turn = runtime.assistantTurns.get(projectId);
   const messages = store.listMessages(session.id);

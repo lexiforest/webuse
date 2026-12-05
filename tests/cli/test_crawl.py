@@ -583,3 +583,105 @@ def test_registered_name_is_request_namespace(tmp_path, monkeypatch, asynchronou
         assert db.execute("SELECT DISTINCT namespace FROM requests").fetchall() == [
             ("catalog",)
         ]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("extension", ["jsonl", "csv", "sqlite"])
+def test_cli_resume_appends_and_only_fetches_unfinished(
+    tmp_path, monkeypatch, asynchronous, extension
+):
+    import importlib
+    from webuse import Spider, AsyncSpider
+    from test_resume import Client, AsyncClient
+
+    command = importlib.import_module("webuse.cli.crawl")
+    (tmp_path / "webuse.yaml").write_text("spiders:\n  books: books.py\n")
+    monkeypatch.chdir(tmp_path)
+    client = (AsyncClient if asynchronous else Client)()
+    cls = AsyncSpider if asynchronous else Spider
+
+    class Example(cls):
+        def run(self, **options):
+            return super().run(client=client, **options)
+
+    monkeypatch.setattr(
+        command,
+        "_load_spider",
+        lambda *args, **kwargs: Example(
+            project_dir=tmp_path,
+            start_urls=[f"https://example.com/{i}" for i in range(3)],
+            concurrency=1,
+            parse=lambda response: {"url": response.url},
+        ),
+    )
+    output = tmp_path / f"items.{extension}"
+    args = ["crawl", "--spider", "books", "-o", str(output)] + (
+        ["--async"] if asynchronous else []
+    )
+    assert cli.main([*args, "--max-requests", "1"]) == 0
+    assert len(client.calls) == 1
+    assert cli.main([*args, "--resume"]) == 0
+    assert len(client.calls) == 3
+    assert cli.main([*args, "--resume"]) == 0
+    assert len(client.calls) == 3
+    if extension == "jsonl":
+        items = [json.loads(line) for line in output.read_text().splitlines()]
+    elif extension == "csv":
+        with output.open() as file:
+            items = list(csv.DictReader(file))
+    else:
+        with sqlite3.connect(output) as db:
+            items = [
+                json.loads(row[0])
+                for row in db.execute("SELECT data FROM items ORDER BY id")
+            ]
+    assert items == [{"url": f"https://example.com/{i}"} for i in range(3)]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_cli_resume_continues_across_spiders(tmp_path, monkeypatch, asynchronous):
+    import importlib
+    from webuse import Spider, AsyncSpider
+    from test_resume import Client, AsyncClient
+
+    command = importlib.import_module("webuse.cli.crawl")
+    (tmp_path / "webuse.yaml").write_text(
+        "spiders:\n  first: first.py\n  second: second.py\n  last: last.py\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    client = (AsyncClient if asynchronous else Client)()
+    cls = AsyncSpider if asynchronous else Spider
+
+    class Example(cls):
+        def run(self, **options):
+            return super().run(client=client, **options)
+
+    def load(target, **kwargs):
+        name = target.split(".")[0]
+        return Example(
+            project_dir=tmp_path,
+            start_urls=[
+                f"https://example.com/{name}/{i}"
+                for i in range(2 if name == "second" else 1)
+            ],
+            concurrency=1,
+            parse=lambda response: {"url": response.url},
+        )
+
+    monkeypatch.setattr(command, "_load_spider", load)
+    args = ["crawl", "-o", "items.jsonl"] + (["--async"] if asynchronous else [])
+    assert cli.main([*args, "--max-requests", "2"]) == 0
+    assert len(client.calls) == 2
+    assert cli.main([*args, "--resume"]) == 0
+    assert len(client.calls) == 4
+    assert [
+        json.loads(line)["url"]
+        for line in (tmp_path / "items.jsonl").read_text().splitlines()
+    ] == [
+        "https://example.com/first/0",
+        "https://example.com/second/0",
+        "https://example.com/second/1",
+        "https://example.com/last/0",
+    ]
+    assert cli.main([*args, "--resume"]) == 0
+    assert len(client.calls) == 4

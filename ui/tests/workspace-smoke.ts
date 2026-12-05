@@ -137,7 +137,7 @@ const session = store.getOrCreateSession(renameProject.id)!;
 store.appendMessage(session.id, "user", "Keep my conversation");
 store.saveAssistantState(session.id, [{ type: "session", cwd: renameProject.workspacePath }, { type: "message", text: "keep" }]);
 const renameJob = store.createJob(renameProject.id)!;
-assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "after-rename" }), /queued\/running/);
+assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "after-rename" }), /queued, running, or paused/);
 store.finishJob(renameJob.id, "succeeded");
 assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "occupied" }), /already exists/);
 assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "../escape" }), /folder name/);

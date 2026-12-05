@@ -143,7 +143,10 @@ webuse serve
 
 The packaged UI opens at `http://127.0.0.1:2951/` and requires Node.js 22.19+.
 Harness discovers LM Studio and Ollama automatically, or you can configure a
-streaming, tool-capable OpenAI-compatible model through the global model indicator. Project files and execution data stay on your machine; no Webuse Cloud account
+streaming, tool-capable Responses API endpoint through the global model indicator.
+Direct Google Gemini endpoints use the native Gemini API. Known GPT, Grok,
+Gemini, and DeepSeek model families enable provider-side web search when supported
+by the endpoint. Project files and execution data stay on your machine; no Webuse Cloud account
 is required. The CLI examples above require neither Node.js nor an LLM.
 
 ## Webuse Cloud

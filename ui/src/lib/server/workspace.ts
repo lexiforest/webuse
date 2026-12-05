@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { chmodSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { runtime } from "./runtime";
@@ -56,14 +56,14 @@ function safePath(root: string, path: string) {
   }
   return target;
 }
-function entries(root: string): Entry[] {
+function entries(root: string, include = includedPath): Entry[] {
   if (lstatSync(root).isSymbolicLink()) throw new Error("Workspace root must not be a symlink.");
   const result: Entry[] = [];
   let bytes = 0;
   function visit(relative: string) {
     for (const name of readdirSync(join(root, relative)).sort()) {
       const path = relative ? `${relative}/${name}` : name;
-      if (!includedPath(path)) continue;
+      if (!include(path)) continue;
       const full = safePath(root, path);
       const stat = lstatSync(full);
       if (stat.isDirectory()) { visit(path); continue; }
@@ -129,6 +129,7 @@ export function checkRevision(root: string, expected: string | undefined) {
   if (!expected || revisionOf(entries(root)) !== expected) throw new WorkspaceConflict("Workspace changed on disk. Reload files and review your edits before saving again.");
 }
 export function writeWorkspace(root: string, files: ProjectFile[], expected: string) {
+  runtime.workspaceWatches?.invalidate(root);
   checkRevision(root, expected);
   const current = readWorkspace(root);
   if (current.revision !== expected) throw new WorkspaceConflict("Workspace changed during save. Reload before trying again.");
@@ -175,6 +176,64 @@ export function initializeWorkspace(name: string, files: ProjectFile[]) {
   catch (error) { rmSync(root, { recursive: true, force: true }); throw error; }
   return root;
 }
+function conversionPathIncluded(path: string) {
+  const parts = path.split("/");
+  return includedPath(path) && !parts.some(part => [".scrapy", ".webuse"].includes(part))
+    && !parts.some(part => /^\.env(?:\.|$)/.test(part) && ![".env.example", ".env.sample", ".env.template"].includes(part));
+}
+
+export function inspectConversionSource(value: string) {
+  const expanded = value === "~" ? homedir() : value.startsWith("~/") ? join(homedir(), value.slice(2)) : value;
+  if (!isAbsolute(expanded) || value.includes("\0") || value.length > 4096) throw new Error("Enter an absolute source directory, or a path beginning with ~/.");
+  const selected = resolve(expanded);
+  const stat = lstatSync(selected);
+  if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("Choose a project directory, not a file or symlink.");
+  const directory = realpathSync(selected);
+  const excluded: string[] = [];
+  const manifest = entries(directory, path => {
+    const included = conversionPathIncluded(path);
+    if (!included) excluded.push(path);
+    return included;
+  });
+  if (!manifest.some(file => file.path.endsWith(".py"))) throw new Error("No Python source files were found in this directory.");
+  return { directory, manifest, excluded, revision: revisionOf(manifest) };
+}
+
+function canonicalDestination(path: string): string {
+  return existsSync(path) ? realpathSync(path) : join(canonicalDestination(dirname(path)), basename(path));
+}
+
+export function conversionDestination(name: string, sourceDirectory: string) {
+  const root = projectDirectory(name);
+  const relation = relative(sourceDirectory, canonicalDestination(root));
+  if (!relation || (!isAbsolute(relation) && relation !== ".." && !relation.startsWith(`..${sep}`))) throw new Error("Choose a destination outside the source project.");
+  if (existsSync(root)) throw new WorkspaceConflict("A project folder with this name already exists. Choose another name.");
+  return root;
+}
+
+export function initializeConversionWorkspace(name: string, source: { directory: string; revision: string }) {
+  const snapshot = inspectConversionSource(source.directory);
+  if (snapshot.revision !== source.revision) throw new WorkspaceConflict("Source files changed. Review the conversion again before copying.");
+  const root = conversionDestination(name, snapshot.directory);
+  mkdirSync(dirname(root), { recursive: true });
+  try { mkdirSync(root); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new WorkspaceConflict("A project folder with this name already exists. Choose another name.");
+    throw error;
+  }
+  try {
+    for (const entry of snapshot.manifest) {
+      const data = readFileSync(safePath(snapshot.directory, entry.path));
+      if (hash(data) !== entry.hash) throw new WorkspaceConflict("Source files changed. Review the conversion again before copying.");
+      const target = safePath(root, entry.path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, data, { flag: "wx", mode: entry.mode });
+      chmodSync(target, entry.mode);
+    }
+  } catch (error) { rmSync(root, { recursive: true, force: true }); throw error; }
+  return root;
+}
+
 export async function cloneWorkspace(id: number, url: string, root: string) {
   const release = lockWorkspace(id);
   try {

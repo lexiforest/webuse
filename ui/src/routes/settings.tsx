@@ -269,7 +269,7 @@ export default function Settings() {
                 </Button>
                 <Button variant="outline" type="button" size="sm" onClick={() => updateLlm({ apiKey: "", baseUrl: "", model: "" })}>Use automatic discovery</Button>
               </div>
-              <p class="text-xs text-gray-400">{models()?.message} Empty model settings use environment variables and .webuserc.yaml, then LM Studio or Ollama. Save to apply your selection.</p>
+              <p class="text-xs text-gray-400">{models()?.message} Empty model settings use environment variables and .webuserc.yaml, then discover LM Studio, Ollama, llama.cpp, vLLM, and LiteLLM on their standard ports. For custom endpoints or authentication, enter the Base URL, Model, and API key below. Save to apply your selection.</p>
               <Show when={models()?.localModels.length}>
                 <Select
                   class="flex flex-col gap-1.5"

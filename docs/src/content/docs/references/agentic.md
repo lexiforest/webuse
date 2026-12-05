@@ -65,8 +65,10 @@ notes. Normal prompts include only the latest five page references and 20 draft
 IDs, rather than the full history.
 
 Notes are available in Python as `result.agent.memory`. Memory, pages, and records
-last only for the current process; durable resume is not implemented. Notes help
-navigation but do not prove site coverage.
+last only for the current process. `--resume` restores unfinished SQLite requests
+and replays interrupted pages with fresh model context; it does not restore memory
+or drafts. Pipeline output remains on disk. Notes help navigation but do not prove
+site coverage.
 
 ## Limits and Outcomes
 

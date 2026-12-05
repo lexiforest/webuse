@@ -40,7 +40,7 @@ export default function ProjectEditorPage() {
     setError(undefined);
     void (async () => {
       try {
-        const response = await fetch(`/api/projects?id=${id}`, { signal: controller.signal });
+        const response = await fetch(`/api/projects?id=${id}&watch=1`, { signal: controller.signal });
         if (!response.ok) {
           const data = (await response.json().catch(() => ({}))) as { error?: string };
           throw new Error(data.error || `Failed to load project (${response.status})`);

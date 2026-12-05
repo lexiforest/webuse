@@ -60,8 +60,8 @@ callbacks pass through unchanged.
 
 The engine emits lifecycle signals for monitoring. Ordinary download errors are
 recorded and crawling continues; unexpected parsing and follow-processing errors
-propagate. `IgnoreRequest` skips processing, while `CloseSpider` clears pending
-work and sets a close reason. Clients created by the engine are closed on cleanup.
+propagate. `IgnoreRequest` skips processing, while `CloseSpider` clears the live
+queue and sets a close reason; unfinished SQLite records remain resumable. Clients created by the engine are closed on cleanup.
 
 Pipelines run inside the callback supplied by the spider, so the engine collects
 items after pipeline processing. The engine does not import spiders or pipelines.
@@ -70,9 +70,13 @@ items after pipeline processing. The engine does not import spiders or pipelines
 
 `RequestQueue` stores pending requests, `RequestSeen` tracks fingerprints, and
 `RequestHasher` defines request identity. The default fingerprint includes the
-method and canonical URL, with optional selected headers; bodies and
-`options.params` are excluded. Canonicalization sorts query parameters and
+method, canonical URL, query parameters in request options, and payload, with
+optional selected headers. Canonicalization sorts query parameters and
 removes common tracking parameters and fragments.
+
+The default SQLite store records queued and in-flight requests before execution,
+then acknowledges completed processing. `resume=True` restores unfinished work
+from the latest run without re-adding seeds. See [Crawl State](../state/).
 
 Both engines accept replaceable queue and seen backends; `acrawl()` requires
 the async protocols. Both accept a custom hasher. Redis uses a list and set,

@@ -10,16 +10,23 @@ const peerOutput = resolve(outputDir, "orchestrator-peer.mjs");
 const assistantOutput = resolve(outputDir, "assistant-smoke.mjs");
 const threadsOutput = resolve(outputDir, "threads-smoke.mjs");
 const homeOutput = resolve(outputDir, "home-smoke.mjs");
+const globalSettingsOutput = resolve(outputDir, "global-settings-smoke.mjs");
 const monitorOutput = resolve(outputDir, "monitor-smoke.mjs");
 const budgetOutput = resolve(outputDir, "assistant-budget-smoke.mjs");
+const askUserOutput = resolve(outputDir, "ask-user-smoke.mjs");
 const codemodeOutput = resolve(outputDir, "codemode-smoke.mjs");
 const browserOutput = resolve(outputDir, "browser-fetch-smoke.mjs");
 const telemetryOutput = resolve(outputDir, "telemetry-smoke.mjs");
+const conversionOutput = resolve(outputDir, "scrapy-conversion-smoke.mjs");
 const workspaceOutput = resolve(outputDir, "workspace-smoke.mjs");
+const workspaceWatchOutput = resolve(outputDir, "workspace-watch-smoke.mjs");
+const pauseResumeOutput = resolve(outputDir, "pause-resume-smoke.mjs");
+const projectControlsOutput = resolve(outputDir, "project-controls-smoke.mjs");
 const shutdownOutput = resolve(outputDir, "shutdown-worker.mjs");
 const featuresOutput = resolve(outputDir, "features-smoke.mjs");
 const modelConfigOutput = resolve(outputDir, "model-config-smoke.mjs");
 const modelLimitsOutput = resolve(outputDir, "model-limits-smoke.mjs");
+const modelSearchOutput = resolve(outputDir, "model-search-smoke.mjs");
 const projectModelOutput = resolve(outputDir, "project-model-smoke.mjs");
 const monitoringOutput = resolve(outputDir, "monitoring-smoke.mjs");
 const mentionsOutput = resolve(outputDir, "file-mentions-smoke.mjs");
@@ -33,6 +40,8 @@ process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "where" : "/u
 
 await mkdir(outputDir, { recursive: true });
 try {
+  await build({ entryPoints: ["tests/model-search-smoke.ts"], outfile: modelSearchOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${modelSearchOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/file-mentions-smoke.ts"], outfile: mentionsOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${mentionsOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/project-graph-smoke.ts"], outfile: graphOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
@@ -48,6 +57,14 @@ try {
   await import(`${monitoringOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/workspace-smoke.ts"], outfile: workspaceOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${workspaceOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/scrapy-conversion-smoke.ts"], outfile: conversionOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${conversionOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/workspace-watch-smoke.ts"], outfile: workspaceWatchOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${workspaceWatchOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/project-controls-smoke.ts"], outfile: projectControlsOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${projectControlsOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/pause-resume-smoke.ts"], outfile: pauseResumeOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${pauseResumeOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["src/lib/server/orchestrator.ts"], outfile: peerOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await build({ entryPoints: ["tests/orchestrator-smoke.ts"], outfile: output, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${output}?run=${Date.now()}`);
@@ -63,10 +80,14 @@ try {
   await import(`${threadsOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/home-smoke.ts"], outfile: homeOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${homeOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/global-settings-smoke.ts"], outfile: globalSettingsOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${globalSettingsOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/monitor-smoke.ts"], outfile: monitorOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${monitorOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/assistant-budget-smoke.ts"], outfile: budgetOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${budgetOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/ask-user-smoke.ts"], outfile: askUserOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${askUserOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/codemode-smoke.ts"], outfile: codemodeOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${codemodeOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/browser-fetch-smoke.ts"], outfile: browserOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
@@ -84,13 +105,19 @@ try {
     rm(peerOutput, { force: true }),
     rm(assistantOutput, { force: true }),
     rm(budgetOutput, { force: true }),
+    rm(askUserOutput, { force: true }),
     rm(codemodeOutput, { force: true }),
     rm(browserOutput, { force: true }),
     rm(telemetryOutput, { force: true }),
     rm(threadsOutput, { force: true }),
     rm(homeOutput, { force: true }),
+    rm(globalSettingsOutput, { force: true }),
     rm(monitorOutput, { force: true }),
     rm(workspaceOutput, { force: true }),
+    rm(conversionOutput, { force: true }),
+    rm(workspaceWatchOutput, { force: true }),
+    rm(projectControlsOutput, { force: true }),
+    rm(pauseResumeOutput, { force: true }),
     rm(shutdownOutput, { force: true }),
     rm(featuresOutput, { force: true }),
     rm(modelConfigOutput, { force: true }),

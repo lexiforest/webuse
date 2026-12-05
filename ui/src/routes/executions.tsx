@@ -9,7 +9,7 @@ import ValidationBadge from "~/components/ValidationBadge";
 type Execution = {
   id: number;
   project: string;
-  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  status: "queued" | "running" | "pausing" | "paused" | "succeeded" | "failed" | "cancelled";
   startedAt: string;
   duration: string;
   items: number;
@@ -58,6 +58,15 @@ export default function Executions() {
         setError(err instanceof Error ? err.message : "Failed to cancel execution");
       }
     })();
+  };
+
+  const controlExecution = async (id: number, action: "pause" | "resume") => {
+    try {
+      const response = await fetch(`/api/executions?id=${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Failed to ${action} execution`);
+      await loadExecutions();
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
   };
 
   onMount(() => {
@@ -114,7 +123,13 @@ export default function Executions() {
                   <FiDatabase size={13} stroke-width={2} aria-hidden="true" />
                   Data
                 </Button>
-                <Show when={execution.status === "queued" || execution.status === "running"}>
+                <Show when={execution.status === "running" && execution.metadata?.checkpointCapable === true}>
+                  <Button size="sm" variant="outline" type="button" onClick={() => void controlExecution(execution.id, "pause")}>Pause</Button>
+                </Show>
+                <Show when={execution.status === "paused"}>
+                  <Button size="sm" variant="outline" type="button" onClick={() => void controlExecution(execution.id, "resume")}>Resume</Button>
+                </Show>
+                <Show when={["queued", "running", "pausing", "paused"].includes(execution.status)}>
                   <Button size="sm" variant="destructive" type="button" onClick={() => cancelExecution(execution.id)}>
                     Cancel
                   </Button>

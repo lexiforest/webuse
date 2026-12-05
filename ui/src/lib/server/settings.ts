@@ -45,6 +45,20 @@ export function normalizedSettings(value: unknown): SettingsValue {
 }
 
 export function savedSettings() { return normalizedSettings(store.getSettings()); }
+export function validatedSettings(value: unknown) {
+  const settings = normalizedSettings(value);
+  settings.llm.baseUrl = settings.llm.baseUrl.trim().replace(/\/$/, "");
+  settings.llm.model = settings.llm.model.trim();
+  if (settings.llm.baseUrl) {
+    try {
+      const url = new URL(settings.llm.baseUrl);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
+    } catch { throw new Error("Model base URL must be an HTTP(S) URL without embedded credentials."); }
+  }
+  const concurrency = Number(settings.runtime.concurrency || 1);
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new Error("Concurrency must be a positive integer.");
+  return settings;
+}
 export function harnessLimits() {
   const settings = savedSettings().harness;
   return { maxToolCalls: Number(settings.maxToolCalls), turnTimeoutSeconds: Number(settings.turnTimeoutSeconds) };

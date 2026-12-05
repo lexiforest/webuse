@@ -36,3 +36,16 @@ def effective_request(request: CrawlRequest, defaults: dict | None) -> CrawlRequ
         extra_kwargs={k: v for k, v in values.items() if k not in fields},
     )
     return request.model_copy(update={"options": options})
+
+
+def request_from_json(value: str) -> CrawlRequest:
+    def decode(value):
+        if isinstance(value, dict):
+            if set(value) == {"$bytes"}:
+                return base64.b64decode(value["$bytes"], validate=True)
+            return {key: decode(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [decode(item) for item in value]
+        return value
+
+    return CrawlRequest.model_validate(decode(json.loads(value)))

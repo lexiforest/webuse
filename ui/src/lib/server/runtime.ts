@@ -1,6 +1,8 @@
 import type { spawn } from "node:child_process";
 import type { DatabaseSync } from "node:sqlite";
 import type { AssistantEvent, ToolActivity } from "./assistant";
+import type { WorkspaceWatchCache } from "./workspace-watch";
+import type { QuestionAnswer } from "../assistant-question";
 
 export type TurnEvent = AssistantEvent | { type: "result" | "messages"; [key: string]: unknown };
 export type AssistantTurn = {
@@ -21,12 +23,15 @@ type RuntimeState = {
     notify?: (projectId: number) => void;
   };
   assistants: Map<number, AbortController>;
+  assistantQuestions: Map<string, { sessionId: number; resolve: (answer: QuestionAnswer) => void }>;
   assistantTurns: Map<number, AssistantTurn>;
   workspaceLocks: Set<number>;
+  workspaceWatches?: WorkspaceWatchCache;
   orchestrator: {
     active: Map<number, ReturnType<typeof spawn>>;
     running: Map<number, Promise<void>>;
     cancelling: Set<number>;
+    pausing: Set<number>;
     stopping: boolean;
     shutdown?: Promise<void>;
     terminations: WeakMap<ReturnType<typeof spawn>, Promise<void>>;
@@ -40,12 +45,14 @@ const shared = globalThis as typeof globalThis & { __webuseRuntime?: RuntimeStat
 export const runtime: RuntimeState = shared.__webuseRuntime ??= {
   monitor: { stopping: false, cursor: 0, sweepAt: 0 },
   assistants: new Map(),
+  assistantQuestions: new Map(),
   assistantTurns: new Map(),
   workspaceLocks: new Set(),
   orchestrator: {
     active: new Map(),
     running: new Map(),
     cancelling: new Set(),
+    pausing: new Set(),
     stopping: false,
     terminations: new WeakMap(),
     ticking: false
@@ -53,4 +60,7 @@ export const runtime: RuntimeState = shared.__webuseRuntime ??= {
 };
 // Preserve active turns across development module reloads as well as module graphs.
 runtime.assistantTurns ??= new Map();
+runtime.assistantQuestions ??= new Map();
 runtime.monitor ??= { stopping: false, cursor: 0, sweepAt: 0 };
+
+runtime.orchestrator.pausing ??= new Set();

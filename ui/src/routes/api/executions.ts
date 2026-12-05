@@ -1,6 +1,6 @@
 import type { APIEvent } from "@solidjs/start/server";
 import { body, json, queryInt } from "~/lib/server/http";
-import { cancelExecution, ensureOrchestrator } from "~/lib/server/orchestrator";
+import { cancelExecution, pauseExecution, resumeExecution, ensureOrchestrator } from "~/lib/server/orchestrator";
 import { store } from "~/lib/server/store";
 
 export function GET(event: APIEvent) {
@@ -18,5 +18,16 @@ export async function POST(event: APIEvent) {
 }
 export function DELETE(event: APIEvent) {
   ensureOrchestrator(); const id = queryInt(event, "id"); if (!id) return json({ error: "A valid execution id is required." }, 400);
-  return cancelExecution(id) ? json({ ok: true }) : json({ error: "Execution is not queued or running." }, 409);
+  return cancelExecution(id) ? json({ ok: true }) : json({ error: "Execution is not queued, running, or paused." }, 409);
+}
+
+export async function PATCH(event: APIEvent) {
+  ensureOrchestrator(); const id = queryInt(event, "id");
+  if (!id) return json({ error: "A valid execution id is required." }, 400);
+  const value = await body(event);
+  if (value?.action !== "pause" && value?.action !== "resume") return json({ error: "Action must be pause or resume." }, 400);
+  try {
+    const changed = value.action === "pause" ? await pauseExecution(id) : await resumeExecution(id);
+    return changed ? json({ execution: store.getJob(id) }) : json({ error: "Execution cannot perform this action in its current state." }, 409);
+  } catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 409); }
 }

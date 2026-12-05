@@ -65,7 +65,7 @@ class AsyncSpider(BaseSpider):
             extract=lambda response: self._aextract_callback(response, state),
         )
         options["signals"] = state.signals
-        with self._activate_run(state):
+        with self._activate_run(state, resume=engine_overrides.get("resume", False)):
             reason = "error"
             try:
                 await state.signals.asend("spider_open", spider=self)

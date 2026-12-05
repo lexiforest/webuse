@@ -128,7 +128,7 @@ for title in titles:
 ```
 
 `schema=list[str]` requests and validates a list of strings. `llm_extract()` requires model access. Python
-automatically discovers local LM Studio or Ollama when no provider is configured;
+automatically discovers [local model services](../settings/#model-configuration) when no provider is configured;
 see [Selection and Extraction](../extraction/) for provider settings. For this small
 page, `max_chars=None` sends the full document instead of truncating the model input.
 

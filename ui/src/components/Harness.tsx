@@ -8,6 +8,8 @@ import MarkdownBody from "~/components/MarkdownBody";
 import ThinkingLevelButton from "~/components/ThinkingLevelButton";
 import { fileMentionAt, fileMentionSuggestions, insertFileMention } from "~/lib/file-mentions";
 import type { ThinkingLevel } from "~/lib/thinking";
+import type { AssistantQuestion, QuestionAnswer } from "~/lib/assistant-question";
+import AssistantQuestionCard from "~/components/AssistantQuestionCard";
 
 marked.setOptions({ async: false, breaks: true, gfm: true });
 
@@ -15,6 +17,7 @@ export type HarnessMessage = {
   role: "user" | "assistant";
   content: string;
   metadata?: {
+    question?: AssistantQuestion;
     thinking?: string;
     queued?: boolean;
     cancelled?: boolean;
@@ -57,10 +60,12 @@ type HarnessProps = {
   onThinkingLevelChange?: (value: ThinkingLevel) => void;
   tools?: ToolActivity[];
   onCancel?: () => void;
+  onAnswer?: (questionId: string, answer: QuestionAnswer) => Promise<void>;
   filePaths?: string[];
   onValueChange: (value: string) => void;
   onSubmit: () => void;
   onChatScroll?: (direction: "up" | "down") => void;
+  starter?: { label: string; prompt: string };
 };
 
 function renderMarkdown(text: string) {
@@ -105,7 +110,7 @@ export default function Harness(props: HarnessProps) {
   }
 
   createEffect(() => {
-    const count = props.messages?.filter(message => message.role === "user").length ?? 0;
+    const count = props.messages?.filter(message => message.role === "user" || message.metadata?.question).length ?? 0;
     if (count > userMessageCount) {
       if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
       scrollFrame = requestAnimationFrame(() => {
@@ -203,6 +208,7 @@ export default function Harness(props: HarnessProps) {
               <div class="llm-empty">
                 <h2>{props.emptyTitle}</h2>
                 <p>{props.emptyDescription}</p>
+                <Show when={props.starter}>{starter => <Button class="mt-4" type="button" variant="outline" disabled={props.disabled || props.loading} onClick={() => { props.onValueChange(starter().prompt); composer.focus(); }}> {starter().label}</Button>}</Show>
               </div>
             }
           >
@@ -227,6 +233,7 @@ export default function Harness(props: HarnessProps) {
                     </details>
                   </Show>
                   <MarkdownBody html={renderMarkdown(message().content)} />
+                  <Show when={message().metadata?.question}>{question => <AssistantQuestionCard question={question()} onAnswer={props.onAnswer} />}</Show>
                   <Show when={message().metadata?.titleError}>
                     <div class="llm-message-meta">{message().metadata?.titleError}</div>
                   </Show>
@@ -251,11 +258,11 @@ export default function Harness(props: HarnessProps) {
                     <div class="llm-message-meta">Thinking</div>
                     <div class="whitespace-pre-wrap">{props.streamedThinking}</div>
                   </Show>
-                  <div class="llm-thinking" aria-label={props.pendingText || "Thinking"}>
+                  <Show when={!props.messages?.some(message => message.metadata?.question && !message.metadata.question.answer)}><div class="llm-thinking" aria-label={props.pendingText || "Thinking"}>
                     <span />
                     <span />
                     <span />
-                  </div>
+                  </div></Show>
                 </div>
                 <Show when={props.streamedText}>
                   <MarkdownBody html={renderMarkdown(props.streamedText || "")} />

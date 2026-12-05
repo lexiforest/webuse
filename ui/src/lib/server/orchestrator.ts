@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, delimiter, isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
@@ -19,7 +19,7 @@ type Settings = {
 };
 
 const state = runtime.orchestrator;
-const { active, running, cancelling } = state;
+const { active, running, cancelling, pausing } = state;
 
 function settings() { return store.getSettings() as Settings; }
 function workDirectory() { return resolve(settings().runtime?.workDirectory || process.env.WEBUSE_WORK_DIR || "./executions"); }
@@ -72,6 +72,9 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     const command = custom ? (process.platform === "win32" ? process.env.ComSpec || "cmd.exe" : "/bin/sh") : python;
     const args = custom ? (process.platform === "win32" ? ["/d", "/s", "/c", custom] : ["-c", custom])
       : ["-m", "webuse.cli", "crawl", projectDirectory, "-o", output];
+    if (job.metadata.resume && custom) throw new Error("Cannot resume with a custom crawl command.");
+    if (job.metadata.resume) args.push("--resume");
+    store.updateJobMetadata(job.id, { checkpointCapable: !custom && !sample.assistantSample });
     if (!custom && sample.assistantSample) args.push("--max-requests", String(sample.assistantSample.maxRequests));
     const commandText = custom || [command, ...args].join(" ");
     store.updateJobCommand(job.id, commandText);
@@ -87,9 +90,15 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       WEBUSE_METRICS_INSTANCE: store.monitoringInstance(),
       WEBUSE_METRICS_SUMMARY_PATH: join(jobDirectory, "metrics.json"),
       WEBUSE_DIAGNOSTICS_PATH: join(jobDirectory, "diagnostics.json"),
+      WEBUSE_CHECKPOINT_PATH: join(jobDirectory, "checkpoint.json"),
       WEBUSE_MAX_REQUESTS: sample.assistantSample ? String(sample.assistantSample.maxRequests) : "",
     };
-    records = recordCollector(job.id, output);
+    let outputOffset = 0;
+    if (job.metadata.resume) {
+      try { outputOffset = statSync(output).size; }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    }
+    records = recordCollector(job.id, output, outputOffset);
     child = spawn(command, args, { cwd: projectDirectory, env, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
     diagnosticsTimer = setInterval(collectDiagnostics, 1000);
     const worker = child;
@@ -113,6 +122,10 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     try { store.updateJobMetadata(job.id, { monitoring: JSON.parse(readFileSync(join(jobDirectory, "metrics.json"), "utf8")) }); } catch { /* Custom commands may not emit telemetry. */ }
     const itemCount = store.getJob(job.id)!.items;
     active.delete(job.id);
+    if (pausing.delete(job.id) && !cancelling.has(job.id)) {
+      store.pauseJob(job.id, { resume: true, outputPath: output });
+      return;
+    }
     const wasCancelled = cancelling.delete(job.id);
     if (wasCancelled || result.signal) { store.finishJob(job.id, "cancelled", { reason: wasCancelled ? "cancelled" : "signal", signal: result.signal, outputPath: output }); return; }
     if (result.code !== 0) { store.finishJob(job.id, "failed", { reason: "exit_code", code: result.code, outputPath: output }); return; }
@@ -137,12 +150,13 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     collectDiagnostics();
     active.delete(job.id);
     cancelling.delete(job.id);
+    pausing.delete(job.id);
     const finished = store.getJob(job.id);
     if (telemetryKind === "sample" && finished?.status === "succeeded" && finished.items > 0) {
       const age = store.firstSampleRecordsAge(job.projectId, job.id);
       if (age !== undefined) recordTelemetry("first_sample_records", { duration: durationBucket(age) });
     }
-    if (finished) recordTelemetry("crawl_completed", { workflow: telemetryWorkflow, kind: telemetryKind, outcome: finished.status === "succeeded" ? "succeeded" : finished.status === "cancelled" ? "cancelled" : "failed", duration: durationBucket(Date.now() - telemetryStarted), records: finished.items > 0 ? "some" : "none" });
+    if (finished && finished.status !== "paused") recordTelemetry("crawl_completed", { workflow: telemetryWorkflow, kind: telemetryKind, outcome: finished.status === "succeeded" ? "succeeded" : finished.status === "cancelled" ? "cancelled" : "failed", duration: durationBucket(Date.now() - telemetryStarted), records: finished.items > 0 ? "some" : "none" });
   }
 }
 
@@ -172,6 +186,7 @@ export function ensureOrchestrator() {
 }
 
 export function cancelExecution(id: number) {
+  pausing.delete(id);
   const child = active.get(id);
   if (child) {
     cancelling.add(id);
@@ -179,6 +194,42 @@ export function cancelExecution(id: number) {
     return true;
   }
   return store.cancelQueuedJob(id);
+}
+
+export async function pauseExecution(id: number) {
+  const job = store.getJob(id);
+  if (!job || !["queued", "running"].includes(job.status)) return false;
+  if (job.metadata.assistantSample || store.getProject(job.projectId)?.crawlCommand || job.metadata.checkpointCapable === false) {
+    throw new Error("Pause/resume requires a full execution using the default Webuse command and SQLite request state.");
+  }
+  if (job.status === "queued") return store.pauseJob(id);
+  const child = active.get(id);
+  if (!child || cancelling.has(id)) return false;
+  let checkpoint: { ready?: boolean };
+  try { checkpoint = JSON.parse(readFileSync(join(workDirectory(), String(id), "checkpoint.json"), "utf8")); }
+  catch { throw new Error("No resumable checkpoint is ready. Pause requires SQLite request state; retry after the crawler starts."); }
+  if (!checkpoint.ready) throw new Error("The crawler is between spiders or has finished; inspect its status and retry if still running.");
+  pausing.add(id);
+  store.updateJobStatus(id, "running", "pausing");
+  try {
+    await terminateProcess(child);
+    await running.get(id);
+  } catch (error) {
+    pausing.delete(id);
+    throw error;
+  }
+  return store.getJob(id)?.status === "paused";
+}
+
+export async function resumeExecution(id: number) {
+  if (state.stopping) throw new Error("The server is shutting down; cannot resume an execution.");
+  const job = store.getJob(id);
+  if (!job || job.status !== "paused") return false;
+  if (store.getProject(job.projectId)?.crawlCommand) throw new Error("Restore the default Webuse command before resuming.");
+  await running.get(id);
+  if (!store.updateJobStatus(id, "paused", "queued")) return false;
+  ensureOrchestrator();
+  return true;
 }
 
 export function stopOrchestrator(signal: NodeJS.Signals = "SIGTERM"): Promise<void> {

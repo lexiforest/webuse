@@ -196,8 +196,10 @@ Check the final reason and preceding action logs:
 
 These executions return a nonzero CLI exit status, but emitted records remain in the
 output file. Drafts are not written as complete items. Use a new output filename
-when rerunning to preserve partial results. Restarting starts a new execution; durable
-resume is not implemented.
+when starting a new run to preserve partial results. With SQLite request state,
+`webuse crawl --spider NAME --resume -o output.jsonl` appends output and replays
+unfinished requests. Model memory, drafts, and cached pages are not restored;
+review cross-page work before resuming. Limits apply anew to the resumed process.
 
 See [Agentic Runtime](../../references/agentic/#limits-and-outcomes) for token
 accounting and the [configuration reference](../../references/config/#agentic-configuration)

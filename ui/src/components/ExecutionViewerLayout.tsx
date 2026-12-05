@@ -6,7 +6,7 @@ import ValidationBadge from "~/components/ValidationBadge";
 export type ExecutionSummary = {
   id: number;
   project: string;
-  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  status: "queued" | "running" | "pausing" | "paused" | "succeeded" | "failed" | "cancelled";
   startedAt: string;
   duration: string;
   items: number;

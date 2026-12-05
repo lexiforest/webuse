@@ -1,6 +1,7 @@
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { A, useBeforeLeave, useNavigate } from "@solidjs/router";
 import cronstrue from "cronstrue";
+import { conversionStarter } from "~/lib/scrapy-conversion";
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {
   FiAlertCircle,
@@ -23,6 +24,7 @@ import { Button } from "~/components/ui/button";
 import Harness, { type HarnessMessage, type ToolActivity } from "~/components/Harness";
 import ThreadBar from "~/components/ThreadBar";
 import type { ThinkingLevel } from "~/lib/thinking";
+import type { QuestionAnswer } from "~/lib/assistant-question";
 import ReadOnlyProjectFile from "~/components/ReadOnlyProjectFile";
 import ProjectVisual from "~/components/ProjectVisual";
 import ModelIndicator from "~/components/ModelIndicator";
@@ -69,6 +71,8 @@ type ProjectFormProps = {
 export type ProjectFormTab = "harness" | "settings" | "files" | "visual";
 
 type ProjectSaveResponse = {
+  version?: string;
+  unchanged?: boolean;
   project?: ProjectFormValue & {
     id: number;
   };
@@ -246,15 +250,26 @@ export default function ProjectForm(props: ProjectFormProps) {
     setSavedSnapshot(projectSnapshot({ ...project, files: project.files ?? [] }));
     setExternalChange(false);
   };
+  let workspaceVersion: { value: string; revision?: string; snapshot: string } | undefined;
+  let workspaceRequest: AbortController | undefined;
+  onCleanup(() => workspaceRequest?.abort());
   const reloadWorkspace = async (explicit = false) => {
     if (!props.projectId || projectBusy() || saving()) return;
     if (explicit && isDirty() && !window.confirm("Discard unsaved editor changes and reload files from disk?")) return;
+    if (workspaceRequest && !explicit) return;
+    workspaceRequest?.abort();
+    const controller = new AbortController();
+    workspaceRequest = controller;
     const loadedRevision = revision();
     try {
-      const response = await fetch(props.endpoint);
+      const url = new URL(props.endpoint, window.location.origin);
+      url.searchParams.set("watch", "1");
+      if (explicit) url.searchParams.set("force", "1");
+      else if (workspaceVersion && workspaceVersion.revision === loadedRevision && workspaceVersion.snapshot === savedSnapshot()) url.searchParams.set("since", workspaceVersion.value);
+      const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw new Error(await readError(response, "Could not reload workspace."));
       const data = await response.json() as ProjectSaveResponse;
-      if (!data.project || projectBusy() || saving() || loadedRevision !== revision()) return;
+      if (disposed || controller.signal.aborted || data.unchanged || !data.project || projectBusy() || saving() || loadedRevision !== revision()) return;
       if (!explicit && isDirty()) {
         if (data.project.revision !== revision()) setExternalChange(true);
         return;
@@ -265,8 +280,10 @@ export default function ProjectForm(props: ProjectFormProps) {
         setCrawlCommand(data.project.crawlCommand ?? "");
       }
       acceptWorkspace(data.project);
+      workspaceVersion = data.version ? { value: data.version, revision: revision(), snapshot: savedSnapshot() } : undefined;
       if (explicit) setError(undefined);
-    } catch (err) { if (explicit) setError(err instanceof Error ? err.message : String(err)); }
+    } catch (err) { if (explicit && !controller.signal.aborted) setError(err instanceof Error ? err.message : String(err)); }
+    finally { if (workspaceRequest === controller) workspaceRequest = undefined; }
   };
   const saveFiles = async () => {
     if (!props.projectId || projectBusy() || saving()) return;
@@ -682,6 +699,19 @@ export default function ProjectForm(props: ProjectFormProps) {
     }
   };
 
+  const answerQuestion = async (questionId: string, answer: QuestionAnswer) => {
+    const generation = threadGeneration;
+    const response = await fetch("/api/assistant-answer", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId: props.projectId, sessionId: harnessSessionId(), questionId, answer }),
+    });
+    if (!response.ok) throw new Error(await readError(response, "Could not submit answer."));
+    // The stream or history poll supplies the authoritative message list. Avoid
+    // overwriting newer model messages with the answer request's older snapshot.
+    if (!disposed && generation === threadGeneration) setHarnessMessages(messages => messages.map(message =>
+      message.metadata?.question?.id === questionId ? { ...message, metadata: { ...message.metadata, question: { ...message.metadata.question, answer } } } : message));
+  };
+
   const stopHarness = async () => {
     const generation = threadGeneration;
     const current = () => !disposed && generation === threadGeneration;
@@ -735,9 +765,11 @@ export default function ProjectForm(props: ProjectFormProps) {
         tools={harnessTools()}
         pendingText={harnessStatus()}
         onCancel={stopHarness}
+        onAnswer={answerQuestion}
         loading={harnessLoading()}
         disabled={!props.projectId}
         placeholder={props.projectId ? "Ask about this project" : "Save the project before using Harness"}
+        starter={{ label: "Convert this Scrapy project to Webuse", prompt: conversionStarter }}
         emptyTitle="No messages yet"
         emptyDescription="Ask the assistant to inspect, edit, and test this crawler. Python tools run on this computer."
         assistantName="webuse"

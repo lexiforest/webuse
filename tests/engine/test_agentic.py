@@ -1534,7 +1534,7 @@ def test_agentic_sqlite_acknowledges_at_queue_boundary(tmp_path, monkeypatch):
     )
     assert first.close_reason == "turn_limit"
     with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
-        assert db.execute("SELECT status FROM requests").fetchone() == ("failed",)
+        assert db.execute("SELECT status FROM requests").fetchone() == ("in_flight",)
     completed = run(
         Model(completion("queue_pop"), completion("queue_pop")), client, dedupe=config
     )
@@ -1544,3 +1544,45 @@ def test_agentic_sqlite_acknowledges_at_queue_boundary(tmp_path, monkeypatch):
     skipped = run(Model(), client, dedupe=config)
     assert skipped.stats.fetched == 0
     assert skipped.stats.skipped_duplicates == 1
+
+
+def test_agentic_resume_replays_only_unacknowledged_requests(tmp_path, monkeypatch):
+    import sqlite3
+
+    monkeypatch.chdir(tmp_path)
+    client = Pages()
+    first = run(
+        Model(
+            completion("queue_pop"),
+            completion("inspect", view="links", page_id="p1"),
+            completion_batch(
+                completion("queue_push", url="https://example.com/company"),
+                completion("queue_pop"),
+            ),
+        ),
+        client,
+        limits=limits(max_turns=3),
+    )
+    assert first.close_reason == "turn_limit"
+    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+        identity = db.execute("SELECT run_id FROM crawl_runs").fetchone()[0]
+        assert db.execute("SELECT status FROM requests ORDER BY rowid").fetchall() == [
+            ("succeeded",),
+            ("in_flight",),
+        ]
+    resumed = run(
+        Model(completion("queue_pop"), completion("queue_pop")), client, resume=True
+    )
+    assert resumed.close_reason == "finished"
+    assert [url for url, _ in client.calls] == [
+        "https://example.com/",
+        "https://example.com/company",
+        "https://example.com/company",
+    ]
+    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+        assert db.execute("SELECT DISTINCT run_id FROM requests").fetchall() == [
+            (identity,)
+        ]
+        assert db.execute("SELECT DISTINCT status FROM requests").fetchall() == [
+            ("succeeded",)
+        ]

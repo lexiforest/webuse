@@ -31,7 +31,7 @@ export function monitorConfig(): MonitorConfig {
   const row = sqlite.prepare("SELECT value FROM monitor_config WHERE id = 1").get() as { value: string } | undefined;
   return { ...monitorDefaults, ...JSON.parse(row?.value || "{}") };
 }
-export function saveMonitorConfig(patch: unknown) {
+export function validatedMonitorConfig(patch: unknown) {
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("Monitor settings must be an object.");
   const config = monitorConfig();
   const ranges = { pollSeconds: [10, 3600], debounceSeconds: [10, 30], staleMinutes: [1, 1440], timeoutSeconds: [10, 300], maxToolCalls: [1, 20], maxTokens: [4096, 200_000] };
@@ -43,6 +43,10 @@ export function saveMonitorConfig(patch: unknown) {
       config[key as keyof typeof ranges] = value;
     }
   }
+  return config;
+}
+export function saveMonitorConfig(patch: unknown) {
+  const config = validatedMonitorConfig(patch);
   sqlite.prepare("INSERT INTO monitor_config VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value").run(JSON.stringify(config));
   return config;
 }

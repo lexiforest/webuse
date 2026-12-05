@@ -75,6 +75,19 @@ CMD ["webuse", "crawl", ".", "--spider", "books", "-o", "/data/books.jsonl"]
 
 ## Docker Compose
 
+The repository's `ui/Dockerfile` builds the Debian Trixie control-plane image.
+It includes Bash, Git, ripgrep (`rg`), and fd (`fd`, also available as `fdfind`)
+for Harness tools, along with the browser runtime dependencies. Pi can use these
+installed commands without downloading them on first use.
+
+The locked `brimp-webkit` dependency currently requires Linux AMD64. Build from
+the repository root (Docker Desktop can emulate AMD64 on an ARM64 host):
+
+```bash
+docker build --platform linux/amd64 -f ui/Dockerfile -t webuse-ui .
+docker run --rm --platform linux/amd64 --network none --entrypoint bash webuse-ui -lc 'rg --version && fd --version && git --version'
+```
+
 Use Compose when you want simple local deployment, local scheduling, or a shared
 volume for outputs.
 

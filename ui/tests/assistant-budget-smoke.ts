@@ -1,3 +1,4 @@
+import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ const project = () => {
 };
 const tool = (id: string, name: string, args: unknown, index = 0) => ({ index, id, type: "function", function: { name, arguments: JSON.stringify(args) } });
 globalThis.fetch = async (input, init) => {
-  assert.equal(String(input), "http://budget.invalid/v1/chat/completions");
+  assert.equal(String(input), "http://budget.invalid/v1/responses");
   const request = JSON.parse(String(init?.body));
   let delta: Record<string, unknown> = { content: "Finished." };
   if (request.tools?.length) {
@@ -39,12 +40,12 @@ globalThis.fetch = async (input, init) => {
     ] };
     if (mode === "slow" && requests === 1) delta = { tool_calls: [tool("slow", "run_python", { code: "import time; from pathlib import Path; time.sleep(1.3); Path('finished.txt').write_text('complete')" })] };
     if (mode === "resume") {
-      assert.ok(request.messages.some((message: any) => message.role === "tool" && JSON.stringify(message.content).includes("exitCode")), "Completed tool result must survive a budget stop");
-      assert.ok(JSON.stringify(request.messages).includes("fresh turn budget"), "Continuation note must reach the model");
+      assert.ok(request.input.some((message: any) => message.type === "function_call_output" && JSON.stringify(message.output).includes("exitCode")), "Completed tool result must survive a budget stop");
+      assert.ok(JSON.stringify(request.input).includes("fresh turn budget"), "Continuation note must reach the model");
     }
   }
-  const chunk = (delta: unknown, finish_reason: string | null) => `data: ${JSON.stringify({ id: "budget", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
-  return new Response(chunk({ role: "assistant", ...delta }, null) + chunk({}, delta.tool_calls ? "tool_calls" : "stop") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+  const chunk = responseChunks();
+  return new Response(chunk({ role: "assistant", ...delta }, null) + chunk({}, delta.tool_calls ? "tool_calls" : "stop"), { headers: { "content-type": "text/event-stream" } });
 };
 
 try {

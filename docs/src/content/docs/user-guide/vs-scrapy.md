@@ -206,8 +206,10 @@ download. `crawl -o` selects JSONL, CSV, or SQLite by file extension.
 ## State
 
 Scrapy persists scheduler state in `requests.queue`, `requests.seen`, and
-`spider.state` when jobs are paused. webuse exposes the queue and seen set as
-interfaces and lets the CLI store them in Redis through `--state`:
+`spider.state` when jobs are paused. Webuse stores queued, in-flight, successful,
+and failed requests in `state/request.sqlite` by default. Resume unfinished
+requests with `webuse crawl --spider books --resume`; live Python and client state
+are not restored. Custom queue/seen interfaces and Redis are also available:
 
 ```bash
 webuse crawl --spider books --state redis://localhost:6379/0
@@ -219,6 +221,20 @@ webuse uses a small `SignalBus` instead of a dependency-heavy dispatcher.
 Signals are lifecycle hooks. Metrics are attached through `Metrics` and
 the bundled `webuse.metrics` client. See [Signals](../../references/signals/).
 
-## Scrapy project in webuse dashboard
+## Convert a Scrapy project
 
+In the local UI, choose **Projects → Convert a Scrapy project**. Enter the source
+folder and a new project name, choose whether behavior must be preserved or may
+be adapted, then review the files and select **Convert with agent**. Webuse copies
+the source into a new workspace and starts a Harness conversation; the original
+folder is unchanged.
 
+The bundled `webuse-scrapy-migration` skill guides conversion of every spider,
+settings, middleware, pipelines, dependencies, and entry points. Validation uses
+static checks and focused tests or fixtures; a full crawl is not required. The
+agent reports converted code, intentional changes, blockers, and unverified
+behavior. External coding agents can use the same skill from
+`ui/skills/webuse-scrapy-migration/SKILL.md` in the Webuse repository.
+
+Conversion is optional. Existing Scrapy code can run through a
+[custom crawl command](../dashboard/#custom-commands).

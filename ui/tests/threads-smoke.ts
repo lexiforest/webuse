@@ -1,3 +1,4 @@
+import { encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,10 +20,10 @@ const waitFor = async (check: () => boolean) => {
 };
 globalThis.fetch = async (_input, init) => {
   const request = JSON.parse(String(init?.body));
-  const chunk = (delta: unknown, finish_reason: string | null = null) => new TextEncoder().encode(`data: ${JSON.stringify({ id: "threads", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+  const chunk = encodedResponseChunks();
   if (!request.tools?.length) return new Response(new ReadableStream({ start(output) { output.enqueue(chunk({ role: "assistant", content: "Generated thread title" })); output.enqueue(chunk({}, "stop")); output.close(); } }), { headers: { "content-type": "text/event-stream" } });
   requests.push(request);
-  const last = JSON.stringify(request.messages.at(-1));
+  const last = JSON.stringify(request.input.at(-1));
   return new Response(new ReadableStream({ start(output) {
     output.enqueue(chunk({ role: "assistant", content: "Thread response." }));
     const done = () => { output.enqueue(chunk({}, "stop")); output.close(); };
@@ -74,15 +75,15 @@ try {
   assert.ok(runtime.assistantTurns.has(project.id), "Other projects can run while this workspace is occupied");
   finish!();
   await waitFor(() => !runtime.assistantTurns.has(project.id));
-  const ours = requests.filter(request => !JSON.stringify(request.messages).includes("OTHER_PROJECT"));
+  const ours = requests.filter(request => !JSON.stringify(request.input).includes("OTHER_PROJECT"));
   assert.equal(ours.length, 4);
-  assert.match(JSON.stringify(ours[1].messages.at(-1)), /B_ONLY/);
-  assert.match(JSON.stringify(ours[2].messages.at(-1)), /C_ONLY/);
-  assert.match(JSON.stringify(ours[3].messages.at(-1)), /A_NEXT/);
-  assert.equal(ours[1].reasoning_effort, "high");
-  assert.ok(!JSON.stringify(ours[1].messages).includes("A_ONLY"), "Pi context is isolated between threads");
-  assert.ok(JSON.stringify(ours[3].messages).includes("A_ONLY"), "Pi restores the selected thread's prior context");
-  assert.ok(!JSON.stringify(ours[3].messages).includes("B_ONLY"));
+  assert.match(JSON.stringify(ours[1].input.at(-1)), /B_ONLY/);
+  assert.match(JSON.stringify(ours[2].input.at(-1)), /C_ONLY/);
+  assert.match(JSON.stringify(ours[3].input.at(-1)), /A_NEXT/);
+  assert.equal(ours[1].reasoning?.effort, "high");
+  assert.ok(!JSON.stringify(ours[1].input).includes("A_ONLY"), "Pi context is isolated between threads");
+  assert.ok(JSON.stringify(ours[3].input).includes("A_ONLY"), "Pi restores the selected thread's prior context");
+  assert.ok(!JSON.stringify(ours[3].input).includes("B_ONLY"));
   assert.equal(store.getSession(first.id)?.title, "First topic", "Manual thread titles survive completion");
   assert.equal(store.getSession(second.id)?.title, "Generated thread title");
   assert.equal(store.getProject(project.id)?.name, "Shared workspace");
@@ -96,7 +97,7 @@ try {
   assert.equal((await stop(event(url(second.id))).json()).stopped, false);
   assert.equal(runtime.assistantTurns.get(project.id)?.sessionId, first.id, "Stopping waiting B must not stop active A");
   finish!(); await waitFor(() => !runtime.assistantTurns.has(project.id));
-  assert.ok(!requests.some(request => JSON.stringify(request.messages.at(-1)).includes("CANCEL_B")));
+  assert.ok(!requests.some(request => JSON.stringify(request.input.at(-1)).includes("CANCEL_B")));
   const state = store.getAssistantState(first.id);
   assert.equal((await DELETE(event(`assistant-threads?project_id=${project.id}&session_id=${second.id}`))).status, 200);
   assert.equal(store.getSession(second.id), undefined);

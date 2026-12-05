@@ -72,7 +72,7 @@ Configured spider pipelines run first, so dropped records are excluded and
 transformed records are saved. JSONL and CSV flush each record; SQLite commits
 each record. One output file covers all selected spiders, and records already
 written remain available if a crawl stops early. The file is replaced at the
-start of each command.
+start of each command unless `--resume` is supplied, which appends instead.
 
 Use repeated `--attribute KEY=VALUE` or `-a KEY=VALUE` to set extra spider
 attributes before execution. Values are strings. Use `--async` for async
@@ -83,6 +83,19 @@ Use `--max-requests N` for a small sample. The request budget is shared across
 spiders; later spiders are skipped when it is exhausted, including with
 `--async`. It counts crawl requests, not every HTTP exchange (such as redirects
 or robots.txt fetches), and is not a sandbox for arbitrary Python code.
+
+Use `--resume` to finish queued and interrupted requests from the latest SQLite
+checkpoint, without re-adding seeds or re-fetching successful requests:
+
+```bash
+cd books_project
+webuse crawl --spider books --resume -o books.jsonl
+```
+
+Use the same spider settings and output path. `--resume` requires SQLite request
+dedupe and cannot be combined with `--state`. It preserves the run's dedupe
+identity; a completed checkpoint does no new work. Requests interrupted before
+acknowledgement may emit records again. See [Crawl State](../../advanced/state/).
 
 Use `--state redis://localhost:6379/0` for Redis queue and seen-hash state in
 sync or async crawls. Async spiders use async Redis clients, which the CLI closes
@@ -193,12 +206,16 @@ services and uses the first available model:
 
 * LM Studio at `http://127.0.0.1:1234/v1`
 * Ollama at `http://127.0.0.1:11434/v1`
+* llama.cpp at `http://127.0.0.1:9931/v1`, then `http://127.0.0.1:8080/v1`
+* vLLM at `http://127.0.0.1:8000/v1`
+* LiteLLM at `http://127.0.0.1:4000/v1`
 
-Explicit CLI options or config values still take precedence.
+Explicit CLI options or config values still take precedence. Discovery lists models
+without credentials; configure authenticated services and custom endpoints explicitly.
 
 LLM element lookup uses the same provider settings as structured
 extraction:
-environment variables, local LM Studio/Ollama detection, or the top-level
+environment variables, local model discovery, or the top-level
 `llm` section in `webuse.yaml`.
 
 ### WebSockets

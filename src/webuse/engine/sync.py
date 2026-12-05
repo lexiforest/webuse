@@ -57,6 +57,7 @@ def crawl(
     request_seen: RequestSeen | None = None,
     request_hasher: RequestHasher | None = None,
     signals: SignalBus | None = None,
+    resume: bool = False,
 ) -> CrawlResult:
     page_rules = compile_pages_config(pages)
     extract = compile_extraction(extract if extract is not None else page_rules.extract)
@@ -71,7 +72,9 @@ def crawl(
     result = CrawlResult(stats=CrawlStats())
     signal_bus.send("crawl_started", result=result)
     owned_client = client is None
-    seen, history = request_state(dedupe, request_seen)
+    if resume and request_queue is not None:
+        raise ValueError("Resume requires the built-in SQLite request state and queue")
+    seen, history = request_state(dedupe, request_seen, resume=resume)
     if seen is None:
         seen = MemoryRequestSeen()
     hasher = request_hasher or DefaultRequestHasher()
@@ -104,6 +107,10 @@ def crawl(
         ):
             skip_request(request, "duplicate")
             return False
+        if history is not None:
+            record = effective_request(request, request_defaults)
+            if not history.enqueue(hasher.hash(record), record):
+                return False
         scheduler_queue.put(request)
         signal_bus.send("request_queued", request=request, source=source)
         state_updated()
@@ -133,12 +140,24 @@ def crawl(
             future.cancel()
         pending.clear()
 
+    processing_hash = None
     try:
         if owned_client:
             client = Client(**(request_defaults or {}))
         signal_bus.send("state_loaded", **state_info(scheduler_queue, seen))
-        for seed in coerce_requests(seeds):
-            enqueue(seed, "start")
+        if resume:
+            for request in history.restore():
+                scheduler_queue.put(request)
+        else:
+            for seed in coerce_requests(seeds):
+                enqueue(seed, "start")
+        if history is not None:
+            signal_bus.send(
+                "checkpoint_ready",
+                path=history.config.path,
+                namespace=history.config.namespace,
+                run_id=history.window.run,
+            )
         with ThreadPoolExecutor(max_workers=max(1, concurrency)) as executor:
             pending = {}
             while not scheduler_queue.empty() or pending:
@@ -208,6 +227,7 @@ def crawl(
                 done, _ = wait(pending.keys(), return_when=FIRST_COMPLETED)
                 for future in done:
                     request, request_hash = pending.pop(future)
+                    processing_hash = request_hash
                     try:
                         request, response = future.result()
                     except IgnoreRequest:
@@ -360,13 +380,6 @@ def crawl(
                             continue
                         if enqueue(next_request, "follow"):
                             result.stats.followed_links += 1
-                        if (
-                            max_requests is not None
-                            and result.stats.queued >= max_requests
-                        ):
-                            scheduler_queue.clear()
-                            state_updated()
-                            break
                     if history is not None:
                         history.finish(
                             request_hash,
@@ -374,6 +387,8 @@ def crawl(
                         )
             signal_bus.send("scheduler_empty", result=result)
     except Exception as exc:
+        if history is not None and processing_hash is not None:
+            history.finish(processing_hash, False)
         result.close_reason = "error"
         signal_bus.send("crawl_error", result=result, error=exc)
         raise
