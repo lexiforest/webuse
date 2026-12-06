@@ -13,6 +13,9 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV UV_PYTHON=3.13
 ENV WEBUSE_PYTHON_COMMAND=/app/.venv/bin/python
+ENV WEBUSE_DB_PATH=/opt/webuse/webuse.db
+ENV WEBUSE_WORKSPACE_DIR=/opt/webuse/projects
+ENV WEBUSE_CONFIG_PATH=/opt/webuse/config.yaml
 ENV PORT=2951
 ENV XDG_RUNTIME_DIR=/tmp/webuse-runtime
 
@@ -28,6 +31,7 @@ COPY ui/package.json ui/package-lock.json /app/ui/
 WORKDIR /app/ui
 RUN npm ci
 
+COPY docs/src/content/docs /app/docs/src/content/docs
 COPY ui /app/ui
 RUN NODE_OPTIONS=--max-old-space-size=8192 npm run build
 

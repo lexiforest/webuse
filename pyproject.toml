@@ -29,7 +29,7 @@ dependencies = [
   "aiosqlite>=0.22.1",
   "redis>=8.1.0",
   "jsonschema>=4.26",
-  "brimp>=0.1.4",
+  "brimp>=0.1.4 ; sys_platform != 'win32'",
 ]
 
 [project.optional-dependencies]

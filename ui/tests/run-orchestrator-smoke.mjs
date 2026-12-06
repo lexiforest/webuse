@@ -52,6 +52,10 @@ process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "where" : "/u
 await mkdir(outputDir, { recursive: true });
 await mkdir(process.env.WEBUSE_TEST_DIR, { recursive: true });
 try {
+  const contentTypeOutput = resolve(outputDir, "api-content-type-smoke.mjs");
+  await build({ entryPoints: ["tests/api-content-type-smoke.ts"], outfile: contentTypeOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  try { await import(`${contentTypeOutput}?run=${Date.now()}`); }
+  finally { await rm(contentTypeOutput, { force: true }); }
   const schemaOutput = resolve(outputDir, "migrate-schema-smoke.mjs");
   await build({ entryPoints: ["tests/migrate-schema-smoke.ts"], outfile: schemaOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   try { await import(`${schemaOutput}?run=${Date.now()}`); }

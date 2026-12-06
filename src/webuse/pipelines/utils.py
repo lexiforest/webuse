@@ -8,7 +8,6 @@ from typing import Any
 from pydantic import BaseModel
 
 from ..exceptions import DropItem, PipelineError
-from ..execution import output_path
 from .dedupe import item_transaction
 from .base import AsyncItemPipeline, ItemPipeline
 from .selection import SelectedPipeline
@@ -31,7 +30,7 @@ def item_to_json(item: BaseModel) -> str:
 
 
 def resolve_path(path: str | Path, base_dir: str | Path | None = None) -> Path:
-    resolved = output_path(path)
+    resolved = Path(path)
     if not resolved.is_absolute() and base_dir is not None:
         resolved = Path(base_dir) / resolved
     return resolved

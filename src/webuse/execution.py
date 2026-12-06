@@ -10,8 +10,13 @@ from uuid import uuid4
 _execution_id: ContextVar[str | None] = ContextVar("webuse_execution_id", default=None)
 
 
-def execution_id() -> str:
-    value = _execution_id.get() or os.environ.get("WEBUSE_EXECUTION_ID") or uuid4().hex
+def execution_id(fallback: str | None = None) -> str:
+    value = (
+        _execution_id.get()
+        or os.environ.get("WEBUSE_EXECUTION_ID")
+        or fallback
+        or uuid4().hex
+    )
     if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
         raise ValueError("Invalid execution ID")
     return value

@@ -53,8 +53,8 @@ next scheduler check or execution. The scheduler keeps its next-run timer in
 memory and resumes future occurrences after a server restart; it does not replay
 all missed runs.
 
-SQLite's project registry contains only `id`, `project_name`, `workspace_path`,
-and `panel_layout`. Execution history and conversation state remain separate.
+SQLite's project registry contains `id`, `project_name`, `workspace_path`, and
+editor/panel preferences. Execution history and conversation state remain separate.
 
 Generated projects set `robots_txt: true` and `user_agent: chrome`. These scaffold
 settings differ from the library fallback values listed under spider configuration.

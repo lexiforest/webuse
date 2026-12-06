@@ -27,6 +27,10 @@ The launcher requires Node.js 22.19+ on PATH, opens `http://127.0.0.1:2951/`, an
 stops with Ctrl+C. npm is not required. Use `--no-open`, `--port`, `--host`, and
 `--data-dir` as needed. The default bind address is `127.0.0.1`.
 
+API POST, PUT, and PATCH requests, and other API requests with a body, require
+`Content-Type: application/json` (an optional charset is accepted). Requests
+without bodies, such as GET and DELETE, do not need a content-type header.
+
 Data defaults to `~/.webuse` (or `WEBUSE_UI_DATA_DIR`): `webuse.db`
 stores metadata and UI preferences. Projects default to `~/webuse-projects`.
 `WEBUSE_DB_PATH` and `WEBUSE_WORKSPACE_DIR` override these paths. Crawlers use the
@@ -173,14 +177,17 @@ discovery. Page fetching uses Python/curl_cffi. Python checks use the same
 workspace, so generated files remain available to later calls and local editors.
 Sample crawls enter the normal queue, and their logs and records appear in the
 dashboard during execution. Partial records remain after failure or cancellation.
-Use **Export JSONL** in Data to download the collected records. No web-search provider or browser tool is configured.
+**Data** shows a bounded preview and downloads original files from the execution's
+`data/<id>/` directory. `browser_fetch` uses local Brimp/WebKit on supported
+platforms; it is unavailable on Windows. Known model families enable provider-side
+web search when their configured endpoint supports it.
 
 ### Working files and Git
 
 The Files view displays the workspace path for opening it in an external editor.
 Harness edits persist immediately. Save files writes editor buffers to disk; Save
 project also saves project settings in `webuse.yaml`. SQLite's project registry
-contains only `id`, `project_name`, `workspace_path`, and `panel_layout`. Cron
+contains `id`, `project_name`, `workspace_path`, and editor/panel preferences. Cron
 and crawl command are read from YAML, including external edits. Project Settings
 contains only the project name. New projects derive a snake_case workspace folder
 from that name: `My Crawler` creates `my_crawler`. Renaming changes only the display
@@ -203,13 +210,18 @@ after confirmation. API writes are blocked during a Harness turn.
 Storage layout beneath `WEBUSE_WORKSPACE_DIR`:
 
 ```text
-<project-id>/working/          # editable project files; executions execute here
-skills/webuse-crawlers/        # bundled skill
+<project-name>/                # editable project files; executions execute here
+  data/<execution-id>/         # original output files
+  logs/<execution-id>/         # rotated text logs
+  .webuse/executions/<id>/     # checkpoints and diagnostics
 ```
 
+Bundled skills live in `skills/` beside the SQLite database.
+
 The editor scans up to 100 MB and 10,000 files and excludes `.git`, `.venv`,
-`venv`, `node_modules`, Python/tool caches, `.DS_Store`, `.env`, `.env.*`
-(except `.env.example`), and `.webuse/selectors.json`. These exclusions apply to
+`venv`, `node_modules`, Python/tool caches, `.DS_Store`, `data/`, `logs/`,
+`.webuse/executions/`, and `.webuse/selectors.json`. `.env` and `.env.*` files
+are editable; do not copy their values into chat. These exclusions apply to
 editor access, not execution. Large and binary files are preserved by editor saves;
 symlinks and special files are not supported in the editor. Supply credentials
 through runtime configuration. Back up SQLite and your code. Deleting a project
@@ -268,13 +280,11 @@ bundle has no platform-specific SQLite addon.
 - Have the LLM monitor crawlers and provide evidence-based advice.
 - Generate agentic crawlers whose execution schedules are dynamically controlled
   by an LLM; this is distinct from code generation and monitoring advice.
-- Connect the Compose metrics store to dashboard charts, and add streaming logs,
-  failed-response diagnosis, and data sanity checks.
 - Preserve portable code/providers and make all user data downloadable at any time.
 
-The dashboard currently polls logs and shows stored execution summaries. It does not
-yet query Prometheus or implement push-based crawler log streaming, monitoring
-advice, or cloud export.
+The dashboard polls text logs, queries Prometheus, displays response diagnostics
+and bounded data previews, and provides Webie monitoring advice. Push-based crawler
+log streaming and cloud export remain separate work.
 Managed proxies, CAPTCHA solving, browser rendering, Defuddle extraction, and an
 integrated LLM API for agentic crawlers and analysis will be configured in cloud
 environments and described through preloaded skills.
@@ -304,22 +314,31 @@ commands in `ui/`. This image packages the control plane. A separate Docker imag
 for the isolated agent environment is required by the cloud plan and is not yet
 provided by this deployment.
 
+The UI is published on port `2951`. The image and Compose set
+`WEBUSE_DB_PATH=/opt/webuse/webuse.db`,
+`WEBUSE_WORKSPACE_DIR=/opt/webuse/projects`, and
+`WEBUSE_CONFIG_PATH=/opt/webuse/config.yaml`. The named `webuse-data` volume mounts
+at `/opt/webuse`, preserving projects, outputs, logs, settings, and bundled skills
+across container replacement. The image includes the framework's Markdown docs.
+
 ## Custom crawl commands
 
 Set `crawl_command` in the project's `webuse.yaml`. Omit it or leave it empty for
 the default Webuse runner. For example:
 
 ```yaml
-crawl_command: scrapy crawl books -o "$WEBUSE_OUTPUT_PATH"
+crawl_command: scrapy crawl books -o "$WEBUSE_DATA_DIR/books.jsonl"
 ```
 
 The command runs from the persistent project directory through `/bin/sh` (or
-`cmd.exe` on Windows; use `%WEBUSE_OUTPUT_PATH%` there). Dependencies must already
+`cmd.exe` on Windows; use `%WEBUSE_DATA_DIR%\books.jsonl` there). Dependencies must already
 be installed. The configured Python's directory is added to PATH.
 Manual, scheduled, and Harness sample executions all use this setting.
 
-- `WEBUSE_OUTPUT_PATH`: absolute per-execution JSONL output path. Write one object per line
-  and flush output to make records visible during the execution.
+- `WEBUSE_DATA_DIR`: absolute per-execution output directory. Files written here
+  are available for streaming download.
+- `WEBUSE_PREVIEW_URL`, `WEBUSE_PREVIEW_TOKEN`: optional authenticated endpoint
+  for bounded item previews; output files remain the complete dataset.
 - `WEBUSE_PYTHON_COMMAND`: configured Python interpreter.
 - `WEBUSE_PROJECT_ID`, `WEBUSE_EXECUTION_ID`: identifiers for logs/metrics.
 - `WEBUSE_MAX_REQUESTS`: sample request budget; empty for normal executions. Custom code
@@ -336,9 +355,9 @@ Prometheus is at `http://127.0.0.1:9090`; exporter metrics are at
 `http://127.0.0.1:9102/metrics`. Prometheus data has its own named volume.
 
 Send StatsD metrics to `statsd-exporter:8125` from a container, or
-`127.0.0.1:8125` from the host. Crawler code must initialize `webuse.metrics` and
-attach the metrics adapter to its signal bus; installing this stack does not
-instrument arbitrary commands or add time-series charts to Stats automatically.
+`127.0.0.1:8125` from the host. The default Webuse runner emits execution metrics
+automatically; custom commands must initialize `webuse.metrics` and attach the
+metrics adapter to their signal bus. Stats uses Prometheus for item estimates.
 See the [signals guide](../docs/src/content/docs/references/signals.md).
 
 Compose discovers local models through `host.docker.internal`. The host model

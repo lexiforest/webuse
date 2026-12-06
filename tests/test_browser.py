@@ -9,6 +9,7 @@ from webuse import _browser
 
 @pytest.fixture
 def browser(monkeypatch):
+    monkeypatch.setattr(_browser.sys, "platform", "darwin")
     calls = []
 
     class Timeout(Exception):
@@ -144,12 +145,15 @@ def test_invalid_url_does_not_start_browser(browser, url):
 
 
 def test_missing_dependency_is_actionable(monkeypatch):
+    monkeypatch.setattr(_browser.sys, "platform", "darwin")
     monkeypatch.setitem(sys.modules, "brimp", None)
     with pytest.raises(RuntimeError, match="configured Python environment"):
         _browser.browser_fetch("https://example.com")
 
 
 def test_discovery_does_not_start_browser(monkeypatch):
+    monkeypatch.setattr(_browser.sys, "platform", "darwin")
+
     def installed(name):
         if name == "brimp-webkit":
             raise _browser.PackageNotFoundError(name)
@@ -162,3 +166,13 @@ def test_discovery_does_not_start_browser(monkeypatch):
         "packages": {"brimp": "0.1.4", "brimp-webkit": None},
         "runtime_checked": False,
     }
+
+
+def test_windows_does_not_require_or_start_webkit(monkeypatch):
+    monkeypatch.setattr(_browser.sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "brimp", None)
+    info = _browser.browser_info()
+    assert info["installed"] is False
+    assert "Windows" in info["unavailable"]
+    with pytest.raises(RuntimeError, match="use fetch_page"):
+        _browser.browser_fetch("https://example.com")

@@ -6,6 +6,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from ...exceptions import PipelineError, PipelineStateError
+from ...execution import output_path
 from ..base import ItemPipeline
 from ..utils import ensure_pipeline_item, item_to_json, resolve_path
 
@@ -24,11 +25,12 @@ class SQLitePipeline(ItemPipeline):
         table: str = "items",
         base_dir: str | Path | None = None,
     ) -> None:
-        self.path = resolve_path(path, base_dir)
+        self._path_template = self.path = resolve_path(path, base_dir)
         self.table = _table_name(table)
         self._connection: sqlite3.Connection | None = None
 
     def open_spider(self) -> None:
+        self.path = output_path(self._path_template)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(self.path)
         self._connection.execute(

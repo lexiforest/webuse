@@ -1,6 +1,10 @@
 version = 1
 revision = 3
 requires-python = ">=3.11.4"
+resolution-markers = [
+    "sys_platform != 'win32'",
+    "sys_platform == 'win32'",
+]
 
 [[package]]
 name = "aiofile"
@@ -59,13 +63,12 @@ name = "brimp"
 version = "0.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "brimp-webkit" },
+    { name = "brimp-webkit", marker = "sys_platform != 'win32'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5f/f3/ec481640349aa411719a57fe45af7f861c31ef837c61f46afc9e49272ed6/brimp-0.1.4-cp311-abi3-macosx_26_0_arm64.whl", hash = "sha256:de2706bd3ea326248bf1798a99fc0f92478a9506e876475dc961cb229194a2db", size = 20874810, upload-time = "2026-11-30T12:04:44.097Z" },
     { url = "https://files.pythonhosted.org/packages/a1/5a/5dccc230dbd66da41d3460ec4a39a0c5b046de48ca2116b86f8f7befcfbe/brimp-0.1.4-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:6770ea5822d79de0dc981f7798056e3d99092c3c0e3e8399798880df95190f2f", size = 50152757, upload-time = "2026-11-30T12:04:47.761Z" },
     { url = "https://files.pythonhosted.org/packages/dd/0d/7bd2d27b0c7018e72ec83190c6efcd8be35318852d57f2d800da861f5bce/brimp-0.1.4-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:07e7a114ccb7317376213b475a4c0ba9eeed4c741b921e0e73017e7ed0703d79", size = 51405536, upload-time = "2026-11-30T12:04:51.999Z" },
-    { url = "https://files.pythonhosted.org/packages/51/b8/88d92e93405832db599932fb6e008e0401e3ac1987b4e299a61353da2086/brimp-0.1.4-cp311-abi3-win_amd64.whl", hash = "sha256:9a452a466e012ebaa7ebf9e6cd7d1b70aafce56a651779c9ed2e4e6af2a535c2", size = 35474397, upload-time = "2026-11-30T12:04:56.139Z" },
 ]
 
 [[package]]
@@ -983,7 +986,7 @@ source = { editable = "." }
 dependencies = [
     { name = "aiofile" },
     { name = "aiosqlite" },
-    { name = "brimp" },
+    { name = "brimp", marker = "sys_platform != 'win32'" },
     { name = "curl-cffi" },
     { name = "jsonschema" },
     { name = "loguru" },
@@ -1004,7 +1007,7 @@ dev = [
 requires-dist = [
     { name = "aiofile", specifier = ">=3.12.3" },
     { name = "aiosqlite", specifier = ">=0.22.1" },
-    { name = "brimp", specifier = ">=0.1.4" },
+    { name = "brimp", marker = "sys_platform != 'win32'", specifier = ">=0.1.4" },
     { name = "curl-cffi", specifier = ">=0.16.0" },
     { name = "jsonschema", specifier = ">=4.26" },
     { name = "loguru", specifier = ">=0.7.3" },

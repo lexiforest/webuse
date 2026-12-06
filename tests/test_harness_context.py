@@ -12,10 +12,15 @@ smoke = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/smoke_
 
 
 def snapshot(root):
-    workspace = {"directory": f"{root}/project", "skill": f"{root}/skills/SKILL.md"}
+    workspace = {
+        "directory": f"{root}/project",
+        "skill": f"{root}/skills/SKILL.md",
+        "skills": {"scrapyMigration": f"{root}/skills/scrapy/SKILL.md"},
+    }
     initial = {
         "model": "test-model",
-        "messages": [
+        "prompt_cache_key": f"session-{root}",
+        "input": [
             {
                 "role": "system",
                 "content": f"Work in {workspace['directory']}; read {workspace['skill']}.",
@@ -24,19 +29,18 @@ def snapshot(root):
         "tools": [
             {
                 "type": "function",
-                "function": {
-                    "name": "read",
-                    "parameters": {"type": "object", "required": ["path"]},
-                },
+                "name": "read",
+                "parameters": {"type": "object", "required": ["path"]},
             }
         ],
     }
     after_docs = copy.deepcopy(initial)
-    after_docs["messages"].extend(
+    after_docs["input"].extend(
         [
             {
-                "role": "tool",
-                "content": json.dumps(
+                "type": "function_call_output",
+                "call_id": "workspace-info",
+                "output": json.dumps(
                     {
                         **workspace,
                         "framework": {
@@ -46,8 +50,16 @@ def snapshot(root):
                     }
                 ),
             },
-            {"role": "tool", "content": "Skill contents"},
-            {"role": "tool", "content": "Documentation contents"},
+            {
+                "type": "function_call_output",
+                "call_id": "skill",
+                "output": "Skill contents",
+            },
+            {
+                "type": "function_call_output",
+                "call_id": "docs",
+                "output": "Documentation contents",
+            },
         ]
     )
     return smoke["context_snapshot"]([initial, {}, {}, after_docs], workspace)
@@ -64,12 +76,12 @@ def test_only_fixture_paths_are_normalized(roots):
 def test_context_drift_fails_with_a_readable_diff(change):
     packaged, development = snapshot("/tmp/first"), snapshot("/tmp/second")
     if change == "prompt":
-        development["initial"]["messages"][0]["content"] += " Different instructions."
+        development["initial"]["input"][0]["content"] += " Different instructions."
     elif change == "tool":
-        development["initial"]["tools"][0]["function"]["parameters"]["required"] = []
+        development["initial"]["tools"][0]["parameters"]["required"] = []
     else:
         index = {"runtime": 1, "skill": 2, "docs": 3}[change]
-        development["after_docs"]["messages"][index]["content"] += " changed"
+        development["after_docs"]["input"][index]["output"] += " changed"
     with pytest.raises(AssertionError, match="Harness context differs") as error:
         smoke["assert_context_parity"](packaged, development)
     assert "--- packaged Harness context" in str(error.value)

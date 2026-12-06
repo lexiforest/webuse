@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from ..dedupe import RequestDedupeConfig, run_id
 from ..engine.window_state import checkpoint_run
+from ..execution import execution_context, execution_id
 
 from pydantic import BaseModel, ValidationError
 
@@ -386,7 +387,8 @@ class BaseSpider:
         self._run_state = state
         token = run_id.set(identity)
         try:
-            yield
+            with execution_context(execution_id(identity)):
+                yield
         finally:
             self._run_state = None
             run_id.reset(token)

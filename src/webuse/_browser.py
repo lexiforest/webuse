@@ -1,6 +1,7 @@
 """Rendered-page inspection for Harness, using the configured Python runtime."""
 
 import json
+import sys
 from importlib.metadata import PackageNotFoundError, version
 from urllib.parse import urlsplit
 
@@ -15,9 +16,16 @@ def browser_info() -> dict:
             packages[name] = None
     return {
         "engine": "webkit",
-        "installed": all(packages.values()),
+        "installed": sys.platform != "win32" and all(packages.values()),
         "packages": packages,
         "runtime_checked": False,
+        **(
+            {
+                "unavailable": "browser_fetch is unavailable on Windows; use fetch_page for HTTP inspection."
+            }
+            if sys.platform == "win32"
+            else {}
+        ),
     }
 
 
@@ -32,6 +40,8 @@ def browser_fetch(url: str, *, wait_for_selector: str | None = None) -> dict:
         raise ValueError("Only HTTP(S) URLs are supported.")
     if wait_for_selector is not None and not wait_for_selector.strip():
         raise ValueError("wait_for_selector must be a nonempty CSS selector.")
+    if sys.platform == "win32":
+        raise RuntimeError(browser_info()["unavailable"])
     try:
         import brimp
     except ImportError as error:

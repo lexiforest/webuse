@@ -15,8 +15,8 @@ Failure rate excludes cancelled runs; current activity is independent of the tim
 
 Paginated views offer **10, 20, 50, or 100 per page** and a **Page** input with
 **Go**. Changing the page size or filter returns to page 1. Projects, executions,
-records, and Stats tables load the requested page from the server; JSONL exports
-still include all records from the execution.
+previews, and Stats tables load the requested page from the server. Original-file
+downloads include the bytes present when the download starts.
 
 ## 1. Open Your Project
 
@@ -83,7 +83,7 @@ Execution views use `/executions/ID/monitor`, `/executions/ID/logs`, and
 `/executions/ID/data`, accessible from **Executions**.
 
 Click **Monitor** on an execution's row to open its monitoring dashboard. The header
-always shows execution status, duration, trigger, and saved item count. Use **Panels**
+always shows execution status, duration, trigger, and preview sample count. Use **Panels**
 to enable or disable built-in panels for this project, or **Restore defaults** to
 reset the selection. Panel order is fixed.
 
@@ -94,8 +94,8 @@ marked unavailable until that instrumentation exists; Harness usage is separate.
 ![Monitoring view showing a completed crawler's saved execution totals.](/screenshots/harness/11-monitoring.png)
 
 Use the shared time range and refresh controls, or drag a chart's time slider to
-filter charts and logs. Data quality samples the first 100 saved items across the
-execution. Blank charts explain when telemetry is missing rather than showing zeros.
+filter charts and logs. Data quality uses the execution's bounded preview (at most
+100 items / 1 MiB). Blank charts explain when telemetry is missing rather than showing zeros.
 
 Configure Prometheus in **Settings → Monitoring**, which edits the global YAML file.
 `WEBUSE_PROMETHEUS_URL` overrides the saved URL. Logs and saved
@@ -133,9 +133,10 @@ logs and can be retried. Harness conversations and Pi session state remain in SQ
 
 ![Logs view showing output from the selected crawler execution.](/screenshots/harness/10-logs.png)
 
-Click **Data** on the execution's row to inspect records as they are written. Partial
-records remain available after failure or cancellation. **Export JSONL** downloads
-the records collected so far. Check a few records against the source website: are the expected fields
+Click **Data** on the execution's row to inspect the bounded **Preview** and original
+output **Files**. Click a filename to download it. Files and previews remain available
+after failure or cancellation; a preview is not the complete dataset. Check a few
+records against the source website: are the expected fields
 present, and do their values look correct? A successful execution can still extract
 incomplete or incorrect data.
 

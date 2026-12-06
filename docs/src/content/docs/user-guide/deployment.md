@@ -80,6 +80,19 @@ It includes Bash, Git, ripgrep (`rg`), and fd (`fd`, also available as `fdfind`)
 for Harness tools, along with the browser runtime dependencies. Pi can use these
 installed commands without downloading them on first use.
 
+The image includes version-matched Markdown docs for Harness. Both the image and
+`ops/compose.yaml` set these persistent paths:
+
+```yaml
+WEBUSE_DB_PATH: /opt/webuse/webuse.db
+WEBUSE_WORKSPACE_DIR: /opt/webuse/projects
+WEBUSE_CONFIG_PATH: /opt/webuse/config.yaml
+```
+
+Compose mounts `webuse-data` at `/opt/webuse` and publishes the UI on port
+`2951`. Projects, output files, logs, settings, and skills survive container
+replacement. Mount `/opt/webuse` when using `docker run` directly as well.
+
 The locked `brimp-webkit` dependency currently requires Linux AMD64. Build from
 the repository root (Docker Desktop can emulate AMD64 on an ARM64 host):
 
@@ -155,7 +168,7 @@ The launcher opens a browser and stores data in `~/.webuse`. Use
 `--no-open`, `--data-dir`, and `--port` to change these defaults.
 New projects live in `~/webuse-projects/`; override this with
 `WEBUSE_WORKSPACE_DIR`. Jobs run directly from working files, with outputs in
-`executions/`; there are no source snapshots or copies per execution. Use Git for code history
+`data/<execution-id>/` and logs in `logs/<execution-id>/`. Use Git for code history
 and back up SQLite separately.
 See [Harness Internals](../../advanced/harness-internals/#source-development)
 for the source development workflow.

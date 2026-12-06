@@ -116,7 +116,9 @@ return the current DOM with `wait.completed: false` and a warning. HTTP error
 pages are returned for inspection. `workspace_info` reports installed browser
 packages under `framework.browser` without launching the engine.
 
-Brimp and its WebKit package install with Webuse. Current WebKit wheels require
+Brimp and its WebKit package install with Webuse on non-Windows systems. Windows
+installs omit both; `browser_fetch` reports unavailable while `fetch_page` and
+HTTP crawling remain usable. Current WebKit wheels require
 macOS 26+ on Apple Silicon, or Linux x86-64 with glibc 2.39+ (Ubuntu 24.04+).
 Linux also needs a display or Xvfb, D-Bus, and WebKit's system dependencies;
 see [brimp's platform setup](https://docs.brimp.ai/development/packaging/#webkit-companion-packages).
@@ -254,7 +256,8 @@ llm:
   max_output_tokens: 8192
 ```
 
-Saved UI model settings take precedence over file configuration as a group.
+Settings edits the same global YAML configuration used by Python and Harness;
+environment variables take precedence over its model settings.
 Blank limit fields select automatic detection. Changing the endpoint or model
 in Settings clears manual limits.
 

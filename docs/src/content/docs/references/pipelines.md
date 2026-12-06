@@ -107,6 +107,12 @@ pipeline entry. See [Crawl State](../../advanced/state/) for schema and retry li
 
 ## Separate outputs by item type
 
+File destinations accept `{execution_id}`, for example
+`data/{execution_id}/items.jsonl`. Paths resolve when pipelines open. All outputs
+in a Spider run share one ID, including direct Python runs; a new run gets a new
+ID and `run(resume=True)` reuses the checkpoint's ID. Orchestrated runs use the
+execution ID supplied by the UI.
+
 Use `items` on a pipeline entry to select the models it processes:
 
 ```yaml

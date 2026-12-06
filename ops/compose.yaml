@@ -1,5 +1,6 @@
 services:
   webuse:
+    platform: linux/amd64
     build:
       context: ..
       dockerfile: ops/Dockerfile
@@ -11,7 +12,9 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 2951
-      WEBUSE_DB_PATH: /data/webuse.db
+      WEBUSE_DB_PATH: /opt/webuse/webuse.db
+      WEBUSE_WORKSPACE_DIR: /opt/webuse/projects
+      WEBUSE_CONFIG_PATH: /opt/webuse/config.yaml
       WEBUSE_PYTHON_COMMAND: /app/.venv/bin/python
       WEBUSE_LOCAL_MODEL_HOST: host.docker.internal
       WEBUSE_PROMETHEUS_URL: http://prometheus:9090
@@ -19,7 +22,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - webuse-data:/data
+      - webuse-data:/opt/webuse
 
   statsd-exporter:
     image: prom/statsd-exporter

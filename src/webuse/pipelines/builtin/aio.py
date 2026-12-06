@@ -13,6 +13,7 @@ from curl_cffi import AsyncSession
 from pydantic import BaseModel
 
 from ...exceptions import PipelineError, PipelineStateError
+from ...execution import output_path
 from ..base import AsyncItemPipeline
 from ..utils import ensure_pipeline_item, item_to_dict, item_to_json
 from .assets import AssetDownloadPipeline, _asset_path, _content, _urls_from_item
@@ -24,6 +25,7 @@ from .webhook import WebhookPipeline, _response_text
 
 class AsyncJsonlPipeline(JsonlPipeline, AsyncItemPipeline):
     async def open_spider(self) -> None:
+        self.path = output_path(self._path_template)
         self._write_lock = asyncio.Lock()
         await asyncio.to_thread(self.path.parent.mkdir, parents=True, exist_ok=True)
         self._file = await async_open(
@@ -48,6 +50,7 @@ class AsyncJsonlPipeline(JsonlPipeline, AsyncItemPipeline):
 
 class AsyncCsvPipeline(CsvPipeline, AsyncItemPipeline):
     async def open_spider(self) -> None:
+        self.path = output_path(self._path_template)
         self._write_lock = asyncio.Lock()
         await asyncio.to_thread(self.path.parent.mkdir, parents=True, exist_ok=True)
         self._write_header = not self.append or not await asyncio.to_thread(
@@ -83,6 +86,7 @@ class AsyncCsvPipeline(CsvPipeline, AsyncItemPipeline):
 
 class AsyncSQLitePipeline(SQLitePipeline, AsyncItemPipeline):
     async def open_spider(self) -> None:
+        self.path = output_path(self._path_template)
         self._write_lock = asyncio.Lock()
         await asyncio.to_thread(self.path.parent.mkdir, parents=True, exist_ok=True)
         self._connection = await aiosqlite.connect(self.path)
@@ -165,6 +169,7 @@ class AsyncWebhookPipeline(WebhookPipeline, AsyncItemPipeline):
 
 class AsyncAssetDownloadPipeline(AssetDownloadPipeline, AsyncItemPipeline):
     async def open_spider(self) -> None:
+        self.directory = output_path(self._directory_template)
         # Only active downloads and their waiters keep these locks alive.
         self._path_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         await asyncio.to_thread(self.directory.mkdir, parents=True, exist_ok=True)

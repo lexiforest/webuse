@@ -284,9 +284,48 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                     "    pages:\n      default:\n        extract:\n          page:\n"
                     "            fields:\n              title: h1\n"
                 )
+                # Enforce JSON media types across the actual server middleware.
+                for content_type in (
+                    "text/plain",
+                    "application/x-www-form-urlencoded",
+                    "multipart/form-data",
+                ):
+                    rejected = client.post(
+                        base + "/api/projects",
+                        headers={"Content-Type": content_type},
+                        data=json.dumps({"name": "Rejected", "files": []}),
+                        timeout=5,
+                    )
+                    assert rejected.status_code == 415, rejected.text
+                # Host, Origin, fetch metadata, and proxy headers are unrestricted.
+                browser_headers = {
+                    "Host": "webuse.example.com:8443",
+                    "Origin": "https://another.example",
+                    "X-Forwarded-Proto": "https",
+                    "Sec-Fetch-Site": "cross-site",
+                }
+                if dev_ui:
+                    # Vite retains its own development-server host policy.
+                    browser_headers.pop("Host")
+                response = client.get(
+                    base + "/api/projects", headers=browser_headers, timeout=5
+                )
+                assert response.status_code == 200, response.text
+                preflight = client.options(
+                    base + "/api/projects",
+                    headers={
+                        **browser_headers,
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "content-type",
+                    },
+                    timeout=5,
+                )
+                assert "access-control-allow-origin" not in preflight.headers
+                assert api("GET", "/api/projects")["projects"] == []
                 created = api(
                     "POST",
                     "/api/projects",
+                    headers=browser_headers,
                     json={
                         "name": "Release smoke",
                         "files": [{"path": "webuse.yaml", "content": config}],
@@ -307,7 +346,7 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                     "GET", f"/api/logs?execution_id={execution['id']}"
                 )
                 items = api("GET", f"/api/data?execution_id={execution['id']}")[
-                    "dataItems"
+                    "samples"
                 ]
                 assert len(items) == 1, items
                 assert items[0]["item"]["title"] == "Packaged UI smoke", items
@@ -381,7 +420,7 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                 ).read_text() == "Pi edited this workspace."
                 crawl_result = json.loads(tool_messages[7]["output"])
                 assert crawl_result["status"] == "succeeded", crawl_result
-                assert crawl_result["records"][0]["title"] == "Packaged UI smoke", (
+                assert crawl_result["samples"][0]["title"] == "Packaged UI smoke", (
                     crawl_result
                 )
                 history = api(

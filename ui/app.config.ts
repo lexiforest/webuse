@@ -6,6 +6,7 @@ import type { Nitro } from "nitropack";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  middleware: "./src/middleware.ts",
   serialization: { mode: "json" },
   vite: {
     plugins: [tailwindcss()]

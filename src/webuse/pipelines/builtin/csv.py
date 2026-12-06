@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from ...exceptions import PipelineStateError
+from ...execution import output_path
 from ..base import ItemPipeline
 from ..utils import ensure_pipeline_item, item_to_dict, resolve_path
 
@@ -25,7 +26,7 @@ class CsvPipeline(ItemPipeline):
         append: bool = True,
         base_dir: str | Path | None = None,
     ) -> None:
-        self.path = resolve_path(path, base_dir)
+        self._path_template = self.path = resolve_path(path, base_dir)
         self.fieldnames = fieldnames
         self.append = append
         self._file: Any = None
@@ -33,6 +34,7 @@ class CsvPipeline(ItemPipeline):
         self._write_header = False
 
     def open_spider(self) -> None:
+        self.path = output_path(self._path_template)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         mode = "a" if self.append else "w"
         self._write_header = (

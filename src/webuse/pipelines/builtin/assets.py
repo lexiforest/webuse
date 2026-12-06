@@ -9,6 +9,7 @@ from curl_cffi import Session
 from pydantic import BaseModel
 
 from ...exceptions import PipelineError, PipelineStateError
+from ...execution import output_path
 from ..base import ItemPipeline
 from ..utils import ensure_pipeline_item, item_to_dict, resolve_path
 
@@ -64,7 +65,7 @@ class AssetDownloadPipeline(ItemPipeline):
         base_dir: str | Path | None = None,
         **request_kwargs: Any,
     ) -> None:
-        self.directory = resolve_path(directory, base_dir)
+        self._directory_template = self.directory = resolve_path(directory, base_dir)
         self.urls_field = urls_field
         self.output_field = output_field
         self.method = method.upper()
@@ -80,6 +81,7 @@ class AssetDownloadPipeline(ItemPipeline):
         self._owns_session = session is None
 
     def open_spider(self) -> None:
+        self.directory = output_path(self._directory_template)
         self.directory.mkdir(parents=True, exist_ok=True)
         if self._session is None:
             self._session = Session()

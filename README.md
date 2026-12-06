@@ -36,11 +36,14 @@ also manage the process for you.
 
 ## Install
 
-Requires Python 3.11 or newer. Add the Python package to your project:
+Requires Python 3.11.4 or newer. Add the Python package to your project:
 
 ```bash
 pip install webuse
 ```
+
+Windows installs support HTTP crawling and the local UI without Brimp/WebKit.
+Rendered-page inspection requires a [supported browser platform](docs/src/content/docs/references/harness.md#tools).
 
 ## Quick start
 
@@ -138,7 +141,7 @@ metrics stay in Prometheus.
 Edit the generated files in `spiders/` to define what to follow and extract.
 You can write them yourself or use a coding agent with the
 [Webuse crawler skill](ui/skills/webuse-crawlers/SKILL.md). See the
-[quick-start guide](docs/src/content/docs/user-guide/quick-start.md) for examples.
+[Writing Code guide](docs/src/content/docs/user-guide/writing-code.md) for examples.
 
 To use the local Harness, code editor, and dashboard:
 

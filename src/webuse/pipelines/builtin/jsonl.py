@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from ...exceptions import PipelineStateError
+from ...execution import output_path
 from ..base import ItemPipeline
 from ..utils import ensure_pipeline_item, item_to_json, resolve_path
 
@@ -16,11 +17,12 @@ class JsonlPipeline(ItemPipeline):
         append: bool = True,
         base_dir: str | Path | None = None,
     ) -> None:
-        self.path = resolve_path(path, base_dir)
+        self._path_template = self.path = resolve_path(path, base_dir)
         self.append = append
         self._file: Any = None
 
     def open_spider(self) -> None:
+        self.path = output_path(self._path_template)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._file = self.path.open("a" if self.append else "w", encoding="utf-8")
 

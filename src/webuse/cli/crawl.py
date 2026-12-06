@@ -28,7 +28,7 @@ from ..pipelines import (
 )
 from ..pipelines.utils import _apipeline_lifecycle
 from ..signals import SignalBus
-from ..execution import execution_context
+from ..execution import execution_context, output_path
 from ..preview import execution_preview, PreviewReporter
 from ..metrics.execution import execution_metrics
 from ..diagnostics import execution_diagnostics
@@ -289,7 +289,7 @@ def _spider_targets_from_crawl_target(
 def _output_pipeline(
     output: str, *, asynchronous: bool = False, resume: bool = False
 ) -> ItemPipeline:
-    path = Path(output)
+    path = output_path(output)
     extension = path.suffix.lower()
     pipeline_class = _OUTPUT_EXTENSIONS.get(extension)
     if pipeline_class is None:
