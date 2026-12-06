@@ -1,0 +1,43 @@
+[package]
+name = "webuse"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "webuse-rs"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+cookie_store = { version = "0.22", default-features = false }
+encoding_rs = "0.8"
+flate2 = "1"
+http-body-util = "0.1"
+indexmap = { version = "2", features = ["serde"] }
+percent-encoding = "2"
+hyper = { version = "1", features = ["client", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "http2", "tokio"] }
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "ring", "webpki-roots", "tls12"] }
+jsonschema = { version = "0.58", default-features = false }
+redis = { version = "0.32", default-features = false, features = ["tokio-comp"] }
+regex = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+scraper = { version = "0.24", features = ["atomic"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde-saphyr = { version = "2", default-features = false, features = ["deserialize"] }
+sha1 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "fs", "io-util", "io-std", "time", "signal"] }
+tokio-util = "0.7"
+tempfile = "3"
+url = { version = "2", features = ["serde"] }
+
+[dev-dependencies]
+hyper = { version = "1", features = ["server"] }

@@ -1,0 +1,47 @@
+{
+  "config": {
+    "start_urls": ["https://test/"],
+    "concurrency": 1,
+    "max_depth": 1,
+    "allowed_domains": ["test"],
+    "pages": {
+      "default": {
+        "extract": {"page": {"fields": {"title": "h1"}}},
+        "follow": {"css": "a", "page_type": "detail"}
+      },
+      "detail": {
+        "extract": {
+          "product": {
+            "item_css": "article",
+            "fields": {
+              "title": "h2",
+              "href": {"css": "a", "attr": "href"},
+              "tags": {"css": "em", "all": true},
+              "missing": ".absent"
+            }
+          }
+        },
+        "follow": ".next"
+      }
+    }
+  },
+  "pages": {
+    "https://test/": "<h1>Home</h1><a href='/detail#first'>first</a><a href='/detail#again'>again</a><a href='https://outside.test/'>outside</a>",
+    "https://test/detail": "<article><h2>One <b>book</b></h2><a href='/asset'>asset</a><em>A</em><em>B</em></article><article><h2>Two</h2></article><a class='next' href='/deeper'>deeper</a>"
+  },
+  "items": [
+    {"title": "Home", "_type": "page"},
+    {"title": "One book", "href": "https://test/asset", "tags": ["A", "B"], "missing": null, "_type": "product"},
+    {"title": "Two", "href": null, "tags": [], "missing": null, "_type": "product"}
+  ],
+  "stats": {
+    "queued": 2,
+    "fetched": 2,
+    "followed_links": 2,
+    "skipped_duplicates": 1,
+    "skipped_rules": 2,
+    "skipped_robots": 0,
+    "skipped_ignored": 0
+  },
+  "visited": ["https://test/", "https://test/detail"]
+}
