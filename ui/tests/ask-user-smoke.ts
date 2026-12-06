@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import type { APIEvent } from "@solidjs/start/server";
 import type { AssistantQuestion } from "../src/lib/assistant-question";
@@ -8,7 +9,7 @@ import { GET as history, POST as send, DELETE as stop } from "../src/routes/api/
 import { POST as answer } from "../src/routes/api/assistant-answer";
 import { responseChunks } from "./responses-fixture";
 
-const originalFetch = globalThis.fetch, originalSettings = store.getSettings(), wasStopping = runtime.orchestrator.stopping;
+const originalFetch = globalThis.fetch, originalSettings = getSettings(), wasStopping = runtime.orchestrator.stopping;
 const event = (path: string, value?: unknown) => ({ request: new Request(`http://localhost/api/${path}`, value === undefined ? {} : {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value),
 }) }) as APIEvent;
@@ -19,19 +20,31 @@ const waitFor = async (check: () => boolean, details = () => "") => {
 const questionArgs = { question: "Which output format?", context: "Choose the format for this crawler.", options: [{ id: "jsonl", label: "JSONL", description: "One record per line." }, { id: "csv", label: "CSV" }] };
 let args: unknown = questionArgs;
 let nested = false, holdAfterAnswer = false, requests = 0, modelInput = "", projectNumber = 0;
+let findBeforeQuestion = false;
 const projects: number[] = [];
 const settings = (harness = {}) => ({ llm: { model: "ask-user-test", contextWindow: "131072", maxOutputTokens: "8192", baseUrl: "http://ask-user.invalid/v1", apiKey: "test" }, harness });
 globalThis.fetch = async (input, init) => {
   assert.equal(String(input), "http://ask-user.invalid/v1/responses");
   const request = JSON.parse(String(init?.body));
   assert.ok(request.tools.some((tool: any) => tool.name === "ask_user"));
+  assert.ok(request.tools.some((tool: any) => tool.name === "find_files"));
+  assert.ok(!request.tools.some((tool: any) => tool.name === "find"), "DeepSeek rejects find alongside web search");
+  if (request.model === "deepseek-flash") assert.ok(request.tools.some((tool: any) => tool.type === "deepseek_web_search"));
   modelInput = JSON.stringify(request.input);
   if (holdAfterAnswer && requests > 0) return new Promise((_resolve, reject) => {
     const abort = () => reject(new DOMException("Aborted", "AbortError"));
     init?.signal?.addEventListener("abort", abort, { once: true });
     if (init?.signal?.aborted) abort();
   });
-  const delta = requests++ === 0 ? { tool_calls: [{ index: 0, id: `question-${projectNumber}`, type: "function", function: {
+  const step = requests++;
+  if (findBeforeQuestion && step === 1) {
+    const output = request.input.filter((item: any) => item.type === "function_call_output").at(-1)?.output ?? "";
+    assert.match(output, /input\.txt/, "Pi's renamed finder must return the project file");
+  }
+  const delta = findBeforeQuestion && step === 0 ? { tool_calls: [{ index: 0, id: `find-${projectNumber}`, type: "function", function: {
+    name: nested ? "codemode" : "find_files",
+    arguments: JSON.stringify(nested ? { code: 'text(await tools.find_files({ pattern: "input.txt" }));' } : { pattern: "input.txt" }),
+  } }] } : step === (findBeforeQuestion ? 1 : 0) ? { tool_calls: [{ index: 0, id: `question-${projectNumber}`, type: "function", function: {
     name: nested ? "codemode" : "ask_user",
     arguments: JSON.stringify(nested ? { code: `text(await tools.ask_user(${JSON.stringify(args)}));` } : args),
   } }] } : { content: "Decision received." };
@@ -40,7 +53,7 @@ globalThis.fetch = async (input, init) => {
 };
 const begin = async () => {
   requests = 0; modelInput = "";
-  const project = store.createProject({ name: `Ask user ${++projectNumber}`, target: "", files: [{ path: "input.txt", content: "original" }] });
+  const project = store.createProject({ name: `Ask user ${++projectNumber}`, files: [{ path: "input.txt", content: "original" }] });
   projects.push(project.id);
   const session = store.createSession(project.id, "Output decision");
   const response = await send(event("assistant-project", { projectId: project.id, sessionId: session.id, message: "Help configure this crawler", files: project.files, revision: project.revision }));
@@ -54,7 +67,7 @@ const begin = async () => {
 
 try {
   runtime.orchestrator.stopping = false;
-  store.saveSettings(settings({ turnTimeoutSeconds: 1 }));
+  saveSettings(settings({ turnTimeoutSeconds: 1 }));
   const first = await begin();
   await waitFor(() => first.questions().length === 1);
   const question = first.questions()[0];
@@ -102,7 +115,7 @@ try {
 
   nested = true;
   // Allow a cold QuickJS worker to initialize, including on busy build hosts.
-  store.saveSettings(settings({ turnTimeoutSeconds: 5 }));
+  saveSettings(settings({ turnTimeoutSeconds: 5 }));
   const nestedQuestion = await begin();
   await waitFor(() => nestedQuestion.questions().length === 1, () => `${JSON.stringify(store.listMessages(nestedQuestion.session.id))}\n${modelInput.slice(-4000)}`);
   await new Promise(resolve => setTimeout(resolve, 5200));
@@ -112,7 +125,7 @@ try {
   assert.match(modelInput, /nested answer/);
   nested = false;
 
-  store.saveSettings(settings({ turnTimeoutSeconds: 1 }));
+  saveSettings(settings({ turnTimeoutSeconds: 1 }));
   holdAfterAnswer = true;
   const resumedTimer = await begin();
   await waitFor(() => resumedTimer.questions().length === 1);
@@ -131,7 +144,7 @@ try {
   assert.equal((await cancelled.reply(cancelled.questions()[0].id, { status: "answered", text: "too late" })).status, 409);
   assert.equal(runtime.assistantQuestions.size, 0);
 
-  store.saveSettings(settings({ maxToolCalls: 1 }));
+  saveSettings(settings({ maxToolCalls: 1 }));
   const limited = await begin();
   await waitFor(() => limited.questions().length === 1);
   await limited.reply(limited.questions()[0].id, { status: "answered", text: "saved at boundary" });
@@ -139,7 +152,7 @@ try {
   assert.equal(store.listMessages(limited.session.id).at(-1)?.metadata.stopped, true);
   assert.ok(JSON.stringify(store.getAssistantState(limited.session.id)).includes("saved at boundary"));
 
-  store.saveSettings(settings());
+  saveSettings(settings());
   args = { question: "Duplicate options?", options: [{ id: "same", label: "One" }, { id: "same", label: "Two" }] };
   const invalid = await begin();
   await invalid.finish();
@@ -153,11 +166,27 @@ try {
   assert.equal(orphan.answer.status, "cancelled");
   assert.match(orphan.answer.reason, /interrupted/);
   assert.equal((await invalid.reply("orphan", { status: "answered", text: "too late" })).status, 409);
+
+  // Reproduce the reported provider combination through the real Pi tool loop.
+  const deepseekSettings = settings();
+  saveSettings({ ...deepseekSettings, llm: { ...deepseekSettings.llm, model: "deepseek-flash" } });
+  findBeforeQuestion = true;
+  args = questionArgs;
+  for (const useCodemode of [false, true]) {
+    nested = useCodemode;
+    const deepseek = await begin();
+    await waitFor(() => deepseek.questions().length === 1);
+    await deepseek.reply(deepseek.questions()[0].id, { status: "answered", option: "jsonl" });
+    await deepseek.finish();
+    assert.deepEqual(deepseek.questions()[0].answer, { status: "answered", option: "jsonl", text: "" });
+    assert.equal(store.listMessages(deepseek.session.id).at(-1)?.content, "Decision received.");
+    assert.equal(requests, 3, "File search, user question, and answer must complete with web search enabled");
+  }
   console.log("Ask user passed: Pi tool loop, persisted cards and answers, refresh/disconnect, ownership, validation, duplicate submission, free text, skip, Stop, nested calls, waiting-time exemption, call budgets, and interrupted recovery.");
 } finally {
   for (const id of projects) cancelAssistant(id);
   await waitFor(() => projects.every(id => !runtime.assistantTurns.has(id)));
   globalThis.fetch = originalFetch;
-  store.saveSettings(originalSettings);
+  saveSettings(originalSettings);
   runtime.orchestrator.stopping = wasStopping;
 }

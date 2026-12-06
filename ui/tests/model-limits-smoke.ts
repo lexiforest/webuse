@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { contextBudgets, modelCatalog, resolveModelLimits } from "../src/lib/server/model-limits";
@@ -25,7 +26,7 @@ for (const contextWindow of [16384, 32768, 131072, 1_000_000]) {
 }
 assert.equal(new Set(modelCatalog.flatMap(entry => entry.ids)).size, modelCatalog.flatMap(entry => entry.ids).length);
 
-const originalSettings = store.getSettings();
+const originalSettings = getSettings();
 const originalFetch = globalThis.fetch;
 const originalPython = process.env.WEBUSE_PYTHON_COMMAND;
 let mode: "recover" | "threshold" | "failed-summary" | "empty" | "exhausted" = "recover";
@@ -37,12 +38,12 @@ const stream = (delta: unknown, finish: string, usage?: object) => {
 };
 let projectNumber = 0;
 const project = () => {
-  const p = store.createProject({ name: `Context regression ${++projectNumber}`, target: "https://example.com", files: [{ path: "crawler.py", content: "# crawler documentation\n".repeat(1100) }] });
+  const p = store.createProject({ name: `Context regression ${++projectNumber}`, files: [{ path: "crawler.py", content: "# crawler documentation\n".repeat(1100) }] });
   return { projectId: p.id, sessionId: store.getOrCreateSession(p.id)!.id, message: "Inspect the crawler" };
 };
 try {
   process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "where" : "/usr/bin/false";
-  store.saveSettings({ llm: { model: "limits-test", baseUrl: "http://limits.invalid/v1", contextWindow: "32768", maxOutputTokens: "8192" } });
+  saveSettings({ llm: { model: "limits-test", baseUrl: "http://limits.invalid/v1", contextWindow: "32768", maxOutputTokens: "8192" } });
   globalThis.fetch = async (_input, init) => {
     const request = JSON.parse(String(init?.body));
     assert.ok(request.max_output_tokens >= 1024, "Never send a one-token response budget");
@@ -86,13 +87,13 @@ try {
   const exhausted = await runAssistant({ ...project(), message: "huge prompt ".repeat(20000) });
   assert.ok(exhausted.error, exhausted.content);
   assert.equal(calls, 0);
-  store.saveSettings({ llm: { model: "unknown", baseUrl: "http://limits.invalid/v1" } });
+  saveSettings({ llm: { model: "unknown", baseUrl: "http://limits.invalid/v1" } });
   const unknown = await runAssistant(project());
   assert.match(unknown.error || "", /context window is unknown/);
   assert.equal(calls, 0);
 } finally {
   globalThis.fetch = originalFetch;
   process.env.WEBUSE_PYTHON_COMMAND = originalPython;
-  store.saveSettings(originalSettings);
+  saveSettings(originalSettings);
 }
 console.log("Model limits passed: precedence, unknown models, budgets, Pi compaction recovery, failed summaries, empty replies, and exhausted contexts.");

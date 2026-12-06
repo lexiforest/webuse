@@ -1,6 +1,7 @@
 import type { APIEvent } from "@solidjs/start/server";
 import { body, json } from "~/lib/server/http";
 import { conversionPrompt } from "~/lib/scrapy-conversion";
+import { projectFolderName } from "~/lib/project-name";
 import { store } from "~/lib/server/store";
 import { conversionDestination, inspectConversionSource, workspaceDisplayPath, WorkspaceConflict } from "~/lib/server/workspace";
 
@@ -12,14 +13,14 @@ export async function POST(event: APIEvent) {
   try {
     const name = value.name.trim();
     const snapshot = inspectConversionSource(value.sourceDirectory.trim());
-    const destination = conversionDestination(name, snapshot.directory);
+    const destination = conversionDestination(projectFolderName(name), snapshot.directory);
     if (value.action === "preview") return json({
       sourceDirectory: snapshot.directory, destination: workspaceDisplayPath(destination), revision: snapshot.revision,
       fileCount: snapshot.manifest.length, bytes: snapshot.manifest.reduce((total, file) => total + file.size, 0),
       files: snapshot.manifest.map(file => file.path), excluded: snapshot.excluded,
       hasScrapyConfig: snapshot.manifest.some(file => file.path === "scrapy.cfg"),
     });
-    const project = store.createProject({ name, target: "Convert Scrapy project", files: [] }, { directory: snapshot.directory, revision: value.revision as string });
+    const project = store.createProject({ name, files: [] }, { directory: snapshot.directory, revision: value.revision as string });
     const session = store.getOrCreateSession(project.id)!;
     const prompt = conversionPrompt(value.behavior as "preserve" | "adapt");
     store.appendMessage(session.id, "user", prompt, { pending: true });

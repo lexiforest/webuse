@@ -2,6 +2,16 @@
 title: "Settings"
 ---
 
+## Global configuration
+
+The Settings page edits `~/.webuse/config.yaml`, including runtime, model,
+Harness, Prometheus, Webie, and telemetry settings. File writes are atomic and
+preserve unrelated keys. Model and Harness changes apply on the next turn;
+new crawler processes read the updated defaults.
+
+`WEBUSE_CONFIG_PATH` overrides the global file location. Project settings and
+schedules live in each project's `webuse.yaml`; execution records remain in SQLite.
+
 ## Usage telemetry
 
 Choose **Allow telemetry** or **Disable telemetry** in Settings. The preference
@@ -33,11 +43,9 @@ Known model families automatically enable provider-side web search; see
 [Harness tools](../../references/harness/#tools). Discovery does not verify
 Responses or search support. Python extraction still uses Chat Completions,
 so a shared endpoint must support both protocols when you use both features.
-Saved model settings in SQLite override framework configuration. Otherwise Harness
-loads environment variables over the nearest `.webuserc.yaml`, over
-`~/.config/webuse/config.yaml`. Lookup starts in the launch directory and walks
-up through home, or the filesystem root when outside home. Only the nearest
-file is loaded. With no configured model, discovery tries these endpoints in order:
+All global settings are stored in `~/.webuse/config.yaml`. **Save & Apply**
+edits this file directly; the Python CLI and Harness share its model settings.
+Environment variables override model fields in the file. With no configured model, discovery tries these endpoints in order:
 
 | Service | Base URL |
 | --- | --- |
@@ -55,7 +63,7 @@ models. Listing a model does not verify streaming or tool-call support; Harness
 requires both. If its context window is unknown, enter it in Settings.
 
 Set `WEBUSE_LOCAL_MODEL_HOST=host.docker.internal` when the UI runs in Docker and
-model servers run on the host. Set `WEBUSE_CONFIG_DIR` to override the config lookup directory.
+model servers run on the host. Set `WEBUSE_CONFIG_PATH` to use a different global YAML file.
 The indicator shows **Disconnected** if no model is available. Availability checks
 list models without generating a response.
 

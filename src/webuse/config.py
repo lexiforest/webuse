@@ -1,4 +1,5 @@
 import os
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -6,8 +7,7 @@ from typing import Any
 from .exceptions import ConfigError
 
 
-LOCAL_CONFIG_NAME = ".webuserc.yaml"
-USER_CONFIG_PATH = Path("~/.config/webuse/config.yaml")
+USER_CONFIG_PATH = Path("~/.webuse/config.yaml")
 
 
 def load_config_file(path: str | Path) -> dict[str, Any]:
@@ -32,20 +32,29 @@ def load_config_file(path: str | Path) -> dict[str, Any]:
 
 
 def user_config_path() -> Path:
-    return USER_CONFIG_PATH.expanduser()
+    return Path(os.environ.get("WEBUSE_CONFIG_PATH") or USER_CONFIG_PATH).expanduser()
 
 
-def local_config_path(directory: Path | None = None) -> Path:
-    """Find the nearest local config, searching through home or filesystem root."""
-    start = (directory or Path.cwd()).expanduser().resolve()
-    home = Path.home().resolve()
-    for parent in (start, *start.parents):
-        candidate = parent / LOCAL_CONFIG_NAME
-        if candidate.is_file():
-            return candidate
-        if parent == home:
-            break
-    return start / LOCAL_CONFIG_NAME
+def write_user_config(config: dict[str, Any], path: Path | None = None) -> None:
+    import yaml
+
+    path = path or user_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as file:
+            temporary = Path(file.name)
+            yaml.safe_dump(config, file, sort_keys=False, allow_unicode=True)
+        temporary.replace(path)
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+
+
+def read_user_config(path: Path | None = None) -> dict[str, Any]:
+    return _read_yaml(path or user_config_path())
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:
@@ -89,24 +98,15 @@ def env_config() -> dict[str, Any]:
     return config
 
 
-def load_webuse_config(
-    *,
-    directory: Path | None = None,
-    user_path: Path | None = None,
-) -> dict[str, Any]:
-    config: dict[str, Any] = {}
-    config = _deep_merge(config, _read_yaml(user_path or user_config_path()))
-    config = _deep_merge(config, _read_yaml(local_config_path(directory)))
-    config = _deep_merge(config, env_config())
-    return config
+def load_webuse_config(*, user_path: Path | None = None) -> dict[str, Any]:
+    return _deep_merge(read_user_config(user_path), env_config())
 
 
 __all__ = [
-    "LOCAL_CONFIG_NAME",
     "USER_CONFIG_PATH",
     "env_config",
     "load_config_file",
     "load_webuse_config",
-    "local_config_path",
+    "read_user_config",
     "user_config_path",
 ]

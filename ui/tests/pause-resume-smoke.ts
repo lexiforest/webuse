@@ -32,7 +32,7 @@ class Books(Spider):
     def run(self, **options):
         return super().run(client=Client(), **options)
 `;
-const project = store.createProject({ name: "Pause resume", target: "test", files: [
+const project = store.createProject({ name: "Pause resume", files: [
   { path: "webuse.yaml", content: "spiders:\n  first: first.py\n  books: books.py\n  last: last.py\n" },
   { path: "first.py", content: source.replace("range(3)", "range(1)") },
   { path: "books.py", content: source },

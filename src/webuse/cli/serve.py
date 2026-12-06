@@ -128,9 +128,10 @@ def serve_command(args: argparse.Namespace) -> int:
     env["WEBUSE_VERSION"] = __version__
     env.update(HOST=host, PORT=str(port), NITRO_HOST=host, NITRO_PORT=str(port))
     env.setdefault("WEBUSE_PYTHON_COMMAND", sys.executable)
-    env["WEBUSE_CONFIG_DIR"] = str(
-        Path(env.get("WEBUSE_CONFIG_DIR") or Path.cwd()).expanduser().resolve()
-    )
+    if env.get("WEBUSE_CONFIG_PATH"):
+        env["WEBUSE_CONFIG_PATH"] = str(
+            Path(env["WEBUSE_CONFIG_PATH"]).expanduser().resolve()
+        )
     for name, default in (
         ("WEBUSE_DB_PATH", directory / "webuse.db"),
         ("WEBUSE_WORK_DIR", directory / "executions"),

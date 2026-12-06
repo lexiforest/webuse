@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -8,10 +9,10 @@ import { createWebuseTools } from "../src/lib/server/assistant-tools";
 import { normalizedSettings } from "../src/lib/server/settings";
 import { store } from "../src/lib/server/store";
 import { stopOrchestrator } from "../src/lib/server/orchestrator";
-import { PUT as saveSettings } from "../src/routes/api/settings";
+import { PUT as saveSettingsApi } from "../src/routes/api/settings";
 
 const originalFetch = globalThis.fetch;
-const originalSettings = store.getSettings();
+const originalSettings = getSettings();
 const originalPython = process.env.WEBUSE_PYTHON_COMMAND;
 let mode: "many" | "batch" | "slow" | "idle" | "resume" = "many";
 let requests = 0;
@@ -53,18 +54,18 @@ try {
   assert.deepEqual(normalizedSettings({}).harness, { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "" });
   assert.deepEqual(normalizedSettings({ harness: { maxToolCalls: 0, turnTimeoutSeconds: "0" } }).harness, { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "" });
   for (const harness of [{ maxToolCalls: -1 }, { maxToolCalls: 1.5 }, { maxToolCalls: true }, { turnTimeoutSeconds: "oops" }, { turnTimeoutSeconds: 2147484 }]) {
-    const response = await saveSettings({ request: new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ settings: settings(harness) }) }) } as APIEvent);
+    const response = await saveSettingsApi({ request: new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ settings: settings(harness) }) }) } as APIEvent);
     assert.equal(response.status, 400);
   }
   const globalAgentsMd = "# Team instructions\n\nKeep responses concise.\n";
-  const saved = await saveSettings({ request: new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ settings: settings({ maxToolCalls: "2", turnTimeoutSeconds: "60", globalAgentsMd }) }) }) } as APIEvent);
+  const saved = await saveSettingsApi({ request: new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ settings: settings({ maxToolCalls: "2", turnTimeoutSeconds: "60", globalAgentsMd }) }) }) } as APIEvent);
   assert.equal(saved.status, 200);
   const payload = await saved.json();
   assert.deepEqual(payload.effectiveSettings.harness, { maxToolCalls: "2", turnTimeoutSeconds: "60", globalAgentsMd });
   assert.equal(payload.settings.harness.globalAgentsMd, globalAgentsMd);
-  assert.equal(normalizedSettings(store.getSettings()).harness.globalAgentsMd, globalAgentsMd);
+  assert.equal(normalizedSettings(getSettings()).harness.globalAgentsMd, globalAgentsMd);
 
-  store.saveSettings(settings());
+  saveSettings(settings());
   const unlimited = project();
   const many = await runAssistant(unlimited);
   assert.equal(many.error, undefined, many.content);
@@ -74,7 +75,7 @@ try {
   const discovery = await info.execute("info", {}, undefined, undefined, {} as never);
   assert.equal(JSON.parse((discovery.content[0] as { text: string }).text).limits.turnSeconds, null);
 
-  store.saveSettings(settings({ maxToolCalls: 1 }));
+  saveSettings(settings({ maxToolCalls: 1 }));
   mode = "batch"; requests = 0;
   const bounded = project();
   const limited = await runAssistant(bounded);
@@ -92,7 +93,7 @@ try {
   assert.equal(continued.stopped, false);
   assert.match(continued.content, /Finished/);
 
-  store.saveSettings(settings({ turnTimeoutSeconds: 1 }));
+  saveSettings(settings({ turnTimeoutSeconds: 1 }));
   mode = "slow"; requests = 0;
   const timed = project();
   const timedResult = await runAssistant(timed);
@@ -120,6 +121,6 @@ try {
 } finally {
   globalThis.fetch = originalFetch;
   process.env.WEBUSE_PYTHON_COMMAND = originalPython;
-  store.saveSettings(originalSettings);
+  saveSettings(originalSettings);
   await stopOrchestrator();
 }

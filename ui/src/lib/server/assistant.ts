@@ -2,7 +2,7 @@ import { withFileReferences } from "../file-mentions";
 import { type AssistantMessage } from "@earendil-works/pi-ai";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createAgentSession, createCodemodeExtension, DefaultResourceLoader, SessionManager, SettingsManager, type AgentSession, type ExtensionFactory, type FileEntry, type ResourceLoader } from "@earendil-works/pi-coding-agent";
+import { createAgentSession, createCodemodeExtension, createFindToolDefinition, defineTool, DefaultResourceLoader, SessionManager, SettingsManager, type AgentSession, type ExtensionFactory, type FileEntry, type ResourceLoader } from "@earendil-works/pi-coding-agent";
 import { createAssistantModel, boundAssistantContext } from "./assistant-model";
 import { store } from "./store";
 import { createWebuseTools, installSkill, skillPath, migrationSkillPath } from "./assistant-tools";
@@ -150,8 +150,13 @@ export async function runAssistant(options: { projectId: number; sessionId: numb
     const settingsManager = SettingsManager.inMemory({ compaction: budgets.compaction, retry: { enabled: true, maxRetries: 2 }, cacheWarming: "off" });
     const created = await createAgentSession({
       cwd: directory, modelRuntime, model, thinkingLevel,
-      tools: ["read", "write", "edit", "bash", "grep", "find", "ls", "workspace_info", "update_project_settings", "control_execution", "list_executions", "fetch_page", "browser_fetch", "run_python", "run_crawl", "inspect_execution", "ask_user", "codemode"],
-      customTools: [...createWebuseTools(options.projectId, directory, limits, model.id, model.baseUrl), createAskUserTool(options.sessionId, () => emit({ type: "messages", messages: store.listMessages(options.sessionId) }), waitingForUser)], resourceLoader: await resources(options.projectId, directory, settingsManager, toolBudget, options.selectedPath),
+      tools: ["read", "write", "edit", "bash", "grep", "find_files", "ls", "workspace_info", "update_project_settings", "control_execution", "list_executions", "fetch_page", "browser_fetch", "run_python", "run_crawl", "inspect_execution", "ask_user", "codemode"],
+      customTools: [
+        // DeepSeek web search reserves "find". Keep Pi's implementation under a distinct name.
+        defineTool({ ...createFindToolDefinition(directory), name: "find_files", label: "Find files" }),
+        ...createWebuseTools(options.projectId, directory, limits, model.id, model.baseUrl),
+        createAskUserTool(options.sessionId, () => emit({ type: "messages", messages: store.listMessages(options.sessionId) }), waitingForUser),
+      ], resourceLoader: await resources(options.projectId, directory, settingsManager, toolBudget, options.selectedPath),
       sessionManager: manager,
       settingsManager,
     });

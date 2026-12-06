@@ -8,7 +8,6 @@ import TableView from "~/components/TableView";
 type ProjectRow = {
   id: number;
   name: string;
-  target: string;
   cron: string;
   status: string;
   updatedAt: string;
@@ -106,7 +105,7 @@ export default function Projects() {
         </Show>
         <TableView
           items={projects()}
-          columns={["ID", "Name", "Target", "Schedule", "Status", "Updated", "Actions"]}
+          columns={["ID", "Name", "Schedule", "Status", "Updated", "Actions"]}
           loading={loading()}
           loadingText="Loading projects..."
           emptyText="No projects yet."
@@ -115,7 +114,6 @@ export default function Projects() {
             <tr class="transition-colors hover:bg-gray-800/70">
               <td>#{project.id}</td>
               <td class="font-medium text-white">{project.name}</td>
-              <td class="max-w-[420px] truncate">{project.target}</td>
               <td>{project.cron || "Manual"}</td>
               <td>{project.status}</td>
               <td>{project.updatedAt}</td>

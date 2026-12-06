@@ -11,7 +11,6 @@ type ProjectFile = {
 
 type ProjectVisualProps = {
   files: ProjectFile[];
-  target: string;
 };
 
 const nodeIcons: Record<VisualNodeKind, string> = {
@@ -233,7 +232,7 @@ export default function ProjectVisual(props: ProjectVisualProps) {
     onCleanup(() => { clearTimeout(timer); controller.abort(); });
   });
   const visual = createMemo(() => {
-    const result = projectGraph(props.files, props.target, analysis());
+    const result = projectGraph(props.files, analysis());
     if (analysisError()) result.notes.push(analysisError());
     return result;
   });

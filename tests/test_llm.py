@@ -8,6 +8,7 @@ from webuse import llm
 
 @pytest.fixture(autouse=True)
 def isolated_config(monkeypatch, tmp_path):
+    monkeypatch.delenv("WEBUSE_CONFIG_PATH", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.chdir(tmp_path)
 
@@ -48,7 +49,7 @@ def test_openai_defaults_use_config_file_precedence(monkeypatch, tmp_path):
     _reset(monkeypatch)
     home = tmp_path / "home"
     work = tmp_path / "work"
-    config_dir = home / ".config" / "webuse"
+    config_dir = home / ".webuse"
     config_dir.mkdir(parents=True)
     work.mkdir()
     (config_dir / "config.yaml").write_text(
@@ -57,14 +58,6 @@ llm:
   api_key: user-key
   base_url: https://user.example.com/v1
   model: user-model
-""",
-        encoding="utf-8",
-    )
-    (work / ".webuserc.yaml").write_text(
-        """
-llm:
-  base_url: https://local.example.com/v1
-  model: local-model
 """,
         encoding="utf-8",
     )
@@ -81,7 +74,7 @@ llm:
 
     assert settings.provider == "openai"
     assert settings.api_key == "user-key"
-    assert settings.base_url == "https://local.example.com/v1"
+    assert settings.base_url == "https://user.example.com/v1"
     assert settings.model == "env-model"
 
 

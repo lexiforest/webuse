@@ -52,8 +52,8 @@ export default function ConvertProject() {
       </TextField>
       <TextField value={name()} disabled={busy()} onChange={value => { setName(value); setPreview(undefined); }}>
         <TextFieldLabel>New Webuse project name</TextFieldLabel>
-        <TextFieldInput placeholder="my-converted-crawler" maxLength={120} required />
-        <p class="text-xs text-gray-400">Source files are copied into a new project. Your original directory stays unchanged.</p>
+        <TextFieldInput placeholder="My Converted Crawler" maxLength={120} required />
+        <p class="text-xs text-gray-400">Copies source files into a snake_case folder derived from this name. Your original directory stays unchanged.</p>
       </TextField>
       <fieldset disabled={busy()} class="grid gap-3">
         <legend class="mb-2 text-sm font-medium">How should behavior be handled?</legend>

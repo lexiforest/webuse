@@ -1,3 +1,4 @@
+import { getSettings } from "./global-config";
 import { resolve } from "node:path";
 import { store } from "./store";
 import { optionalTokens, type LimitOverrides } from "./model-limits";
@@ -44,7 +45,7 @@ export function normalizedSettings(value: unknown): SettingsValue {
   };
 }
 
-export function savedSettings() { return normalizedSettings(store.getSettings()); }
+export function savedSettings() { return normalizedSettings(getSettings()); }
 export function validatedSettings(value: unknown) {
   const settings = normalizedSettings(value);
   settings.llm.baseUrl = settings.llm.baseUrl.trim().replace(/\/$/, "");
@@ -75,7 +76,11 @@ export function modelDefaults(llm: SettingsValue["llm"]) {
 }
 export function effectiveSettings() {
   const saved = savedSettings();
-  const llm = hasModelSettings(saved.llm) ? saved.llm : defaults.llm;
+  const llm = { ...saved.llm,
+    apiKey: process.env.WEBUSE_LLM_API_KEY || process.env.OPENAI_API_KEY || saved.llm.apiKey,
+    baseUrl: process.env.WEBUSE_LLM_BASE_URL || process.env.OPENAI_BASE_URL || saved.llm.baseUrl,
+    model: process.env.WEBUSE_LLM_MODEL || process.env.OPENAI_MODEL || saved.llm.model,
+  };
   return {
     runtime: {
       databasePath: defaults.runtime.databasePath,

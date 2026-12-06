@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -6,17 +7,17 @@ import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
 import { defaults, normalizedSettings } from "../src/lib/server/settings";
 import { defaultPanels, panelSelection, prometheusUrl } from "../src/lib/monitoring";
-import { clearMonitoringCache, executionPanel, executionRange, monitoringConnection, normalizeSeries, testMonitoringConnection } from "../src/lib/server/monitoring";
+import { executionPanel, executionRange, monitoringConnection, normalizeSeries, testMonitoringConnection } from "../src/lib/server/monitoring";
 import { GET } from "../src/routes/api/monitoring";
 import { PUT } from "../src/routes/api/monitoring-panels";
 import { parseDiagnostics, readDiagnostics } from "../src/lib/server/diagnostics";
 import { diagnosticsFixture } from "./diagnostics-fixture";
 
 const event = (path: string, body?: unknown) => ({ request: new Request(`http://localhost/api/${path}`, body ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined) }) as APIEvent;
-const originalSettings = store.getSettings();
+const originalSettings = getSettings();
 const originalEnvironment = { ...process.env };
-const project = store.createProject({ name: "Monitoring fixture", target: "example.invalid", files: [] });
-const other = store.createProject({ name: "Independent panels", target: "example.invalid", files: [] });
+const project = store.createProject({ name: "Monitoring fixture", files: [] });
+const other = store.createProject({ name: "Independent panels", files: [] });
 const job = store.createJob(project.id)!;
 store.finishJob(job.id, "succeeded");
 const directory = join(process.env.WEBUSE_WORK_DIR!, "monitoring-fixture");
@@ -80,30 +81,28 @@ try {
   assert.equal(insights.stats![1].value, 3);
 
   if (process.platform !== "win32") {
-    const python = resolve("../.venv/bin/python");
-    const config = join(directory, ".webuserc.yaml");
-    const launch = join(directory, "nested", "ui"); mkdirSync(launch, { recursive: true });
-    writeFileSync(config, "monitoring:\n  prometheus_url: http://file.invalid:9090\n");
-    const wrapper = join(directory, "config-python");
-    writeFileSync(wrapper, `#!${python}\nimport runpy\nfrom pathlib import Path\nimport webuse.config as config\nconfig.USER_CONFIG_PATH = Path(${JSON.stringify(join(directory, "missing.yaml"))})\nrunpy.run_module('webuse.monitoring', run_name='__main__')\n`, { mode: 0o755 });
-    process.env.WEBUSE_PYTHON_COMMAND = wrapper;
-    process.env.WEBUSE_CONFIG_DIR = launch;
+    const config = join(directory, "config.yaml");
+    const originalPath = process.env.WEBUSE_CONFIG_PATH;
+    process.env.WEBUSE_CONFIG_PATH = config;
     delete process.env.WEBUSE_PROMETHEUS_URL;
-    store.saveSettings({}); clearMonitoringCache();
+    saveSettings({ monitoring: { prometheusUrl: "http://file.invalid:9090" } });
     assert.equal((await monitoringConnection()).prometheusUrl, "http://file.invalid:9090");
-    process.env.WEBUSE_PROMETHEUS_URL = "http://env.invalid:9090"; clearMonitoringCache();
+    process.env.WEBUSE_PROMETHEUS_URL = "http://env.invalid:9090";
     assert.equal((await monitoringConnection()).source, "environment");
-    store.saveSettings({ ...defaults, monitoring: { prometheusUrl: "http://saved.invalid:9090" } });
-    writeFileSync(config, "monitoring: [broken"); clearMonitoringCache();
-    assert.equal((await monitoringConnection()).source, "database");
-    delete process.env.WEBUSE_PROMETHEUS_URL; store.saveSettings({}); clearMonitoringCache();
+    saveSettings({ ...defaults, monitoring: { prometheusUrl: "http://saved.invalid:9090" } });
+    assert.equal((await monitoringConnection()).source, "environment");
+    delete process.env.WEBUSE_PROMETHEUS_URL;
+    assert.equal((await monitoringConnection()).source, "configuration");
+    writeFileSync(config, "monitoring: [broken");
     assert.ok((await monitoringConnection()).error);
+    writeFileSync(config, "{}");
+    process.env.WEBUSE_CONFIG_PATH = originalPath;
 
     const calls = join(directory, "queries.jsonl");
     const probe = join(directory, "prometheus-probe");
     writeFileSync(probe, `#!${process.execPath}\nconst fs = require('node:fs'); let input=''; process.stdin.on('data', c => input += c); process.stdin.on('end', () => { const value=JSON.parse(input); fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(value)+'\\n'); console.log(JSON.stringify(value.queries.map(q => ({ data: { resultType: q.start === undefined ? 'vector' : 'matrix', result: [{metric:{}, ...(q.start === undefined ? {value:[q.time || 1,'7']} : {values:[[q.start,'1'],[q.end,'NaN']]})}] } })))); });\n`, { mode: 0o755 });
     process.env.WEBUSE_PYTHON_COMMAND = probe;
-    store.saveSettings({ monitoring: { prometheusUrl: "http://fixture.invalid:9090" } });
+    saveSettings({ monitoring: { prometheusUrl: "http://fixture.invalid:9090" } });
     assert.equal((await testMonitoringConnection()).connected, true);
     const throughput = await executionPanel(execution, "throughput", range);
     assert.equal(throughput.series.length, 2);
@@ -118,8 +117,8 @@ try {
   }
   console.log("Monitoring passed: connection precedence, execution isolation, panel persistence, range filtering, missing data, and final counts.");
 } finally {
-  store.saveSettings(originalSettings);
+  saveSettings(originalSettings);
   for (const key of Object.keys(process.env)) if (!(key in originalEnvironment)) delete process.env[key];
-  Object.assign(process.env, originalEnvironment); clearMonitoringCache();
+  Object.assign(process.env, originalEnvironment);
   store.deleteProject(project.id); store.deleteProject(other.id);
 }

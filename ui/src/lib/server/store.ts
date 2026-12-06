@@ -1,12 +1,13 @@
+import { projectFilesWithSettings, projectModifiedAt, projectSchedule, readProjectSettings, writeProjectSettings } from "./project-storage";
 import { databasePath, sqlite, transaction } from "./db";
 import { type ThinkingLevel } from "../thinking";
 import type { AssistantQuestion, QuestionAnswer } from "../assistant-question";
-import { nextCronTime, validCron } from "./cron";
-import { basename } from "node:path";
+import { nextCronTime } from "./cron";
+import { projectFolderName, projectNameError } from "../project-name";
 import { randomUUID } from "node:crypto";
 import { runtime } from "./runtime";
 import { watchedWorkspace } from "./workspace-watch";
-import { lstatSync, renameSync } from "node:fs";
+import { statSync } from "node:fs";
 import { defaultPanels, panelSelection } from "../monitoring";
 import { assertWorkspaceIdle, initializeWorkspace, initializeConversionWorkspace, projectDirectory, readWorkspace, workspaceDisplayPath, writeWorkspace, WorkspaceConflict, type ProjectFile } from "./workspace";
 export type { ProjectFile } from "./workspace";
@@ -14,10 +15,8 @@ export type { ProjectFile } from "./workspace";
 type Row = Record<string, unknown>;
 export type ProjectInput = {
   name: string;
-  target: string;
   cron?: string;
   crawlCommand?: string;
-  config?: Record<string, unknown>;
   files?: ProjectFile[];
   revision?: string;
 };
@@ -47,18 +46,22 @@ function displayDuration(start: unknown, finish: unknown) {
 }
 
 function projectRow(row: Row) {
+  const root = projectDirectory(row.workspace_path as string);
+  let settings = { cron: "", crawlCommand: "" };
+  let configError: string | undefined;
+  try { settings = readProjectSettings(root); }
+  catch (error) { configError = error instanceof Error ? error.message : String(error); }
+  const nextRunAt = projectSchedule(Number(row.id), settings.cron);
   return {
-    id: row.id as number,
-    name: row.name as string,
-    target: (row.target as string) || "",
-    cron: (row.cron as string) || "",
-    crawlCommand: (row.crawl_command as string) || "",
-    nextExecutionAt: displayDate(row.next_run_at),
+    id: row.id as number, name: row.project_name as string, ...settings, configError,
+    nextRunAt, nextExecutionAt: displayDate(nextRunAt),
     status: (row.status as string) || "Ready",
-    updatedAt: displayDate(row.updated_at),
-    workspacePath: projectDirectory(row.workspace_path as string),
-    workspaceDisplayPath: workspaceDisplayPath(projectDirectory(row.workspace_path as string)),
+    updatedAtMs: projectModifiedAt(root), updatedAt: displayDate(projectModifiedAt(root)),
+    workspacePath: root, workspaceDisplayPath: workspaceDisplayPath(root),
   };
+}
+function settingsPatch(input: ProjectInput) {
+  return Object.fromEntries(["cron", "crawlCommand"].filter(key => input[key as keyof ProjectInput] !== undefined).map(key => [key, input[key as keyof ProjectInput]])) as Partial<{ cron: string; crawlCommand: string }>;
 }
 
 function sessionRow(row: Row) {
@@ -96,38 +99,40 @@ export const store = {
     return String((sqlite.prepare("SELECT value FROM settings WHERE key = 'monitoring-instance'").get() as Row).value);
   },
   monitoringPanels(projectId: number) {
-    const row = sqlite.prepare("SELECT panels FROM monitoring_preferences WHERE project_id = ?").get(projectId) as Row | undefined;
-    return row ? panelSelection(parseJson(row.panels, defaultPanels)) : [...defaultPanels];
+    const row = sqlite.prepare("SELECT panel_layout FROM projects WHERE id = ?").get(projectId) as Row | undefined;
+    return row ? panelSelection(parseJson(row.panel_layout, defaultPanels)) : [...defaultPanels];
   },
   saveMonitoringPanels(projectId: number, panels: unknown) {
     const value = panelSelection(panels);
-    sqlite.prepare("INSERT INTO monitoring_preferences (project_id, panels) VALUES (?, ?) ON CONFLICT(project_id) DO UPDATE SET panels = excluded.panels").run(projectId, JSON.stringify(value));
+    sqlite.prepare("UPDATE projects SET panel_layout = ? WHERE id = ?").run(JSON.stringify(value), projectId);
     return value;
   },
   listProjects() {
-    return (sqlite.prepare(`SELECT p.*, COALESCE((SELECT status FROM jobs WHERE project_id = p.id ORDER BY created_at DESC LIMIT 1), 'Ready') status FROM projects p ORDER BY updated_at DESC, id DESC`).all() as Row[]).map(projectRow);
+    return (sqlite.prepare(`SELECT p.*, COALESCE((SELECT status FROM jobs WHERE project_id = p.id ORDER BY created_at DESC LIMIT 1), 'Ready') status FROM projects p ORDER BY id DESC`).all() as Row[]).map(projectRow);
+  },
+  projectMetadata(id: number) {
+    const row = sqlite.prepare("SELECT * FROM projects WHERE id = ?").get(id) as Row | undefined;
+    return row ? projectRow(row) : undefined;
   },
   getProject(id: number, editor?: { force: boolean }) {
     const row = sqlite.prepare("SELECT * FROM projects WHERE id = ?").get(id) as Row | undefined;
     if (!row) return undefined;
     const project = projectRow(row);
     const workspace = editor ? watchedWorkspace(project.workspacePath, editor.force) : readWorkspace(project.workspacePath);
-    return { ...project, config: parseJson<Record<string, unknown> | undefined>(row.config, undefined), ...workspace };
+    return { ...project, ...workspace };
   },
   createProject(value: ProjectInput, source?: { directory: string; revision: string }) {
-    projectDirectory(value.name);
-    if (sqlite.prepare("SELECT 1 FROM projects WHERE name = ?").get(value.name)) throw new WorkspaceConflict("A project with this name already exists. Choose another name.");
-    const now = Date.now();
-    const cron = value.cron?.trim() || null;
-    // Allocate IDs durably; workspace names are never silently suffixed or reused.
-    const result = sqlite.prepare(`INSERT INTO projects (name, target, config, cron, next_run_at, created_at, updated_at, crawl_command, workspace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '')`).run(
-      value.name, value.target, value.config ? JSON.stringify(value.config) : null, cron, cron ? nextCronTime(cron, now) : null, now, now, value.crawlCommand?.trim() || "",
-    );
+    const workspacePath = projectFolderName(value.name);
+    if (sqlite.prepare("SELECT 1 FROM projects WHERE project_name = ?").get(value.name)) throw new WorkspaceConflict("A project with this name already exists. Choose another name.");
+    if (sqlite.prepare("SELECT 1 FROM projects WHERE workspace_path = ?").get(workspacePath)) throw new WorkspaceConflict("A project with this workspace folder already exists. Choose another name.");
+    const files = projectFilesWithSettings(value.files || [], settingsPatch(value));
+    const result = sqlite.prepare("INSERT INTO projects (project_name, workspace_path) VALUES (?, '')").run(value.name);
     const id = Number(result.lastInsertRowid);
     try {
-      if (source) initializeConversionWorkspace(value.name, source);
-      else initializeWorkspace(value.name, value.files || []);
-      sqlite.prepare("UPDATE projects SET workspace_path = ? WHERE id = ?").run(value.name, id);
+      if (source) initializeConversionWorkspace(workspacePath, source);
+      else initializeWorkspace(workspacePath, files);
+      if (source) writeProjectSettings(projectDirectory(workspacePath), settingsPatch(value));
+      sqlite.prepare("UPDATE projects SET workspace_path = ? WHERE id = ?").run(workspacePath, id);
     } catch (error) {
       sqlite.prepare("DELETE FROM projects WHERE id = ?").run(id);
       throw error;
@@ -136,8 +141,7 @@ export const store = {
   },
   createHarnessProject(prompt: string, thinkingLevel: ThinkingLevel = "medium", projectName?: string) {
     const name = projectName?.trim() || provisionalTitle(prompt);
-    const target = prompt.match(/https?:\/\/[^\s<>"')\]]+/i)?.[0]?.replace(/[.,;:!?]+$/, "") || "Generated from prompt";
-    const project = this.createProject({ name, target, files: [{ path: "webuse.yaml", content: `name: ${JSON.stringify(name)}\nspiders: {}\n` }] });
+    const project = this.createProject({ name, files: [{ path: "webuse.yaml", content: `name: ${JSON.stringify(name)}\nspiders: {}\n` }] });
     const session = this.getOrCreateSession(project.id)!;
     this.setAssistantThinking(session.id, thinkingLevel);
     this.appendMessage(session.id, "user", prompt, { pending: true });
@@ -145,37 +149,13 @@ export const store = {
   },
   updateProject(id: number, input: ProjectInput) {
     assertWorkspaceIdle(id);
+    const nameError = projectNameError(input.name);
+    if (nameError) throw new Error(nameError);
     const current = this.getProject(id);
     if (!current) return undefined;
-    const renamed = input.name !== current.name;
-    const root = renamed ? projectDirectory(input.name) : current.workspacePath;
-    if (renamed) {
-      if (sqlite.prepare("SELECT 1 FROM jobs WHERE project_id = ? AND status IN ('queued', 'running', 'pausing', 'paused')").get(id)) throw new WorkspaceConflict("Finish or cancel queued, running, or paused executions before renaming this project.");
-      if (sqlite.prepare("SELECT 1 FROM projects WHERE name = ? AND id != ?").get(input.name, id)) throw new WorkspaceConflict("A project with this name already exists.");
-      try { lstatSync(root); throw new WorkspaceConflict("A project folder with this name already exists."); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-    }
-    writeWorkspace(current.workspacePath, input.files || [], input.revision || "");
-    const now = Date.now();
-    const cron = input.cron?.trim() || null;
-    if (renamed) { runtime.workspaceWatches?.close(current.workspacePath); renameSync(current.workspacePath, root); }
-    try {
-      transaction(() => {
-        sqlite.prepare(`UPDATE projects SET name = ?, target = ?, config = ?, cron = ?, next_run_at = ?, updated_at = ?, crawl_command = ?, workspace_path = ? WHERE id = ?`).run(
-          input.name, input.target, input.config ? JSON.stringify(input.config) : null, cron, cron ? nextCronTime(cron, now) : null, now, input.crawlCommand?.trim() || "", basename(root), id,
-        );
-        if (renamed) {
-          sqlite.prepare("UPDATE jobs SET metadata = json_set(metadata, '$.workspacePath', ?) WHERE project_id = ? AND json_extract(metadata, '$.workspacePath') = ?").run(basename(root), id, basename(current.workspacePath));
-          for (const state of sqlite.prepare("SELECT a.session_id, a.entries FROM assistant_state a JOIN assistant_sessions s ON s.id = a.session_id WHERE s.project_id = ?").all(id) as { session_id: number; entries: string }[]) {
-            const entries = JSON.parse(state.entries);
-            this.saveAssistantState(state.session_id, entries);
-          }
-        }
-      })();
-    } catch (error) {
-      if (renamed) renameSync(root, current.workspacePath);
-      throw error;
-    }
+    if (sqlite.prepare("SELECT 1 FROM projects WHERE project_name = ? AND id != ?").get(input.name, id)) throw new WorkspaceConflict("A project with this name already exists.");
+    writeWorkspace(current.workspacePath, projectFilesWithSettings(input.files || [], settingsPatch(input)), input.revision || "");
+    sqlite.prepare("UPDATE projects SET project_name = ? WHERE id = ?").run(input.name, id);
     return this.getProject(id);
   },
   saveWorkspace(id: number, files: ProjectFile[], revision: string) {
@@ -185,24 +165,11 @@ export const store = {
     writeWorkspace(project.workspacePath, files, revision);
     return this.getProject(id);
   },
-  updateProjectSettings(id: number, patch: { target?: string; cron?: string; crawlCommand?: string }) {
-    // Metadata-only updates are safe during the project's own assistant turn.
-    // Renames move the workspace and still require updateProject's idle checks.
-    for (const [key, value] of Object.entries(patch)) {
-      if (!["target", "cron", "crawlCommand"].includes(key) || typeof value !== "string") throw new Error("Settings must contain only target, cron, and crawlCommand strings.");
-    }
-    if (patch.cron?.trim() && !validCron(patch.cron)) throw new Error("Project cron must be a valid five-field cron expression (UTC).");
-    if (patch.crawlCommand !== undefined && (patch.crawlCommand.length > 16_000 || patch.crawlCommand.includes("\0"))) throw new Error("Crawl command must be text under 16,000 characters without null bytes.");
+  updateProjectSettings(id: number, patch: { cron?: string; crawlCommand?: string }) {
     const row = sqlite.prepare("SELECT * FROM projects WHERE id = ?").get(id) as Row | undefined;
     if (!row) return undefined;
-    const cron = patch.cron === undefined ? (row.cron as string | null) : patch.cron.trim() || null;
-    const nextRun = cron === row.cron ? row.next_run_at as number | null : cron ? nextCronTime(cron) : null;
-    const target = patch.target?.trim() ?? String(row.target || "");
-    const command = patch.crawlCommand?.trim() ?? String(row.crawl_command || "");
-    const now = Date.now();
-    sqlite.prepare("UPDATE projects SET target = ?, cron = ?, next_run_at = ?, crawl_command = ?, updated_at = ? WHERE id = ?")
-      .run(target, cron, nextRun, command, now, id);
-    return projectRow({ ...row, target, cron, next_run_at: nextRun, crawl_command: command, updated_at: now });
+    writeProjectSettings(projectDirectory(row.workspace_path as string), patch);
+    return projectRow(row);
   },
   deleteProject(id: number) {
     assertWorkspaceIdle(id);
@@ -216,21 +183,22 @@ export const store = {
       sqlite.prepare("DELETE FROM jobs WHERE project_id = ?").run(id);
       sqlite.prepare("DELETE FROM projects WHERE id = ?").run(id);
     })();
+    runtime.projectSchedules.delete(id);
     if (project) runtime.workspaceWatches?.close(projectDirectory(project.workspace_path as string));
   },
   listJobs(projectId?: number, limit = -1) {
     const condition = projectId ? "WHERE j.project_id = ?" : "";
-    return (sqlite.prepare(`SELECT j.*, p.name project, COUNT(d.id) items FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN data_items d ON d.job_id = j.id ${condition} GROUP BY j.id ORDER BY j.created_at DESC, j.id DESC LIMIT ?`).all(...(projectId ? [projectId] : []), limit) as Row[]).map(jobRow);
+    return (sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) items FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN data_items d ON d.job_id = j.id ${condition} GROUP BY j.id ORDER BY j.created_at DESC, j.id DESC LIMIT ?`).all(...(projectId ? [projectId] : []), limit) as Row[]).map(jobRow);
   },
   getJob(id: number) {
-    const row = sqlite.prepare(`SELECT j.*, p.name project, COUNT(d.id) items FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN data_items d ON d.job_id = j.id WHERE j.id = ? GROUP BY j.id`).get(id) as Row | undefined;
+    const row = sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) items FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN data_items d ON d.job_id = j.id WHERE j.id = ? GROUP BY j.id`).get(id) as Row | undefined;
     return row ? jobRow(row) : undefined;
   },
   firstSampleRecordsAge(projectId: number, jobId: number) {
     try {
       const previous = sqlite.prepare("SELECT 1 FROM jobs j WHERE j.project_id = ? AND j.id != ? AND j.status = 'succeeded' AND json_extract(j.metadata, '$.assistantSample') IS NOT NULL AND EXISTS (SELECT 1 FROM data_items d WHERE d.job_id = j.id) LIMIT 1").get(projectId, jobId);
-      const project = sqlite.prepare("SELECT created_at FROM projects WHERE id = ?").get(projectId) as { created_at: number } | undefined;
-      return !previous && project ? Date.now() - project.created_at : undefined;
+      const project = sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(projectId) as { workspace_path: string } | undefined;
+      return !previous && project ? Date.now() - statSync(projectDirectory(project.workspace_path)).birthtimeMs : undefined;
     } catch { return undefined; }
   },
   createJob(projectId: number, metadata: Record<string, unknown> = {}) {
@@ -287,10 +255,17 @@ export const store = {
     return rows.map(row => ({ id: row.id, jobId: row.job_id, url: row.url || "", item: parseJson(row.item, {}), createdAt: displayDate(row.created_at) }));
   },
   enqueueDueJobs(now = Date.now()) {
-    const due = sqlite.prepare("SELECT id, cron FROM projects WHERE cron IS NOT NULL AND cron != '' AND next_run_at <= ? ORDER BY next_run_at, id").all(now) as { id: number; cron: string }[];
-    for (const project of due) {
-      sqlite.prepare("UPDATE projects SET next_run_at = ?, updated_at = ? WHERE id = ?").run(nextCronTime(project.cron, now), now, project.id);
-      if (!sqlite.prepare("SELECT 1 FROM jobs WHERE project_id = ? AND status IN ('queued', 'running', 'pausing', 'paused')").get(project.id)) this.createJob(project.id, { scheduled: true, cron: project.cron, scheduledAt: now });
+    for (const row of sqlite.prepare("SELECT * FROM projects ORDER BY id").all() as Row[]) {
+      let cron: string;
+      try { cron = readProjectSettings(projectDirectory(row.workspace_path as string)).cron; }
+      catch { continue; } // An invalid project must not prevent other schedules from running.
+      const id = Number(row.id), due = projectSchedule(id, cron, now);
+      if (due === null || due > now) continue;
+      transaction(() => {
+        runtime.projectSchedules.set(id, { cron, nextRunAt: nextCronTime(cron, now) });
+        if (sqlite.prepare("SELECT 1 FROM jobs WHERE project_id = ? AND (status IN ('queued', 'running', 'pausing', 'paused') OR json_extract(metadata, '$.scheduledFor') = ?)").get(id, due)) return;
+        this.createJob(id, { scheduled: true, cron, scheduledAt: now, scheduledFor: due });
+      })();
     }
   },
   reconcileRunningJobs() {
@@ -298,8 +273,6 @@ export const store = {
     const now = Date.now();
     sqlite.prepare("UPDATE jobs SET status = 'failed', finished_at = ?, updated_at = ? WHERE status IN ('running', 'pausing')").run(now, now);
   },
-  getSettings() { return parseJson<Record<string, unknown>>((sqlite.prepare("SELECT value FROM settings WHERE key = 'settings'").get() as Row | undefined)?.value, {}); },
-  saveSettings(settings: Record<string, unknown>) { sqlite.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('settings', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").run(JSON.stringify(settings), Date.now()); },
   getAssistantState(sessionId: number): unknown[] {
     const entries = parseJson<Row[]>((sqlite.prepare("SELECT entries FROM assistant_state WHERE session_id = ?").get(sessionId) as Row | undefined)?.entries, []);
     return entries.map(entry => entry.type === "session" ? { ...entry, cwd: projectDirectory(entry.cwd as string) } : entry);
@@ -363,7 +336,7 @@ export const store = {
   assistantCompletions(after?: number) {
     const latest = Number((sqlite.prepare("SELECT COALESCE(MAX(id), 0) id FROM assistant_messages").get() as Row).id);
     if (after === undefined) return { cursor: latest, completions: [] };
-    const rows = sqlite.prepare(`SELECT m.id, m.metadata, s.id session_id, s.title thread_title, p.id project_id, p.name project
+    const rows = sqlite.prepare(`SELECT m.id, m.metadata, s.id session_id, s.title thread_title, p.id project_id, p.project_name project
       FROM assistant_messages m JOIN assistant_sessions s ON s.id = m.session_id JOIN projects p ON p.id = s.project_id
       WHERE m.id > ? AND m.role = 'assistant' AND json_extract(m.metadata, '$.backgroundTurn') = 1
       ORDER BY m.id LIMIT 100`).all(after) as Row[];
@@ -389,6 +362,5 @@ export const store = {
     if (role === "user" && !sqlite.prepare("SELECT 1 FROM assistant_messages WHERE session_id = ? AND role = 'user' LIMIT 1").get(sessionId)) metadata = { titlePending: true, ...metadata };
     sqlite.prepare("INSERT INTO assistant_messages (session_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?)").run(sessionId, role, content, JSON.stringify(metadata), now);
     sqlite.prepare("UPDATE assistant_sessions SET updated_at = ? WHERE id = ?").run(now, sessionId);
-    sqlite.prepare("UPDATE projects SET updated_at = ? WHERE id = (SELECT project_id FROM assistant_sessions WHERE id = ?)").run(now, sessionId);
   },
 };

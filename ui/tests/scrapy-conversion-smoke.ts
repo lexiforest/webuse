@@ -37,7 +37,7 @@ try {
   assert.ok(preview.excluded.includes(".env"));
   assert.ok(preview.files.includes("fixtures/response.bin"));
   assert.equal(store.listProjects().length, initialCount, "Preview does not create a project");
-  assert.equal(existsSync(join(workspaceRoot, name)), false);
+  assert.equal(existsSync(join(workspaceRoot, "converted_scrapy")), false);
 
   for (const behavior of [undefined, "unknown", ["preserve"], null]) {
     assert.equal((await request({ action: "convert", sourceDirectory: source, name, revision: preview.revision, behavior })).status, 400);
@@ -47,13 +47,15 @@ try {
   assert.equal(stale.status, 409);
   assert.match((await stale.json()).error, /changed/);
   assert.equal(store.listProjects().length, initialCount);
-  assert.equal(existsSync(join(workspaceRoot, name)), false);
+  assert.equal(existsSync(join(workspaceRoot, "converted_scrapy")), false);
   rmSync(join(source, "books/new.py"));
 
   const createdResponse = await request({ action: "convert", sourceDirectory: source, name, revision: preview.revision, behavior: "preserve" });
   assert.equal(createdResponse.status, 201, await createdResponse.clone().text());
   const { project, session } = await createdResponse.json();
-  assert.equal(project.workspacePath, join(workspaceRoot, name));
+  assert.equal(project.name, name);
+  assert.equal(project.workspacePath, join(workspaceRoot, "converted_scrapy"));
+  assert.equal(preview.destination, project.workspaceDisplayPath);
   assert.equal(project.crawlCommand, "");
   assert.equal(project.cron, "");
   assert.deepEqual(readFileSync(join(project.workspacePath, "fixtures/response.bin")), Buffer.from([0, 255, 13, 10]));
@@ -79,7 +81,7 @@ try {
   assert.equal(store.listMessages(adapted.session.id)[0].content, conversionPrompt("adapt"));
   store.claimPendingMessage(adapted.session.id, store.listMessages(adapted.session.id)[0].id);
 
-  assert.equal((await request({ action: "preview", sourceDirectory: source, name: "../escape" })).status, 400);
+  assert.equal((await request({ action: "preview", sourceDirectory: source, name: "!!!" })).status, 400);
   assert.equal((await request({ action: "preview", sourceDirectory: "relative/path", name: "Bad source" })).status, 400);
   assert.equal((await request({ action: "preview", sourceDirectory: join(source, "scrapy.cfg"), name: "File source" })).status, 400);
   assert.equal((await request({ action: "preview", sourceDirectory: workspaceRoot, name: "Nested conversion" })).status, 400);

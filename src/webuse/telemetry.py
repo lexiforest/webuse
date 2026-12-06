@@ -5,7 +5,6 @@ import os
 import platform
 import re
 import sys
-import tempfile
 import threading
 import time
 import uuid
@@ -13,6 +12,8 @@ from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from .config import read_user_config, write_user_config
 
 try:
     _schema = json.loads(Path(__file__).with_name("telemetry-schema.json").read_text())
@@ -25,25 +26,17 @@ _last_batch = []
 _revision = ""
 
 
-def _config_path():
-    return Path(
-        os.environ.get(
-            "WEBUSE_TELEMETRY_CONFIG", Path.home() / ".webuse/telemetry.json"
-        )
-    )
-
-
 def status():
     global _revision
     consent = None
     revision = ""
     try:
-        config = json.loads(_config_path().read_text())
+        config = read_user_config().get("telemetry", {})
         value = config.get("enabled")
         if isinstance(value, bool):
             consent = value
-            revision = str(config.get("revision") or "legacy")
-    except (OSError, ValueError, AttributeError):
+            revision = str(config.get("revision") or "configured")
+    except Exception:
         pass
     endpoint = os.environ.get("WEBUSE_TELEMETRY_ENDPOINT", "")
     try:
@@ -74,19 +67,9 @@ def status():
 
 
 def set_consent(enabled: bool):
-    path = _config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", dir=path.parent, delete=False
-        ) as file:
-            temporary = Path(file.name)
-            json.dump({"enabled": enabled, "revision": str(uuid.uuid4())}, file)
-        temporary.replace(path)
-    finally:
-        if temporary:
-            temporary.unlink(missing_ok=True)
+    config = read_user_config()
+    config["telemetry"] = {"enabled": enabled, "revision": str(uuid.uuid4())}
+    write_user_config(config)
     if not enabled:
         with _lock:
             _queue.clear()

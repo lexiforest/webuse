@@ -173,7 +173,7 @@ tools run with the UI user's access; their time limits are not tenant isolation.
 
 
 
-Project Settings can override the crawl command. Custom commands execute in the
+`crawl_command` in `webuse.yaml` overrides the default crawl command. Custom commands execute in the
 workspace and receive `WEBUSE_OUTPUT_PATH` for JSONL output and
 `WEBUSE_MAX_REQUESTS` for sample budgets. They must enforce the request budget;
 the orchestrator enforces the sample deadline.

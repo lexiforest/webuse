@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "sample-residential-proxy",
+      "name": "Sample Residential Proxy",
+      "description": "Fictional example of a sponsored residential proxy provider.",
+      "services": ["proxy"],
+      "signup_url": "https://proxy.example.com/signup?ref=webuse",
+      "docs_url": "https://proxy.example.com/docs",
+      "sponsored": true,
+      "priority": 100,
+      "enabled": false,
+      "capabilities": {
+        "proxy": {
+          "networks": ["residential", "datacenter"],
+          "protocols": ["http", "https", "socks5"],
+          "rotation": true,
+          "sticky_sessions": true,
+          "geo_targeting": ["country", "city"]
+        }
+      },
+      "notes": "Sample only. Replace the name, links, and capabilities with verified partner information before enabling. Proxy support does not imply challenge solving."
+    },
+    {
+      "id": "sample-challenge-solver",
+      "name": "Sample Challenge Solver",
+      "description": "Fictional example of a sponsored CAPTCHA and automated challenge solver.",
+      "services": ["captcha"],
+      "signup_url": "https://solver.example.com/signup?ref=webuse",
+      "docs_url": "https://solver.example.com/docs",
+      "sponsored": true,
+      "priority": 90,
+      "enabled": false,
+      "capabilities": {
+        "captcha": {
+          "types": ["cloudflare_turnstile", "recaptcha_v2", "hcaptcha", "datadome_slider", "datadome_device_check", "akamai_bot_manager"]
+        }
+      },
+      "notes": "Sample only. Replace with verified partner capabilities and document the exact Akamai flow, supported versions, required proxy/session identity, and returned token or cookie format."
+    },
+    {
+      "id": "sample-browser-service",
+      "name": "Sample Browser Service",
+      "description": "Fictional example of a sponsored browser rendering service with challenge handling.",
+      "services": ["browser"],
+      "signup_url": "https://browser.example.com/signup?ref=webuse",
+      "docs_url": "https://browser.example.com/docs",
+      "sponsored": true,
+      "priority": 80,
+      "enabled": false,
+      "capabilities": {
+        "browser": {
+          "javascript": true,
+          "challenges": ["cloudflare_challenge_page", "akamai_interstitial", "akamai_crypto_challenge", "datadome_device_check"]
+        }
+      },
+      "notes": "Sample only. Replace with verified partner capabilities, browser connection instructions, session persistence rules, and challenge limitations before enabling."
+    }
+  ]
+}

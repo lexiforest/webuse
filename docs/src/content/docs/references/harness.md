@@ -71,13 +71,13 @@ These tools are called by the model; you can request their work in ordinary chat
 
 | Tool | Behavior |
 | --- | --- |
-| `read`, `grep`, `find`, `ls` | Read and search files with Pi's native tools. |
+| `read`, `grep`, `find_files`, `ls` | Read and search files with Pi's native tools. `find_files` names Pi's file finder to avoid provider web-search name conflicts. |
 | `write`, `edit` | Change project files on disk immediately. |
 | `bash` | Run shell commands in the project workspace. |
 | `codemode` | Run JavaScript in Pi's QuickJS runtime to coordinate tools and filter results. Direct tool calls remain available. |
 | `workspace_info` | Discover files, project settings, Python interpreter, Webuse version, local docs, capabilities, and limits. |
 | `ask_user` | Ask a question with optional choices and wait for a submitted answer or cancellation. Free-text answers are always available. |
-| `update_project_settings` | Update this project's target, five-field UTC cron, or crawl command. Empty cron disables future scheduled runs. |
+| `update_project_settings` | Edit five-field UTC cron or crawl command in `webuse.yaml`. Empty cron disables future scheduled runs. |
 | `control_execution` | `start` queues a full crawl and returns its ID immediately; `stop` cancels an execution; `pause` retains unfinished requests and `resume` restarts a paused execution. |
 | `list_executions` | List recent executions belonging to this project. |
 | `fetch_page` | Fetch an HTTP(S) URL with `curl_cffi`; return status, final URL, and bounded HTML. No JavaScript rendering. |
@@ -98,8 +98,7 @@ schedule. Ask “Pause execution 42” or “Resume execution 42” for a full c
 the default Webuse command and SQLite request state. Pause stops its process;
 resume replays unfinished requests and preserves existing records. Custom commands
 and sample crawls cannot pause. See [Crawl State](../../advanced/state/#recovery-and-concurrency).
-Project renaming remains in Project
-Settings because it moves the directory used by the active agent.
+Use Project Settings to change the display name. The workspace path stays unchanged.
 
 `fetch_page` uses its own request settings. Its result may differ from the
 crawler's configured session, headers, or proxy.
@@ -132,8 +131,10 @@ result without granting permission; **Stop** cancels the assistant turn as well.
 Questions and answers are saved in SQLite and survive page refreshes. A server
 restart cancels interrupted questions; send a message to continue the conversation.
 Time spent waiting for an answer does not consume the Harness turn time limit.
-Answers record decisions, not service configuration. Managed proxy and CAPTCHA
-choices require runtime discovery to report those services as available.
+Answers record decisions, not service configuration. `workspace_info.providerCatalog`
+lists built-in provider recommendations, including partners that require signup
+or configuration. Runtime service availability is reported separately. See the
+[provider catalog](../vendor-catalog/) for source configuration and capability IDs.
 
 ## Tool and Turn Limits
 
@@ -162,8 +163,9 @@ immediately; completed edits remain saved.
 
 ## Files and Executions
 
-Project source stays on disk. SQLite stores project metadata, execution records,
-and Pi session entries. New crawlers use the YAML/Python layout described in
+Project source and settings stay on disk in `webuse.yaml` and the project files.
+SQLite stores only the project ID, name, workspace path, and panel layout in its
+project registry, plus execution records and Pi session entries in separate tables. New crawlers use the YAML/Python layout described in
 [Writing Code](../../user-guide/writing-code/).
 
 | Action | Effect |
@@ -187,8 +189,8 @@ disk for conflicts, independently of the watcher cache.
 Manual, scheduled, and sample executions read the current project files directly.
 Edits can affect queued or running jobs. Use Git to track and restore source.
 
-The default command is `webuse crawl PROJECT_DIRECTORY`. Project Settings can
-select a custom command for Scrapy or other code. Custom commands receive:
+The default command is `webuse crawl PROJECT_DIRECTORY`. Set `crawl_command` in
+`webuse.yaml` to run Scrapy or other code. Custom commands receive:
 
 | Variable | Contract |
 | --- | --- |

@@ -1,3 +1,5 @@
+import { parse } from "yaml";
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -9,11 +11,11 @@ import { monitorConfig, saveMonitorConfig } from "../src/lib/server/monitor-stor
 import { PUT } from "../src/routes/api/settings";
 import type { APIEvent } from "@solidjs/start/server";
 
-const original = store.getSettings(), originalMonitor = monitorConfig();
+const original = getSettings(), originalMonitor = monitorConfig();
 const wasStopping = runtime.orchestrator.stopping, monitorStopping = runtime.monitor.stopping, monitorController = runtime.monitor.controller;
-const telemetryConfig = process.env.WEBUSE_TELEMETRY_CONFIG;
+const telemetryConfig = process.env.WEBUSE_CONFIG_PATH;
 const directory = mkdtempSync("/tmp/webuse-global-settings-");
-process.env.WEBUSE_TELEMETRY_CONFIG = join(directory, "telemetry.json");
+process.env.WEBUSE_CONFIG_PATH = join(directory, "config.yaml");
 const tools = createGlobalSettingsTools();
 const invoke = async (name: string, args: unknown = {}, signal?: AbortSignal) => {
   const result = await tools.find(tool => tool.name === name)!.execute("settings", args as never, signal, undefined, {} as never);
@@ -23,7 +25,7 @@ const update = (args: unknown, signal?: AbortSignal) => invoke("update_global_se
 try {
   runtime.orchestrator.stopping = true;
   runtime.monitor.stopping = true;
-  store.saveSettings({
+  saveSettings({
     runtime: { concurrency: "2", workDirectory: directory },
     llm: { apiKey: "PRIVATE_SETTINGS_KEY", baseUrl: "https://model.invalid/v1?token=PRIVATE_URL_KEY", model: "first", contextWindow: "32000", maxOutputTokens: "4096" },
     harness: { globalAgentsMd: "Keep these instructions", maxToolCalls: "15", turnTimeoutSeconds: "60" },
@@ -43,7 +45,7 @@ try {
   assert.equal(savedSettings().harness.globalAgentsMd, "Keep these instructions");
   assert.equal(savedSettings().runtime.workDirectory, directory);
   assert.ok(!JSON.stringify(changed).includes("PRIVATE_SETTINGS_KEY"));
-  const before = store.getSettings(), beforeMonitor = monitorConfig();
+  const before = getSettings(), beforeMonitor = monitorConfig();
   for (const patch of [
     {}, { runtime: {} }, { runtime: { databasePath: "/elsewhere" } }, { runtime: { concurrency: 0 } },
     { runtime: { concurrency: "three" } }, { llm: { apiKey: "do not store" } },
@@ -56,7 +58,7 @@ try {
     { telemetry: { enabled: true }, runtime: { concurrency: 4 } }, { unknown: true },
   ]) {
     await assert.rejects(update(patch));
-    assert.deepEqual(store.getSettings(), before, "Invalid patches must not partially change settings");
+    assert.deepEqual(getSettings(), before, "Invalid patches must not partially change settings");
     assert.deepEqual(monitorConfig(), beforeMonitor);
   }
   await assert.rejects(update({ runtime: { concurrency: 4 } }, AbortSignal.abort()));
@@ -64,7 +66,7 @@ try {
   const pending = update({ llm: { model: "cancelled" } }, cancelled.signal);
   cancelled.abort();
   await assert.rejects(pending);
-  assert.deepEqual(store.getSettings(), before);
+  assert.deepEqual(getSettings(), before);
 
   await update({ llm: { model: "second" } });
   assert.equal(savedSettings().llm.model, "second");
@@ -76,7 +78,7 @@ try {
   assert.equal(savedSettings().llm.baseUrl, "http://new-model.invalid/v1");
   assert.equal(savedSettings().llm.apiKey, "", "Keys must not follow an endpoint change");
   assert.equal(savedSettings().llm.contextWindow, "64000");
-  store.saveSettings({ ...savedSettings(), llm: { apiKey: "DEFAULT_PROVIDER_KEY" } });
+  saveSettings({ ...savedSettings(), llm: { apiKey: "DEFAULT_PROVIDER_KEY" } });
   await update({ llm: { baseUrl: "https://api.openai.com/v1" } });
   assert.equal(savedSettings().llm.apiKey, "DEFAULT_PROVIDER_KEY", "Making an implicit default endpoint explicit must not discard its key");
   assert.equal((await update({ llm: { automatic: true } })).credentialsCleared, true);
@@ -95,7 +97,7 @@ try {
   assert.equal(monitorConfig().maxTokens, 16000);
   const consent = await update({ telemetry: { enabled: false } });
   assert.equal(consent.telemetry.consent, false);
-  assert.equal(JSON.parse(readFileSync(process.env.WEBUSE_TELEMETRY_CONFIG!, "utf8")).enabled, false);
+  assert.equal(parse(readFileSync(process.env.WEBUSE_CONFIG_PATH!, "utf8")).telemetry.enabled, false);
 
   // The Settings API and Webie share the same URL/concurrency validation.
   for (const settings of [{ runtime: { concurrency: "0" } }, { llm: { baseUrl: "file:///tmp/model" } }]) {
@@ -103,10 +105,10 @@ try {
     assert.equal(response.status, 400);
   }
 } finally {
-  store.saveSettings(original); saveMonitorConfig(originalMonitor);
   runtime.orchestrator.stopping = wasStopping; runtime.monitor.stopping = monitorStopping; runtime.monitor.controller = monitorController;
-  if (telemetryConfig === undefined) delete process.env.WEBUSE_TELEMETRY_CONFIG;
-  else process.env.WEBUSE_TELEMETRY_CONFIG = telemetryConfig;
+  if (telemetryConfig === undefined) delete process.env.WEBUSE_CONFIG_PATH;
+  else process.env.WEBUSE_CONFIG_PATH = telemetryConfig;
+  saveSettings(original); saveMonitorConfig(originalMonitor);
   rmSync(directory, { recursive: true, force: true });
 }
 console.log("Global settings passed: credential redaction, partial updates, atomic validation, shared API rules, model resets, aborts, live monitor pause, and telemetry preference.");

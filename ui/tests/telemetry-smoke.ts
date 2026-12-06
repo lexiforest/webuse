@@ -1,16 +1,18 @@
+import { parse } from "yaml";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recordTelemetry, flushTelemetry, setTelemetryConsent, telemetryPreview, telemetryError } from "../src/lib/server/telemetry";
+import { recordTelemetry, flushTelemetry, setTelemetryConsent, telemetryPreview, telemetryError, telemetryTool } from "../src/lib/server/telemetry";
 
 const root = mkdtempSync(join(tmpdir(), "webuse-telemetry-"));
 const savedEnv = { ...process.env }, originalFetch = globalThis.fetch;
 const sent: any[] = [];
 let status = 200;
 try {
+  assert.equal(telemetryTool("find_files"), "find");
   delete process.env.WEBUSE_TELEMETRY;
-  process.env.WEBUSE_TELEMETRY_CONFIG = join(root, "consent.json");
+  process.env.WEBUSE_CONFIG_PATH = join(root, "config.yaml");
   process.env.WEBUSE_TELEMETRY_ENDPOINT = "https://telemetry.invalid/events";
   globalThis.fetch = async (url, options) => {
     assert.equal(url, "https://telemetry.invalid/events");
@@ -24,7 +26,7 @@ try {
   assert.equal(sent.length, 0, "Consent defaults off");
   assert.equal(telemetryPreview().consent, null);
   setTelemetryConsent(true);
-  assert.equal(JSON.parse(readFileSync(process.env.WEBUSE_TELEMETRY_CONFIG, "utf8")).enabled, true);
+  assert.equal(parse(readFileSync(process.env.WEBUSE_CONFIG_PATH, "utf8")).telemetry.enabled, true);
   for (const [event, properties] of [
     ["unknown", {}], ["constructor", {}],
     ["feature_used", { feature: "private-project" }],
@@ -76,7 +78,7 @@ try {
 } finally {
   setTelemetryConsent(false);
   globalThis.fetch = originalFetch;
-  for (const key of ["WEBUSE_TELEMETRY", "WEBUSE_TELEMETRY_CONFIG", "WEBUSE_TELEMETRY_ENDPOINT"]) {
+  for (const key of ["WEBUSE_TELEMETRY", "WEBUSE_CONFIG_PATH", "WEBUSE_TELEMETRY_ENDPOINT"]) {
     if (savedEnv[key] === undefined) delete process.env[key]; else process.env[key] = savedEnv[key];
   }
   rmSync(root, { recursive: true, force: true });

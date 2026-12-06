@@ -3,6 +3,7 @@
 !pyproject.toml
 !uv.lock
 !README.md
+!vendors.json
 !src/
 !src/**
 !ui/

@@ -35,7 +35,7 @@ class Page(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_POST(self):
-        assert self.path == "/v1/chat/completions", self.path
+        assert self.path == "/v1/responses", self.path
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if request.get("tools"):
             self.model_requests.append(request)
@@ -43,10 +43,10 @@ class Page(BaseHTTPRequestHandler):
         assert request["stream"] is True
         workspace = next(
             (
-                json.loads(message["content"])
-                for message in request["messages"]
-                if message.get("role") == "tool"
-                and message.get("tool_call_id") == "call-0"
+                json.loads(message["output"])
+                for message in request["input"]
+                if message.get("type") == "function_call_output"
+                and message.get("call_id") == "call-0"
             ),
             {},
         )
@@ -67,43 +67,55 @@ class Page(BaseHTTPRequestHandler):
             ("run_crawl", {"maxRequests": 1}),
         ]
         index = len(self.model_requests) - 1
-        if index < len(calls):
+        if request.get("tools") and index < len(calls):
             name, arguments = calls[index]
-            delta = {
-                "tool_calls": [
-                    {
-                        "index": 0,
-                        "id": f"call-{index}",
-                        "type": "function",
-                        "function": {"name": name, "arguments": json.dumps(arguments)},
-                    }
-                ]
+            item = {
+                "type": "function_call",
+                "id": f"fc_{index}",
+                "call_id": f"call-{index}",
+                "name": name,
+                "arguments": json.dumps(arguments),
             }
-            finish = "tool_calls"
+            chunks = [
+                {"type": "response.output_item.added", "output_index": 0, "item": item}
+            ]
         else:
-            delta = {"content": "The sample crawl succeeded."}
-            finish = "stop"
-        chunks = [
+            text = (
+                "The sample crawl succeeded."
+                if request.get("tools")
+                else "Smoke crawler"
+            )
+            item = {
+                "type": "message",
+                "id": "msg_smoke",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": text, "annotations": []}],
+            }
+            chunks = [
+                {
+                    "type": "response.output_item.added",
+                    "output_index": 0,
+                    "item": {**item, "content": []},
+                },
+                {
+                    "type": "response.output_text.delta",
+                    "output_index": 0,
+                    "delta": text,
+                },
+            ]
+        chunks += [
+            {"type": "response.output_item.done", "output_index": 0, "item": item},
             {
-                "id": "smoke",
-                "object": "chat.completion.chunk",
-                "choices": [
-                    {
-                        "index": 0,
-                        "delta": {"role": "assistant", **delta},
-                        "finish_reason": None,
-                    }
-                ],
-            },
-            {
-                "id": "smoke",
-                "object": "chat.completion.chunk",
-                "choices": [{"index": 0, "delta": {}, "finish_reason": finish}],
+                "type": "response.completed",
+                "response": {
+                    "id": "resp_smoke",
+                    "status": "completed",
+                    "output": [item],
+                },
             },
         ]
         content = (
             "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks)
-            + "data: [DONE]\n\n"
         ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -116,10 +128,12 @@ class Page(BaseHTTPRequestHandler):
 
 
 def context_snapshot(model_requests: list[dict], workspace: dict) -> dict:
-    """Capture actual model inputs; normalize only the two per-run fixture paths."""
+    """Capture actual model inputs; normalize per-run paths and session IDs."""
     replacements = {
         workspace["directory"]: "<PROJECT_WORKSPACE>",
         workspace["skill"]: "<WEBUSE_SKILL>",
+        workspace["skills"]["scrapyMigration"]: "<SCRAPY_SKILL>",
+        model_requests[0]["prompt_cache_key"]: "<SESSION_ID>",
     }
 
     def normalize(value):
@@ -185,7 +199,13 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
         and key not in {"PYTHONPATH", "PYTHONHOME", "HOST", "PORT"}
     }
     # Prevent crawler CLI provider discovery; this crawl only uses CSS selectors.
-    env.update(OPENAI_API_KEY="local-smoke-unused", NO_PROXY="127.0.0.1,localhost")
+    env.update(
+        OPENAI_API_KEY="local-smoke-unused",
+        NO_PROXY="127.0.0.1,localhost",
+        WEBUSE_CONFIG_PATH=str(directory / "config.yaml"),
+        WEBUSE_WORKSPACE_DIR=str(directory / "workspaces"),
+        WEBUSE_TELEMETRY="0",
+    )
     log = directory / "server.log"
     with log.open("w") as output:
         command = [
@@ -215,7 +235,7 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                 WEBUSE_DB_PATH=str(directory / "state/webuse.db"),
                 WEBUSE_WORK_DIR=str(directory / "executions"),
                 WEBUSE_WORKSPACE_DIR=str(directory / "workspaces"),
-                WEBUSE_CONFIG_DIR=str(directory),
+                WEBUSE_CONFIG_PATH=str(directory / "config.yaml"),
                 PORT=str(port),
             )
         process = subprocess.Popen(
@@ -265,15 +285,15 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                     "    pages:\n      default:\n        extract:\n          page:\n"
                     "            fields:\n              title: h1\n"
                 )
-                project = api(
+                created = api(
                     "POST",
                     "/api/projects",
                     json={
                         "name": "Release smoke",
-                        "target": target,
                         "files": [{"path": "webuse.yaml", "content": config}],
                     },
-                )["project"]
+                )
+                project, session = created["project"], created["session"]
                 execution = api(
                     "POST", "/api/executions", json={"projectId": project["id"]}
                 )["execution"]
@@ -307,10 +327,12 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                         }
                     },
                 )
+                project = api("GET", f"/api/projects?id={project['id']}")["project"]
                 result = client.post(
                     base + "/api/assistant-project",
                     json={
                         "projectId": project["id"],
+                        "sessionId": session["id"],
                         "message": "Inspect, edit, and test this crawler.",
                         "files": project["files"],
                         "revision": project["revision"],
@@ -318,7 +340,7 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                     },
                     timeout=60,
                 )
-                result.raise_for_status()
+                assert result.ok, result.text
                 events = [json.loads(line) for line in result.text.splitlines() if line]
                 final = events[-1]
                 assert final["type"] == "result", events
@@ -331,25 +353,25 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                 assert len(Page.model_requests) == 9, Page.model_requests
                 tool_messages = [
                     message
-                    for message in Page.model_requests[-1]["messages"]
-                    if message["role"] == "tool"
+                    for message in Page.model_requests[-1]["input"]
+                    if message.get("type") == "function_call_output"
                 ]
-                workspace = json.loads(tool_messages[0]["content"])
+                workspace = json.loads(tool_messages[0]["output"])
                 discovered = workspace["framework"]
                 expected = framework_info()
                 assert discovered == expected, (discovered, expected)
                 skill = Path(workspace["skill"]).read_text(encoding="utf-8")
-                assert skill in tool_messages[1]["content"], (
+                assert skill in tool_messages[1]["output"], (
                     "The model must receive the complete installed skill"
                 )
-                assert "webuse gen books" in tool_messages[2]["content"], tool_messages[
+                assert "webuse gen books" in tool_messages[2]["output"], tool_messages[
                     2
                 ]
                 snapshot = context_snapshot(Page.model_requests, workspace)
-                page_result = json.loads(tool_messages[4]["content"])
+                page_result = json.loads(tool_messages[4]["output"])
                 assert page_result["status"] == 200, page_result
                 assert "Packaged UI smoke" in page_result["html"], page_result
-                python_result = json.loads(tool_messages[6]["content"])
+                python_result = json.loads(tool_messages[6]["output"])
                 assert python_result["exitCode"] == 0, python_result
                 assert "Pi edited this workspace" in python_result["output"], (
                     python_result
@@ -358,13 +380,14 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                 assert (
                     Path(refreshed["workspacePath"]) / "note.txt"
                 ).read_text() == "Pi edited this workspace."
-                crawl_result = json.loads(tool_messages[7]["content"])
+                crawl_result = json.loads(tool_messages[7]["output"])
                 assert crawl_result["status"] == "succeeded", crawl_result
                 assert crawl_result["records"][0]["title"] == "Packaged UI smoke", (
                     crawl_result
                 )
                 history = api(
-                    "GET", f"/api/assistant-project?project_id={project['id']}"
+                    "GET",
+                    f"/api/assistant-project?project_id={project['id']}&session_id={session['id']}",
                 )
                 assert history["messages"][-1]["metadata"]["toolResults"], history
                 # Exercise the public workspace API, including conflict detection.
@@ -391,9 +414,11 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                 assert (
                     Path(saved["workspacePath"]) / "editor.txt"
                 ).read_text() == "saved on disk"
-                updated = api("PUT", f"/api/projects?id={project['id']}", json=saved)[
-                    "project"
-                ]
+                updated = api(
+                    "PUT",
+                    f"/api/projects?id={project['id']}",
+                    json={key: saved[key] for key in ("name", "files", "revision")},
+                )["project"]
                 assert updated["workspacePath"] == project["workspacePath"]
                 workspace_file.write_text("external editor")
                 changed = api("GET", f"/api/projects?id={project['id']}")["project"]

@@ -60,17 +60,15 @@ For a host-based development server or `webuse serve`, start just the metrics se
 docker compose -f ui/compose.yaml up -d prometheus statsd-exporter
 ```
 
-Set `monitoring.prometheus_url: http://127.0.0.1:9090` in `.webuserc.yaml`, or save
+Set `monitoring.prometheus_url: http://127.0.0.1:9090` in `~/.webuse/config.yaml`, or save
 the URL in **Settings → Monitoring**. The full Compose stack already supplies
 `WEBUSE_PROMETHEUS_URL=http://prometheus:9090` and `WEBUSE_STATSD_HOST=statsd-exporter`.
 
 ## Connection and preferences
 
-Connection precedence is a nonempty SQLite setting, then `WEBUSE_PROMETHEUS_URL`,
-then `monitoring.prometheus_url` from the framework's configuration loader. That
-loader reads user configuration and the nearest `.webuserc.yaml` found upward from
-the launch directory (`WEBUSE_CONFIG_DIR` when set). Clearing the UI setting restores
-fallback discovery. **Test saved connection** checks the effective saved connection.
+`WEBUSE_PROMETHEUS_URL` overrides `monitoring.prometheus_url` in
+`~/.webuse/config.yaml`. **Settings → Monitoring** edits that file directly.
+**Test saved connection** checks the effective connection.
 Endpoints use HTTP(S); embedded credentials are not supported.
 
 The browser requests Webuse's `/api/monitoring` endpoint. Node scopes queries and
@@ -80,7 +78,8 @@ duration. Each series includes `webuse_instance` (a UUID stored in the database)
 `project_id`, `execution_id`, and `spider`, preventing collisions between databases
 that share one Prometheus instance. No URLs or item contents become metric labels.
 
-The **Panels** menu saves enabled panel IDs per project in SQLite. Ordering is fixed;
+The **Panels** menu saves enabled panel IDs in the project registry's `panel_layout`
+column in SQLite. Ordering is fixed;
 hidden panels are unmounted and stop polling. **Restore defaults** enables progress,
 throughput, HTTP health, extraction/pipelines, data quality, and errors/logs.
 Resources, crawler LLM usage, and insights are optional. Refresh pauses in background

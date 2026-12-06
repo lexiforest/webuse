@@ -7,7 +7,7 @@ import { projectGraph as buildGraph, type VisualGraph } from "../src/lib/project
 function projectGraph(files: { path: string; content: string }[]) {
   const parsed = spawnSync(process.platform === "win32" ? "python" : "python3", ["-I", "-S", resolve("src/lib/server/analyze-python.py")], { input: JSON.stringify(files), encoding: "utf8" });
   assert.equal(parsed.status, 0, parsed.stderr);
-  return buildGraph(files, "", JSON.parse(parsed.stdout) as PythonAnalysis);
+  return buildGraph(files, JSON.parse(parsed.stdout) as PythonAnalysis);
 }
 
 const file = (path: string, content: string) => ({ path, content });

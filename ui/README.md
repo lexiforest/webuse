@@ -28,7 +28,7 @@ stops with Ctrl+C. npm is not required. Use `--no-open`, `--port`, `--host`, and
 `--data-dir` as needed. The default bind address is `127.0.0.1`.
 
 Data defaults to `~/.webuse` (or `WEBUSE_UI_DATA_DIR`): `webuse.db`
-stores metadata/settings, `workspaces/` stores working source, and `executions/`
+stores metadata, `workspaces/` stores working source, and `executions/`
 stores execution outputs. `WEBUSE_DB_PATH`, `WEBUSE_WORKSPACE_DIR`, and
 `WEBUSE_WORK_DIR` override these paths. The workspace root defaults to a
 `workspaces` directory beside the database. Crawlers use the launcher's active Python
@@ -45,10 +45,8 @@ queue and history; **Run** remains the action that starts an execution.
 - Harness inspects stored results with `inspect_execution({ executionId })`.
 - Custom crawler commands receive `WEBUSE_EXECUTION_ID`.
 
-These names replace the previous run-based routes, fields, and environment
-variable without compatibility aliases. New output defaults to `executions/`;
-existing output folders are not moved, and explicit work-directory settings
-continue to apply. Existing SQLite execution records remain available.
+Execution output defaults to `executions/`; `WEBUSE_WORK_DIR` overrides this path.
+SQLite stores execution records.
 
 ### Project conversations
 
@@ -148,16 +146,13 @@ The model indicator appears throughout the dashboard. It shows the selected mode
 or a disconnected state; click it to open model Settings. With no explicit model
 settings, Harness discovers LM Studio, then Ollama, using the framework's Python
 helpers. Settings lists discovered models and lets you select one or configure an
-OpenAI-compatible endpoint. Saved model settings take precedence over framework
-configuration. Without a saved model, Harness reads environment variables, the nearest
-`.webuserc.yaml`, and `~/.config/webuse/config.yaml`, in that order of precedence;
-local model discovery is the last fallback. Lookup starts in the launch directory
-and walks up through home, or the filesystem root when outside home. Only the
-nearest file is loaded; ancestor files are not merged. `webuse serve` preserves its launch directory
-for this lookup even when `--data-dir` changes runtime storage. Direct Node/npm
-launches use their working directory. `WEBUSE_CONFIG_DIR` overrides the lookup
-directory. The model indicator and effective settings use this same resolution.
-A saved provider's credentials are kept separate from environment credentials. Availability
+OpenAI-compatible endpoint. All global settings live in `~/.webuse/config.yaml`;
+Settings edits this file directly. Python and Harness read the same model fields,
+with environment variables taking precedence. Local model discovery is the last
+fallback. `WEBUSE_CONFIG_PATH` overrides the global file location.
+
+Global config includes runtime, model, Harness, monitoring, Webie, and telemetry
+preferences. Availability
 checks use `/models`; the selected model must also support streaming tool calls.
 Set `WEBUSE_LOCAL_MODEL_HOST` to change the discovery host (default `127.0.0.1`).
 
@@ -184,7 +179,14 @@ Use **Export JSONL** in Data to download the collected records. No web-search pr
 
 The Files view displays the workspace path for opening it in an external editor.
 Harness edits persist immediately. Save files writes editor buffers to disk; Save
-project also saves project settings. Manual, scheduled, and sample jobs execute
+project also saves project settings in `webuse.yaml`. SQLite's project registry
+contains only `id`, `project_name`, `workspace_path`, and `panel_layout`. Cron
+and crawl command are read from YAML, including external edits. Project Settings
+contains only the project name. New projects derive a snake_case workspace folder
+from that name: `My Crawler` creates `my_crawler`. Renaming changes only the display
+name; existing workspace paths, executions, and conversation directories stay fixed.
+Names that produce an occupied workspace folder are rejected.
+Manual, scheduled, and sample jobs execute
 those working files directly. Webuse does not publish, copy, or restore source
 snapshots. Use Git yourself for code history and rollback. Changes made after
 queueing are visible when a job starts; edits during an execution can affect that execution.
@@ -226,7 +228,7 @@ run cleanup hooks.
 The UI streams text/tool activity and offers Stop. Turns have no tool-count or
 elapsed-time limit by default. Settings → Harness optionally sets maximum tool
 calls and a turn time limit in seconds; blank or 0 means unlimited. These settings
-are stored in SQLite as `harness.maxToolCalls` and `harness.turnTimeoutSeconds`
+are stored in `~/.webuse/config.yaml` as `harness.max_tool_calls` and `harness.turn_timeout_seconds`
 and apply to the next turn. With either limit enabled, tools execute sequentially
 and a reached limit lets the current tool finish before stopping. The assistant
 saves a continuation note with the last tool's status; send “continue” to resume
@@ -310,11 +312,11 @@ provided by this deployment.
 
 ## Custom crawl commands
 
-Open a project's **Settings → Crawl command**. Leave it empty for the default
-Webuse runner, or enter a shell command, for example:
+Set `crawl_command` in the project's `webuse.yaml`. Omit it or leave it empty for
+the default Webuse runner. For example:
 
-```sh
-scrapy crawl books -o "$WEBUSE_OUTPUT_PATH"
+```yaml
+crawl_command: scrapy crawl books -o "$WEBUSE_OUTPUT_PATH"
 ```
 
 The command runs from the persistent project directory through `/bin/sh` (or

@@ -41,7 +41,7 @@ class Page:
 `);
   process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "python" : "python3";
   process.env.PYTHONPATH = root;
-  const project = store.createProject({ name: "Browser fetch smoke", target: "", files: [] });
+  const project = store.createProject({ name: "Browser fetch smoke", files: [] });
   const tool = createWebuseTools(project.id, project.workspacePath).find(tool => tool.name === "browser_fetch")!;
   const invoke = (args: { url: string; waitForSelector?: string }, signal?: AbortSignal) => tool.execute("browser", args as never, signal, undefined, {} as never);
   await assert.rejects(invoke({ url: "file:///etc/passwd" }), /Only HTTP/);

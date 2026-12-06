@@ -13,6 +13,8 @@ class ProjectConfig(WebuseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
     name: str | None = None
+    cron: str = ""
+    crawl_command: str = ""
     user_agent: str | None = None
     llm: dict[str, Any] = Field(default_factory=dict)
     robots_txt: bool | None = None

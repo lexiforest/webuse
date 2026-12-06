@@ -13,13 +13,13 @@ function metadata(value: unknown): Record<string, unknown> {
 }
 
 export function homeOverview(filter: { projectId?: number; query?: string } = {}): HomeOverview {
-  const rows = sqlite.prepare(`SELECT p.id, p.name, p.updated_at, p.next_run_at,
+  const rows = sqlite.prepare(`SELECT p.id, p.project_name name,
     j.id job_id, j.status, j.metadata, COALESCE(j.finished_at, j.started_at, j.created_at) job_at,
     (SELECT COUNT(*) FROM data_items d WHERE d.job_id = j.id) items,
     (SELECT id FROM assistant_sessions s WHERE s.project_id = p.id ORDER BY s.updated_at DESC, s.id DESC LIMIT 1) session_id
     FROM projects p LEFT JOIN jobs j ON j.id = (SELECT id FROM jobs WHERE project_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1)
-    ORDER BY p.updated_at DESC, p.id DESC`).all() as Row[];
-  const selected = rows.filter(row => (!filter.projectId || row.id === filter.projectId) && (!filter.query || String(row.name).toLowerCase().includes(filter.query.toLowerCase())));
+    ORDER BY p.id DESC`).all() as Row[];
+  const selected = rows.map((row): Row => { const project = store.projectMetadata(row.id); return { ...row, updated_at: project?.updatedAtMs || 0, next_run_at: project?.nextRunAt }; }).filter(row => (!filter.projectId || row.id === filter.projectId) && (!filter.query || String(row.name).toLowerCase().includes(filter.query.toLowerCase())));
   const byId = new Map(selected.map(row => [row.id, row]));
   const attention: HomeActivity[] = [], active: HomeActivity[] = [];
   const projects: HomeProject[] = selected.map(row => {
@@ -59,7 +59,7 @@ export function listStatusExecutions(args: { projectId?: number; status?: string
       clauses.push(`COALESCE(j.finished_at, j.started_at, j.created_at) ${comparison} ?`); values.push(timestamp);
     }
   }
-  const rows = sqlite.prepare(`SELECT j.id, j.project_id projectId, p.name project, j.status, j.created_at createdAt, j.started_at startedAt, j.finished_at finishedAt,
+  const rows = sqlite.prepare(`SELECT j.id, j.project_id projectId, p.project_name project, j.status, j.created_at createdAt, j.started_at startedAt, j.finished_at finishedAt,
     (SELECT COUNT(*) FROM data_items d WHERE d.job_id = j.id) items
     FROM jobs j JOIN projects p ON p.id = j.project_id ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""} ORDER BY j.id DESC LIMIT 51`).all(...values) as ExecutionRow[];
   return { executions: rows.slice(0, 50).map(row => ({ ...row, href: `/logs?execution_id=${row.id}` })), nextBeforeId: rows.length > 50 ? rows[49].id : null };

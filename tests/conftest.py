@@ -10,5 +10,6 @@ if str(SRC) not in sys.path:
 
 
 @pytest.fixture(autouse=True)
-def disable_product_telemetry(monkeypatch):
+def disable_product_telemetry(monkeypatch, tmp_path):
+    monkeypatch.setenv("WEBUSE_CONFIG_PATH", str(tmp_path / "global-config.yaml"))
     monkeypatch.setenv("WEBUSE_TELEMETRY", "0")

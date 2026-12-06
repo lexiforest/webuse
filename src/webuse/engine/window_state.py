@@ -17,9 +17,6 @@ class SQLiteRequestSeen:
             "window TEXT NOT NULL, status TEXT NOT NULL, fetched_at REAL, run_id TEXT, "
             "PRIMARY KEY (namespace, hash, window))"
         )
-        columns = {row[1] for row in self.db.execute("PRAGMA table_info(requests)")}
-        if "run_id" not in columns:
-            self.db.execute("ALTER TABLE requests ADD COLUMN run_id TEXT")
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS crawl_runs ("
             "namespace TEXT PRIMARY KEY, run_id TEXT NOT NULL, "
@@ -86,7 +83,7 @@ class SQLiteRequestSeen:
     def restore(self):
         rows = self.db.execute(
             "SELECT hash, window, request FROM requests WHERE namespace=? AND run_id=? "
-            "AND status IN ('pending', 'enqueued', 'in_flight') ORDER BY rowid",
+            "AND status IN ('enqueued', 'in_flight') ORDER BY rowid",
             (self.config.namespace, self.window.run),
         ).fetchall()
         # Decode everything before changing state, so corrupt records fail clearly.
@@ -94,7 +91,7 @@ class SQLiteRequestSeen:
         with self.db:
             self.db.execute(
                 "UPDATE requests SET status='enqueued' WHERE namespace=? AND run_id=? "
-                "AND status IN ('pending', 'in_flight')",
+                "AND status = 'in_flight'",
                 (self.config.namespace, self.window.run),
             )
         self.enqueued.update({key: (window, record) for key, window, record in rows})

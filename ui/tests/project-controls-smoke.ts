@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,16 +12,16 @@ import { lockWorkspace } from "../src/lib/server/workspace";
 import { cancelExecution } from "../src/lib/server/orchestrator";
 import { runtime } from "../src/lib/server/runtime";
 
-const project = store.createProject({ name: "Agent controls", target: "original", files: [
+const project = store.createProject({ name: "Agent controls", files: [
   { path: "runner.cjs", content: "console.log('ready'); setInterval(() => {}, 1000);" },
 ] });
-const other = store.createProject({ name: "Other agent controls", target: "other", files: [] });
+const other = store.createProject({ name: "Other agent controls", files: [] });
 const tools = createWebuseTools(project.id, project.workspacePath);
 const invoke = async (name: string, args: unknown, signal?: AbortSignal) => {
   const result = await tools.find(tool => tool.name === name)!.execute("test", args as never, signal, undefined, {} as never);
   return JSON.parse((result.content[0] as { text: string }).text);
 };
-const cronState = () => sqlite.prepare("SELECT cron, next_run_at FROM projects WHERE id = ?").get(project.id);
+const cronState = () => { const value = store.projectMetadata(project.id)!; return { cron: value.cron, next_run_at: value.nextRunAt }; };
 const jobs: number[] = [];
 async function waitFor(check: () => boolean) {
   const deadline = Date.now() + 5000;
@@ -30,34 +31,35 @@ async function waitFor(check: () => boolean) {
   }
 }
 const originalFetch = globalThis.fetch;
-const settings = store.getSettings();
+const settings = getSettings();
 try {
   const release = lockWorkspace(project.id);
   try {
-    const updated = await invoke("update_project_settings", { target: "https://example.com", cron: "0 2 * * *", crawlCommand: "node runner.cjs" });
+    const updated = await invoke("update_project_settings", { cron: "0 2 * * *", crawlCommand: "node runner.cjs" });
     assert.equal(updated.settings.cron, "0 2 * * *");
     assert.equal(updated.settings.timezone, "UTC");
     assert.equal(updated.settings.crawlCommand, "node runner.cjs");
+    await assert.rejects(invoke("update_project_settings", { unexpected: true }));
     const scheduled = cronState();
     assert.ok(Number(scheduled?.next_run_at) > Date.now());
-    await invoke("update_project_settings", { target: "updated target" });
+    await invoke("update_project_settings", { crawlCommand: "node runner.cjs" });
     assert.deepEqual(cronState(), scheduled, "Unrelated settings must not shift the next run");
     await invoke("update_project_settings", { cron: "0 2 * * *" });
     assert.deepEqual(cronState(), scheduled, "Reapplying the same cron must not shift the next run");
-    await assert.rejects(invoke("update_project_settings", { target: "must not apply", cron: "invalid" }), /five-field/);
-    assert.equal(store.getProject(project.id)!.target, "updated target");
+    await assert.rejects(invoke("update_project_settings", { cron: "invalid" }), /five-field/);
+    assert.equal(store.getProject(project.id)!.crawlCommand, "node runner.cjs");
     for (const patch of [{ cron: "* * * * * *" }, { cron: null }, { crawlCommand: "bad\0command" }, { crawlCommand: "x".repeat(16001) }, { name: "renamed" }, { projectId: other.id }, {}]) {
       await assert.rejects(invoke("update_project_settings", patch));
     }
     assert.throws(() => store.updateProject(project.id, { ...project, name: "renamed" }), /busy/);
-    assert.equal(store.getProject(project.id)!.revision, project.revision, "Settings updates must not rewrite project files");
+    assert.notEqual(store.getProject(project.id)!.revision, project.revision, "Settings updates write webuse.yaml");
     assert.equal(readFileSync(join(project.workspacePath, "runner.cjs"), "utf8"), project.files[0].content);
-    assert.equal(store.getProject(other.id)!.target, "other");
+    assert.equal(store.getProject(other.id)!.crawlCommand, "");
     await invoke("update_project_settings", { cron: "" });
-    assert.deepEqual({ ...cronState() }, { cron: null, next_run_at: null });
+    assert.deepEqual({ ...cronState() }, { cron: "", next_run_at: null });
     const aborted = AbortSignal.abort();
-    await assert.rejects(invoke("update_project_settings", { target: "aborted" }, aborted));
-    assert.equal(store.getProject(project.id)!.target, "updated target");
+    await assert.rejects(invoke("update_project_settings", { crawlCommand: "aborted" }, aborted));
+    assert.equal(store.getProject(project.id)!.crawlCommand, "node runner.cjs");
   } finally { release(); }
 
   const foreign = store.createJob(other.id)!;
@@ -89,7 +91,7 @@ try {
 
   // Verify the actual Pi loop can update metadata while holding the workspace lock,
   // and that a full execution outlives the conversation turn.
-  store.saveSettings({ llm: { apiKey: "test", baseUrl: "http://model.invalid/v1", model: "test", contextWindow: "131072", maxOutputTokens: "8192" } });
+  saveSettings({ llm: { apiKey: "test", baseUrl: "http://model.invalid/v1", model: "test", contextWindow: "131072", maxOutputTokens: "8192" } });
   let calls = 0;
   globalThis.fetch = async (_input, init) => {
     const request = JSON.parse(String(init?.body));
@@ -123,6 +125,6 @@ try {
   for (const id of jobs) cancelExecution(id);
   for (const id of jobs) await runtime.orchestrator.running.get(id);
   store.updateProjectSettings(project.id, { cron: "" });
-  store.saveSettings(settings);
+  saveSettings(settings);
 }
 console.log("Project controls passed: locked-turn settings updates, cron validation and timing, project isolation, queued/running cancellation, full-run lifetime, and actual Pi tool calls.");

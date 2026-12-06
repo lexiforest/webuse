@@ -101,7 +101,7 @@ webuse crawl --spider books --resume -o books.jsonl
 
 Python callers use `crawl(..., resume=True)`, `acrawl(..., resume=True)`, or
 `spider.run(resume=True)`. Resume restores `enqueued` and `in_flight` requests
-(and legacy `pending` records belonging to the checkpoint), preserving request
+belonging to the checkpoint, preserving request
 options, binary bodies, depth, and metadata. It keeps the run's dedupe identity,
 skips completed requests, and does not re-add seeds. Failed requests are terminal
 for resume; a normal crawl can retry them. A missing checkpoint is an error.
@@ -112,8 +112,7 @@ start those it had not reached. The orchestrator keeps this progress with its
 execution records instead.
 
 Without `--resume`, a new run starts from seeds and becomes the latest checkpoint.
-Unprocessed work at `max_requests` remains resumable. Existing databases gain a
-`run_id` column, but older runs without checkpoint metadata cannot be resumed.
+Unprocessed work at `max_requests` remains resumable.
 Keep the same spider configuration, request defaults, hasher, and state location.
 Changing the dedupe window or timezone is rejected on resume.
 

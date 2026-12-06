@@ -120,7 +120,7 @@ class BaseSpider:
     def _config_path(self) -> Path | None:
         if self.config_path is not None:
             return Path(self.config_path)
-        config_names = ("webuse.toml", "webuse.yaml", "webuse.yml")
+        config_names = ("webuse.yaml", "webuse.toml", "webuse.yml")
         if self.project_dir is not None:
             for name in config_names:
                 path = Path(self.project_dir) / name

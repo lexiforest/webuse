@@ -4,7 +4,6 @@ import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from curl_cffi import requests
@@ -17,9 +16,7 @@ def connection():
         env = os.environ.get("WEBUSE_PROMETHEUS_URL", "")
         if env:
             return {"prometheusUrl": env, "source": "environment"}
-        config = load_webuse_config(
-            directory=Path(os.environ.get("WEBUSE_CONFIG_DIR") or os.getcwd())
-        )
+        config = load_webuse_config()
         monitoring = config.get("monitoring") or {}
         return {
             "prometheusUrl": monitoring.get("prometheus_url", ""),
@@ -29,7 +26,7 @@ def connection():
         return {
             "prometheusUrl": "",
             "source": "configuration",
-            "error": "Cannot read monitoring configuration. Check .webuserc.yaml.",
+            "error": "Cannot read monitoring configuration. Check ~/.webuse/config.yaml.",
         }
 
 

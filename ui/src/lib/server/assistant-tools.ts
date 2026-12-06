@@ -1,16 +1,16 @@
 import { spawn } from "node:child_process";
-import { lstatSync, mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { cancelExecution, pauseExecution, resumeExecution, crawlEnvironment, ensureOrchestrator, pythonCommand, terminateProcess } from "./orchestrator";
 import { store } from "./store";
-import { workspaceRoot } from "./workspace";
 import { harnessLimits } from "./settings";
 import { runtime } from "./runtime";
 import { parseDiagnostics } from "./diagnostics";
 import { modelSearch } from "./model-search";
+import { vendorCatalogInfo } from "./vendor-catalog";
 import skill from "../../../skills/webuse-crawlers/SKILL.md?raw";
 import migrationSkill from "../../../skills/webuse-scrapy-migration/SKILL.md?raw";
 
@@ -22,21 +22,7 @@ export function installSkill() {
   writeFileSync(migrationSkillPath, migrationSkill);
   mkdirSync(dirname(skillPath), { recursive: true });
   writeFileSync(skillPath, skill);
-  const legacyDirectory = join(workspaceRoot, "skills", "webuse-crawlers");
-  const legacyPath = join(legacyDirectory, "SKILL.md");
-  if (legacyPath === skillPath) return;
-  try {
-    // Only remove our exact generated copy, never edited files or symlink targets.
-    if ([workspaceRoot, dirname(legacyDirectory), legacyDirectory, legacyPath].some(path => lstatSync(path).isSymbolicLink())) return;
-    if (!lstatSync(legacyPath).isFile() || readFileSync(legacyPath, "utf8") !== skill) return;
-    unlinkSync(legacyPath);
-    for (const directory of [legacyDirectory, dirname(legacyDirectory)]) {
-      try { rmdirSync(directory); }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOTEMPTY" && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn("Could not remove the old bundled skill copy:", error);
-  }
+
 }
 const textResult = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value) }], details: {} });
 
@@ -83,8 +69,8 @@ async function runPython(directory: string, code: string, signal?: AbortSignal, 
 export function createWebuseTools(projectId: number, directory: string, limits = harnessLimits(), model = "", baseUrl = "") {
   let samples = 0;
   let framework: unknown;
-  const projectSettings = (project: { name: string; target: string; cron: string; crawlCommand: string; nextExecutionAt: string }) => ({
-    name: project.name, target: project.target, cron: project.cron, timezone: "UTC", crawlCommand: project.crawlCommand, nextExecutionAt: project.nextExecutionAt,
+  const projectSettings = (project: { name: string; cron: string; crawlCommand: string; nextExecutionAt: string }) => ({
+    name: project.name, cron: project.cron, timezone: "UTC", crawlCommand: project.crawlCommand, nextExecutionAt: project.nextExecutionAt,
   });
   function inspectExecution(id: number) {
     const job = store.getJob(id);
@@ -115,13 +101,13 @@ export function createWebuseTools(projectId: number, directory: string, limits =
         }
       }
       const execution = { command: project.crawlCommand || "Default Webuse crawl", output: "Write JSONL to WEBUSE_OUTPUT_PATH", sampleLimit: "Custom commands must honor WEBUSE_MAX_REQUESTS; only the 60-second timeout is enforced externally." };
-      return textResult({ projectId, directory, settings: projectSettings(project), crawl: execution, files: project.files.map(file => file.path), omittedFromEditor: project.omitted, skill: skillPath, skills: { crawlers: skillPath, scrapyMigration: migrationSkillPath }, python: pythonCommand(), framework, execution: "Trusted local filesystem and subprocess access, not a sandbox", limits: { toolCallsPerTurn: limits.maxToolCalls || null, turnSeconds: limits.turnTimeoutSeconds || null, unlimited: "null means no turn limit; configured limits stop after the current tool finishes", pythonSeconds: 30, browserSeconds: 60, sampleSeconds: 60, sampleRequests: 10, samplesPerTurn: 3 }, capabilities: [...(modelSearch(model, baseUrl) ? [`Provider-side web search (${modelSearch(model, baseUrl)})`] : []), "Scrapy code conversion with the bundled migration skill", "native filesystem tools", "shell execution", "HTTP inspection via curl_cffi", "browser_fetch via brimp/WebKit (installation: framework.browser)", "persistent Python execution", "Webuse sample crawls", "project settings: target, cron, crawlCommand", "start, stop, pause and resume full executions", "execution logs and records"], unavailable: ["project rename during an assistant turn (use Project Settings)", ...(!modelSearch(model, baseUrl) ? ["web search"] : []), "cloud deployment", "managed proxies", "hosted browsers", "CAPTCHA solving", "hosted extraction API"] });
+      return textResult({ projectId, directory, settings: projectSettings(project), crawl: execution, files: project.files.map(file => file.path), omittedFromEditor: project.omitted, skill: skillPath, skills: { crawlers: skillPath, scrapyMigration: migrationSkillPath }, python: pythonCommand(), framework, providerCatalog: vendorCatalogInfo(), execution: "Trusted local filesystem and subprocess access, not a sandbox", limits: { toolCallsPerTurn: limits.maxToolCalls || null, turnSeconds: limits.turnTimeoutSeconds || null, unlimited: "null means no turn limit; configured limits stop after the current tool finishes", pythonSeconds: 30, browserSeconds: 60, sampleSeconds: 60, sampleRequests: 10, samplesPerTurn: 3 }, capabilities: [...(modelSearch(model, baseUrl) ? [`Provider-side web search (${modelSearch(model, baseUrl)})`] : []), "Scrapy code conversion with the bundled migration skill", "native filesystem tools", "shell execution", "HTTP inspection via curl_cffi", "browser_fetch via brimp/WebKit (installation: framework.browser)", "persistent Python execution", "Webuse sample crawls", "project settings: cron, crawlCommand", "start, stop, pause and resume full executions", "execution logs and records"], unavailable: ["project rename during an assistant turn (use Project Settings)", ...(!modelSearch(model, baseUrl) ? ["web search"] : []), "cloud deployment", "managed proxies", "hosted browsers", "CAPTCHA solving", "hosted extraction API"] });
     } }),
-    defineTool({ name: "update_project_settings", label: "Update project settings", description: "Update this project's target, UTC five-field cron schedule, or crawl command. Omitted fields stay unchanged. Empty cron disables future scheduled runs; empty crawlCommand restores the default Webuse command. Does not stop existing executions or edit files. Rename the project in Project Settings after the turn, since renaming moves the workspace.", parameters: Type.Object({
-      target: Type.Optional(Type.String()), cron: Type.Optional(Type.String()), crawlCommand: Type.Optional(Type.String({ maxLength: 16_000 })),
+    defineTool({ name: "update_project_settings", label: "Update project settings", description: "Update this project's UTC five-field cron schedule, or crawl command. Omitted fields stay unchanged. Empty cron disables future scheduled runs; empty crawlCommand restores the default Webuse command. Writes these settings to webuse.yaml and leaves existing executions running. Rename the project in Project Settings after the turn; its workspace path stays unchanged.", parameters: Type.Object({
+      cron: Type.Optional(Type.String()), crawlCommand: Type.Optional(Type.String({ maxLength: 16_000 })),
     }, { additionalProperties: false }), async execute(_id, args, signal) {
       signal?.throwIfAborted();
-      if (!Object.keys(args).length) throw new Error("Provide target, cron, or crawlCommand to update.");
+      if (!Object.keys(args).length) throw new Error("Provide cron or crawlCommand to update.");
       const project = store.updateProjectSettings(projectId, args);
       if (!project) throw new Error("Project not found.");
       return textResult({ projectId, settings: projectSettings(project) });

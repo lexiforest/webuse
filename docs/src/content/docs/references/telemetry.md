@@ -16,7 +16,8 @@ webuse telemetry disable
 Set `WEBUSE_TELEMETRY=0` to force telemetry off, regardless of the saved choice.
 Disabling clears queued events and cancels an active Node upload. Data already
 transmitted cannot be recalled. Preferences are shared through
-`~/.webuse/telemetry.json`; `WEBUSE_TELEMETRY_CONFIG` overrides this path.
+the `telemetry` section of `~/.webuse/config.yaml`; `WEBUSE_CONFIG_PATH`
+overrides this path.
 Its local revision token invalidates older queues and is never transmitted.
 
 ## What is collected

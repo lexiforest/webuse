@@ -28,9 +28,6 @@ export function GET(event: APIEvent) {
 export async function POST(event: APIEvent) {
   ensureOrchestrator();
   const value = await body(event);
-  if (value && "directory" in value) {
-    return json({ error: "Choose a project name. Projects are created inside the configured projects folder." }, 400);
-  }
   if (value && "prompt" in value) {
     const prompt = typeof value.prompt === "string" ? value.prompt.trim() : "";
     if (!prompt || prompt.length > 32_000) return json({ error: "A prompt is required and must be under 32,000 characters." }, 400);

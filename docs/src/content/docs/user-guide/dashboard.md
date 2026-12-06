@@ -83,8 +83,8 @@ Use the shared time range and refresh controls, or drag a chart's time slider to
 filter charts and logs. Data quality samples the first 100 saved items across the
 execution. Blank charts explain when telemetry is missing rather than showing zeros.
 
-Configure Prometheus in **Settings → Monitoring**. A saved URL overrides environment
-and `.webuserc.yaml` defaults; clearing it restores fallback discovery. Logs and saved
+Configure Prometheus in **Settings → Monitoring**, which edits the global YAML file.
+`WEBUSE_PROMETHEUS_URL` overrides the saved URL. Logs and saved
 records work without Prometheus. See [Monitoring Architecture](../../advanced/monitoring/)
 for Compose setup, available metrics, and instrumentation limits.
 
@@ -110,11 +110,12 @@ Samples requested in Harness also appear in the dashboard and use the same worki
 
 ### Custom commands
 
-In project **Settings**, set **Crawl command** to run existing Scrapy projects or
-other code. Leave it empty for the default Webuse runner. For example, on POSIX:
+Set `crawl_command` in the project's `webuse.yaml` to run existing Scrapy projects
+or other code. Omit it or leave it empty for the default Webuse runner. For example,
+on POSIX:
 
-```sh
-scrapy crawl books -o "$WEBUSE_OUTPUT_PATH"
+```yaml
+crawl_command: scrapy crawl books -o "$WEBUSE_OUTPUT_PATH"
 ```
 
 Commands run from the project workspace. Write JSONL to `WEBUSE_OUTPUT_PATH` for
@@ -123,19 +124,19 @@ dashboard records; dependencies must already be installed. Harness samples pass
 
 ## 4. Set a Schedule
 
-Once the results look right, set up a recurring execution:
+Edit `webuse.yaml` in **Files** or your own editor, or ask Harness to update the
+schedule. For an hourly execution:
 
-1. Open **Projects** and click **Edit** beside the crawler.
-2. Select the project's **Settings** tab.
-3. Enter `0 * * * *` in **Cron schedule (UTC)** to run at the start of every hour.
-4. Check the description below the field, then click **Save project**.
-5. Return to **Projects** to confirm the **Schedule** column shows your schedule.
+```yaml
+cron: "0 * * * *"
+```
 
-All schedule times use UTC. For example, `0 9 * * *` means every day at 09:00 UTC.
-To remove the schedule, clear the field and click **Save project** again. This
-stops future scheduled executions; use **Cancel** for jobs already queued or running.
-
-![Project Settings with the crawl command and cron schedule fields.](/screenshots/harness/08-project-settings.png)
+Save the file. The **Schedule** column on **Projects** reflects the file's value.
+All schedule times use UTC. Omit `cron` or set it to an empty string to disable
+future scheduled executions; use **Cancel** for jobs already queued or running.
+The project **Settings** tab contains only the display name. New projects derive
+a snake_case folder from their initial name (`My Crawler` → `my_crawler`).
+Renaming the project keeps its existing workspace path.
 
 ## 5. Keep Scheduled Executions Active
 

@@ -13,8 +13,7 @@ project walkthrough.
 | --- | --- | --- |
 | `webuse.yaml` | Project defaults and registered spiders | `webuse crawl DIRECTORY`, or Python `Spider.project_dir` / `Spider.config_path`. |
 | `spiders/books.yaml` | One spider's settings | A registry entry's `config`, or Python `Spider.spider_config_path`. The filename is arbitrary. |
-| `.webuserc.yaml` | Local model and monitoring defaults | Nearest file from the current directory up through home or filesystem root. |
-| `~/.config/webuse/config.yaml` | User model and monitoring defaults | Framework configuration loader. |
+| `~/.webuse/config.yaml` | All global settings | Shared by Python and the UI; Settings edits this file. |
 
 Keep one root project configuration in the specified directory; new projects use
 `webuse.yaml`. Project discovery does not search parent directories. Files must contain
@@ -30,6 +29,8 @@ The schema is `ProjectConfig` in `src/webuse/spider/config.py`.
 | Field | Type | Default | Purpose |
 | --- | --- | --- | --- |
 | `name` | String | Unset | Project name. |
+| `cron` | String | Empty | Five-field UTC schedule; empty disables scheduled runs. |
+| `crawl_command` | String | Empty | Command run by the orchestrator from the project directory; empty uses `webuse crawl`. |
 | `user_agent` | String | Unset | Default agent name for robots.txt matching. |
 | `robots_txt` | Boolean | Unset | Default robots.txt policy. |
 | `concurrency` | Positive integer | Unset | Default maximum simultaneous page downloads per crawl. |
@@ -37,6 +38,23 @@ The schema is `ProjectConfig` in `src/webuse/spider/config.py`.
 | `llm` | Mapping | `{}` | Model settings scoped to each spider execution. |
 | `log` | Mapping | `{}` | Logging settings applied by `webuse crawl`. |
 | `spiders` | Mapping | `{}` | Registered spider names and targets; must be nonempty to crawl. |
+
+The UI, Harness settings tool, and scheduler read and edit this same file.
+Project settings are not copied into SQLite. For example:
+
+```yaml
+cron: "0 2 * * *"
+crawl_command: python crawler.py
+```
+
+These two fields configure the control plane; Python crawling accepts them but
+does not launch custom commands or schedule jobs. Direct file edits apply on the
+next scheduler check or execution. The scheduler keeps its next-run timer in
+memory and resumes future occurrences after a server restart; it does not replay
+all missed runs.
+
+SQLite's project registry contains only `id`, `project_name`, `workspace_path`,
+and `panel_layout`. Execution history and conversation state remain separate.
 
 Generated projects set `robots_txt: true` and `user_agent: chrome`. These scaffold
 settings differ from the library fallback values listed under spider configuration.
@@ -122,16 +140,41 @@ Outside the project override, model defaults resolve from highest to lowest:
 1. Environment variables: `WEBUSE_LLM_MODEL`, `WEBUSE_LLM_BASE_URL`,
    `WEBUSE_LLM_API_KEY`, and `WEBUSE_LLM_PROVIDER`. Each falls back to its
    `OPENAI_MODEL`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, or `OPENAI_PROVIDER` equivalent.
-2. The nearest `.webuserc.yaml`, under `llm`: search the current directory and
-   its parents, including home, then stop. Outside home, search through the
-   filesystem root. Only the nearest file is loaded; ancestor files are not merged.
-3. `~/.config/webuse/config.yaml`, under `llm`.
+2. `~/.webuse/config.yaml`, under `llm`.
 
-When explicit settings are absent, the Python CLI discovers local LM Studio and
-Ollama services through their OpenAI-compatible `/v1/models` endpoints.
-[Harness & UI](../../user-guide/harness/) uses saved model settings from SQLite
-when configured, otherwise falling back to environment and model configuration
-files, then local discovery.
+When explicit model settings are absent, the Python CLI and Harness discover local
+model services. `WEBUSE_CONFIG_PATH` can override the global file location.
+There is no ongoing directory-local config lookup or SQLite global config store.
+See [Settings](../../user-guide/settings/) for global configuration options.
+
+Global YAML uses snake_case keys:
+
+```yaml
+llm:
+  base_url: http://localhost:1234/v1
+  model: local-model
+  context_window: 32768
+runtime:
+  concurrency: 2
+  work_directory: /path/to/executions
+harness:
+  max_tool_calls: 30
+  turn_timeout_seconds: 120
+  global_agents_md: Prefer small sample crawls before full executions.
+monitoring:
+  prometheus_url: http://localhost:9090
+monitor:
+  enabled: true
+  poll_seconds: 60
+telemetry:
+  enabled: false
+```
+
+Global `runtime.concurrency` limits simultaneous jobs; project `concurrency`
+limits simultaneous page downloads. Runtime file values override launcher defaults.
+Model and Prometheus environment variables override their corresponding file values.
+Credentials can be supplied through environment variables; credentials entered in
+Settings are stored in the global YAML file with owner-only permissions.
 
 ## Spider configuration
 
@@ -513,16 +556,15 @@ directory.
 ## Monitoring connection
 
 Monitoring is control-plane configuration, separate from `webuse.yaml` and spider
-configuration. Set the fallback connection in `.webuserc.yaml`:
+configuration. Set the connection in `~/.webuse/config.yaml`:
 
 ```yaml
 monitoring:
   prometheus_url: http://127.0.0.1:9090
 ```
 
-A nonempty URL saved in **Settings → Monitoring** takes precedence, followed by
-`WEBUSE_PROMETHEUS_URL`, then the configuration file. The saved override lives in
-`~/.webuse/webuse.db` by default. Clear it to restore fallback discovery. Panel
-visibility is saved per project in the database and is not deployment configuration.
+**Settings → Monitoring** edits this same `monitoring.prometheus_url` value.
+`WEBUSE_PROMETHEUS_URL` overrides it at runtime. Panel visibility is saved per
+project in the database and is not deployment configuration.
 See [Monitoring Architecture](../../advanced/monitoring/) for the exporter and
 crawler instrumentation settings.

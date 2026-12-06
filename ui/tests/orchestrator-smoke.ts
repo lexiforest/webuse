@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -14,15 +15,14 @@ assert.equal(nextCronTime("0 * * * *", Date.UTC(2026, 8, 4, 0, 1)), Date.UTC(202
 
 const project = store.createProject({
   name: "Smoke",
-  target: "https://example.com",
   cron: "0 * * * *",
   files: [{ path: "webuse.yaml", content: "spiders:\n  smoke:\n    start_urls:\n      - https://example.com\n" }],
 });
 assert.ok(project.nextExecutionAt);
-store.saveSettings({ llm: { model: "local-test" } });
-assert.equal((store.getSettings().llm as { model: string }).model, "local-test");
+saveSettings({ llm: { model: "local-test" } });
+assert.equal((getSettings().llm as { model: string }).model, "local-test");
 assert.throws(transaction(() => {
-  sqlite.prepare("UPDATE projects SET name = 'rollback' WHERE id = ?").run(project.id);
+  sqlite.prepare("UPDATE projects SET project_name = 'rollback' WHERE id = ?").run(project.id);
   throw new Error("rollback test");
 }), /rollback test/);
 assert.equal(store.getProject(project.id)!.files.length, 1);

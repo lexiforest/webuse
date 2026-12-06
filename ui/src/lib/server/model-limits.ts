@@ -60,7 +60,7 @@ export function resolveModelLimits(settings: LimitOverrides & { model: string; b
 }
 
 export function contextBudgets(limits: ReturnType<typeof resolveModelLimits>) {
-  if (!limits.contextWindow || !limits.responseTokens) throw new Error("Model context window is unknown. Set Context window in Settings → Model, or llm.context_window in .webuserc.yaml.");
+  if (!limits.contextWindow || !limits.responseTokens) throw new Error("Model context window is unknown. Set Context window in Settings → Model, or llm.context_window in ~/.webuse/config.yaml.");
   const contextWindow = limits.contextWindow;
   const responseTokens = limits.responseTokens;
   const reserveTokens = responseTokens + 4096 + Math.min(16_384, Math.floor(contextWindow / 8));

@@ -1,24 +1,15 @@
 import { pythonJson } from "./python-json";
-import { pythonCommand } from "./python";
 import { savedSettings } from "./settings";
 import { store } from "./store";
 import { sqlite } from "./db";
 import { parseDiagnostics } from "./diagnostics";
 import { prometheusUrl, type MonitoringConnection, type PanelData, type PanelId, type MetricSeries } from "../monitoring";
 
-let connectionCache: { key: string; expires: number; value: Promise<MonitoringConnection> } | undefined;
-export function clearMonitoringCache() { connectionCache = undefined; }
 export async function monitoringConnection(): Promise<MonitoringConnection> {
-  const saved = savedSettings().monitoring.prometheusUrl;
-  if (saved) return { prometheusUrl: saved, source: "database" };
-  const key = JSON.stringify([pythonCommand(), process.env.WEBUSE_CONFIG_DIR || process.cwd(), process.env.WEBUSE_PROMETHEUS_URL]);
-  if (connectionCache?.key === key && connectionCache.expires > Date.now()) return connectionCache.value;
-  const value = pythonJson<MonitoringConnection>("webuse.monitoring", { action: "config" }).then(result => {
-    const url = prometheusUrl(result.prometheusUrl);
-    return { ...result, prometheusUrl: url, source: url || result.error ? result.source : "not configured" };
-  }).catch(() => ({ prometheusUrl: "", source: "unavailable", error: "Cannot read monitoring configuration. Check the Python environment and .webuserc.yaml." }));
-  connectionCache = { key, value, expires: Date.now() + 10_000 };
-  return value;
+  try {
+    const env = process.env.WEBUSE_PROMETHEUS_URL;
+    return { prometheusUrl: prometheusUrl(env || savedSettings().monitoring.prometheusUrl), source: env ? "environment" : "configuration" };
+  } catch { return { prometheusUrl: "", source: "configuration", error: "Cannot read monitoring configuration. Check ~/.webuse/config.yaml." }; }
 }
 
 type PromResult = { error?: string; warnings?: string[]; data?: { resultType: string; result: { metric: Record<string, string>; value?: [number, string]; values?: [number, string][] }[] } };

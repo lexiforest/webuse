@@ -1,5 +1,6 @@
 // Run after npm run build. The relocated server cannot resolve repo dependencies.
 import assert from "node:assert/strict";
+import { responseChunks } from "./responses-fixture.ts";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
@@ -19,16 +20,17 @@ const model = createServer(async (request, response) => {
   try {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
+    assert.equal(request.url, "/v1/responses");
     const body = JSON.parse(Buffer.concat(chunks).toString());
     let delta = { content: "Bundled codemode passed." };
     if (body.tools?.length) {
-      assert.ok(body.tools.some(tool => tool.function?.name === "codemode"));
+      assert.ok(body.tools.some(tool => tool.name === "codemode"));
       if (requests++ === 0) delta = { tool_calls: [{ index: 0, id: "bundle-script", type: "function", function: { name: "codemode", arguments: JSON.stringify({ code: script }) } }] };
-      else assert.match(body.messages.filter(message => message.role === "tool").at(-1).content, /BUNDLE_OK/);
+      else assert.match(body.input.filter(message => message.type === "function_call_output").at(-1).output, /BUNDLE_OK/);
     }
-    const chunk = (delta, finish_reason) => `data: ${JSON.stringify({ id: "bundle", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    const chunk = responseChunks();
     response.writeHead(200, { "content-type": "text/event-stream" });
-    response.end(chunk({ role: "assistant", ...delta }, null) + chunk({}, delta.tool_calls ? "tool_calls" : "stop") + "data: [DONE]\n\n");
+    response.end(chunk({ role: "assistant", ...delta }, null) + chunk({}, delta.tool_calls ? "tool_calls" : "stop"));
   } catch (error) {
     modelError = error;
     response.writeHead(500); response.end(String(error));
@@ -51,7 +53,7 @@ try {
   const base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [join(root, "app/server/index.mjs")], {
     cwd: root,
-    env: { ...process.env, NODE_PATH: "", HOST: "127.0.0.1", PORT: String(port), NITRO_HOST: "127.0.0.1", NITRO_PORT: String(port), WEBUSE_DB_PATH: join(root, "test.sqlite"), WEBUSE_WORK_DIR: join(root, "executions"), WEBUSE_WORKSPACE_DIR: join(root, "projects") },
+    env: { ...process.env, NODE_PATH: "", HOST: "127.0.0.1", PORT: String(port), NITRO_HOST: "127.0.0.1", NITRO_PORT: String(port), WEBUSE_DB_PATH: join(root, "test.sqlite"), WEBUSE_CONFIG_PATH: join(root, "config.yaml"), WEBUSE_TELEMETRY: "0", WEBUSE_WORK_DIR: join(root, "executions"), WEBUSE_WORKSPACE_DIR: join(root, "projects") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   childExit = once(child, "exit");
@@ -70,7 +72,7 @@ try {
     return JSON.parse(text);
   };
   await api("settings", { settings: { llm: { model: "bundle-test", contextWindow: "131072", maxOutputTokens: "8192", apiKey: "test", baseUrl: `http://127.0.0.1:${model.address().port}/v1` } } }, "PUT");
-  const { project, session } = await api("projects", { name: "Bundle", target: "", files: [{ path: "input.txt", content: "original" }] });
+  const { project, session } = await api("projects", { name: "Bundle", files: [{ path: "input.txt", content: "original" }] });
   const response = await fetch(`${base}/api/assistant-project`, {
     method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(30_000),
     body: JSON.stringify({ projectId: project.id, sessionId: session.id, message: "Test codemode", files: project.files, revision: project.revision }),
@@ -84,7 +86,7 @@ try {
   assert.equal(modelError, undefined, String(modelError));
   assert.ok(result.toolResults.every(tool => tool.status === "succeeded"), JSON.stringify(result));
   assert.deepEqual(result.toolResults.map(tool => tool.name), ["codemode", "read", "write"]);
-  assert.equal(await readFile(join(root, "projects/Bundle/output.txt"), "utf8"), "original bundled");
+  assert.equal(await readFile(join(project.workspacePath, "output.txt"), "utf8"), "original bundled");
   assert.equal(requests, 2);
   console.log("Relocated production bundle passed: QuickJS WASM, worker, streamed JSON tool calls, nested activity, and workspace edits.");
 } finally {

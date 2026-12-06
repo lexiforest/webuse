@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "capability_definitions": {
+    "proxy": {
+      "networks": {
+        "residential": "Residential IP addresses.",
+        "datacenter": "Data-center IP addresses.",
+        "isp": "ISP proxies, often sold as static residential proxies.",
+        "mobile": "Mobile-carrier IP addresses."
+      },
+      "protocols": ["http", "https", "socks5"],
+      "geo_targeting": ["country", "region", "city", "asn"]
+    },
+    "challenges": {
+      "cloudflare_turnstile": {
+        "protection": "cloudflare",
+        "label": "Cloudflare Turnstile",
+        "description": "Turnstile widget handling; does not imply Challenge Page support.",
+        "docs_url": "https://developers.cloudflare.com/turnstile/"
+      },
+      "cloudflare_challenge_page": {
+        "protection": "cloudflare",
+        "label": "Cloudflare Challenge Page",
+        "description": "Interstitial Challenge Page handling; does not imply access through every Cloudflare rule.",
+        "docs_url": "https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/"
+      },
+      "akamai_bot_manager": {
+        "protection": "akamai",
+        "label": "Akamai Bot Manager",
+        "description": "Bot Manager handling. State the supported flow in provider notes; this does not imply every Akamai product or challenge is supported.",
+        "docs_url": "https://techdocs.akamai.com/cloud-security/docs/handle-adversarial-bots"
+      },
+      "akamai_interstitial": {
+        "protection": "akamai",
+        "label": "Akamai interstitial challenge",
+        "description": "Interstitial verification of browser JavaScript and cookie support.",
+        "docs_url": "https://www.akamai.com/site/en/documents/brief/2021/bot-manager-product-brief.pdf"
+      },
+      "akamai_crypto_challenge": {
+        "protection": "akamai",
+        "label": "Akamai crypto challenge",
+        "description": "Bot Manager cryptographic proof-of-work challenge handling.",
+        "docs_url": "https://www.akamai.com/site/en/documents/brief/2021/bot-manager-product-brief.pdf"
+      },
+      "datadome_slider": {
+        "protection": "datadome",
+        "label": "DataDome Slider CAPTCHA",
+        "description": "Interactive Slider CAPTCHA handling; does not imply Device Check or hard-block recovery.",
+        "docs_url": "https://docs.datadome.co/docs/response-pages"
+      },
+      "datadome_device_check": {
+        "protection": "datadome",
+        "label": "DataDome Device Check",
+        "description": "Non-interactive device/environment verification; does not imply Slider CAPTCHA or hard-block recovery.",
+        "docs_url": "https://docs.datadome.co/docs/device-check"
+      },
+      "recaptcha_v2": {
+        "protection": "google_recaptcha",
+        "label": "reCAPTCHA v2",
+        "description": "reCAPTCHA v2 handling; specify widget and integration restrictions in provider notes.",
+        "docs_url": "https://developers.google.com/recaptcha/docs/display"
+      },
+      "hcaptcha": {
+        "protection": "hcaptcha",
+        "label": "hCaptcha",
+        "description": "hCaptcha handling; specify supported flows in provider notes.",
+        "docs_url": "https://docs.hcaptcha.com/"
+      }
+    }
+  }
+}

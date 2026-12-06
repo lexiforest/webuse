@@ -131,16 +131,16 @@ try {
   await eventually(() => native.read(root).files.length === 1);
 } finally { native.close(); rmSync(root, { recursive: true, force: true }); }
 
-const project = store.createProject({ name: "Watched editor", target: "", files: [{ path: "crawler.py", content: "a" }] });
+const project = store.createProject({ name: "Watched editor", files: [{ path: "crawler.py", content: "a" }] });
 const get = (query = "") => GET({ request: new Request(`http://local/api/projects?id=${project.id}&watch=1${query}`) } as APIEvent);
 try {
   const first = await get().json();
   assert.equal(first.project.files[0].content, "a");
   assert.deepEqual(await get(`&since=${first.version}`).json(), { unchanged: true, version: first.version });
   // Metadata changes must not disappear behind a file-only revision.
-  sqlite.prepare("UPDATE projects SET target = 'changed' WHERE id = ?").run(project.id);
+  store.updateProjectSettings(project.id, { crawlCommand: "echo changed" });
   const metadata = await get(`&since=${first.version}`).json();
-  assert.equal(metadata.project.target, "changed");
+  assert.equal(metadata.project.crawlCommand, "echo changed");
   assert.notEqual(metadata.version, first.version);
   writeFileSync(join(project.workspacePath, "crawler.py"), "external edit");
   assert.throws(() => store.saveWorkspace(project.id, project.files, project.revision), /changed on disk/,

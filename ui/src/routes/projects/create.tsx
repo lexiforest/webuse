@@ -20,7 +20,7 @@ export default function NewProject() {
       const response = await fetch("/api/projects", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: input, target: "", files: [{ path: "webuse.yaml", content: `name: ${JSON.stringify(input)}\nspiders: {}\n` }],
+          name: input, files: [{ path: "webuse.yaml", content: `name: ${JSON.stringify(input)}\nspiders: {}\n` }],
         }),
       });
       const data = await response.json();
@@ -45,8 +45,8 @@ export default function NewProject() {
         <form class="grid gap-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
           <TextField value={value()} disabled={creating()} onChange={setValue}>
             <TextFieldLabel>Project name</TextFieldLabel>
-            <TextFieldInput placeholder="my-crawler" maxLength={120} required />
-            <p class="text-xs text-gray-400">Creates a folder with this name inside your projects directory.</p>
+            <TextFieldInput placeholder="My Crawler" maxLength={120} required />
+            <p class="text-xs text-gray-400">Creates a snake_case folder, such as my_crawler. Renaming the project later keeps its folder.</p>
           </TextField>
           <Show when={error()}><div role="alert" class="text-sm text-red-200">{error()}</div></Show>
           <div class="flex justify-end"><Button disabled={creating() || !value().trim()} type="submit">{creating() ? "Creating…" : "Create project"}</Button></div>

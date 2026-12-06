@@ -1,3 +1,5 @@
+import { store } from "./store";
+import { readGlobalConfig, updateGlobalConfig, monitorConfigValues } from "./global-config";
 import { createHash } from "node:crypto";
 import { sqlite, transaction } from "./db";
 import { parseDiagnostics } from "./diagnostics";
@@ -14,7 +16,6 @@ export type MonitorRow = {
 };
 
 sqlite.exec(`
-  CREATE TABLE IF NOT EXISTS monitor_config (id integer PRIMARY KEY CHECK (id = 1), value text NOT NULL);
   CREATE TABLE IF NOT EXISTS monitor_projects (
     project_id integer PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
     observed text NOT NULL DEFAULT '', inspected text NOT NULL DEFAULT '', due_at integer,
@@ -28,8 +29,8 @@ sqlite.exec(`
 `);
 
 export function monitorConfig(): MonitorConfig {
-  const row = sqlite.prepare("SELECT value FROM monitor_config WHERE id = 1").get() as { value: string } | undefined;
-  return { ...monitorDefaults, ...JSON.parse(row?.value || "{}") };
+  const value = readGlobalConfig().monitor || {};
+  return Object.fromEntries(Object.entries(monitorDefaults).map(([key, fallback]) => [key, value[key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)] ?? fallback])) as MonitorConfig;
 }
 export function validatedMonitorConfig(patch: unknown) {
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Error("Monitor settings must be an object.");
@@ -47,7 +48,7 @@ export function validatedMonitorConfig(patch: unknown) {
 }
 export function saveMonitorConfig(patch: unknown) {
   const config = validatedMonitorConfig(patch);
-  sqlite.prepare("INSERT INTO monitor_config VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value").run(JSON.stringify(config));
+  updateGlobalConfig({ monitor: monitorConfigValues(config) });
   return config;
 }
 
@@ -61,7 +62,7 @@ type Execution = { id: number; status: string; started_at: number | null; finish
 
 /** A bounded evidence snapshot; clock ticks and ordinary log/item growth do not change its fingerprint. */
 export function monitorEvidence(id: number, now = Date.now()) {
-  const project = sqlite.prepare("SELECT id, name, cron, next_run_at FROM projects WHERE id = ?").get(id) as { id: number; name: string; cron: string | null; next_run_at: number | null } | undefined;
+  const project = store.projectMetadata(id);
   if (!project) return undefined;
   const executions = sqlite.prepare(`SELECT j.id, j.status, j.started_at, j.finished_at, j.created_at, j.metadata,
     (SELECT COUNT(*) FROM data_items WHERE job_id = j.id) items,
@@ -84,7 +85,7 @@ export function monitorEvidence(id: number, now = Date.now()) {
   const relevant = runs.filter(run => run.id === latest?.id || run.status === "running");
   if (relevant.some(run => Object.values(run.diagnostics?.counts || {}).some(count => count > 0))) issues.push("access_findings");
   if (runs.some(run => run.stalled)) issues.push("possibly_stalled");
-  const overdue = !!project.cron && project.next_run_at !== null && now - project.next_run_at >= monitorConfig().staleMinutes * 60_000;
+  const overdue = !!project.cron && project.nextRunAt !== null && now - project.nextRunAt >= monitorConfig().staleMinutes * 60_000;
   if (overdue) issues.push("schedule_overdue");
   const threads = sqlite.prepare(`SELECT s.id, m.id message_id FROM assistant_sessions s JOIN assistant_messages m ON m.id =
     (SELECT id FROM assistant_messages WHERE session_id = s.id AND role = 'assistant' ORDER BY id DESC LIMIT 1)
@@ -95,7 +96,7 @@ export function monitorEvidence(id: number, now = Date.now()) {
   if (threads.length) issues.push("harness_error");
   const fingerprint = hash({ latest: latest && [latest.id, latest.status, latest.items],
     diagnostics: relevant.map(run => [run.id, Object.keys(run.diagnostics?.counts || {}).filter(key => run.diagnostics!.counts[key] > 0).sort()]),
-    stalled: runs.filter(run => run.stalled).map(run => run.id), overdue: overdue ? project.next_run_at : null, threads });
+    stalled: runs.filter(run => run.stalled).map(run => run.id), overdue: overdue ? project.nextRunAt : null, threads });
   return { project, runs, baseline, issues, threads, fingerprint, generatedAt: now };
 }
 export type MonitorEvidence = NonNullable<ReturnType<typeof monitorEvidence>>;
@@ -230,7 +231,7 @@ export function failMonitorCheck(check: MonitorCheck, interrupted: boolean, now 
 }
 
 export function monitorStatus(projectId?: number, limit = -1) {
-  const projects = sqlite.prepare(`SELECT p.id, p.name, m.running, m.due_at, m.retry_at, m.last_checked, m.last_error,
+  const projects = sqlite.prepare(`SELECT p.id, p.project_name name, m.running, m.due_at, m.retry_at, m.last_checked, m.last_error,
     m.follow_up_at, m.follow_up_after, m.follow_up_note, m.findings FROM projects p LEFT JOIN monitor_projects m ON m.project_id = p.id
     WHERE (? IS NULL OR p.id = ?) ORDER BY p.id LIMIT ?`).all(projectId ?? null, projectId ?? null, limit);
   return { config: monitorConfig(), projects };

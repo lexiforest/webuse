@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { GET as history, POST as send, DELETE as stop } from "../src/routes/api/
 import { POST as createProject } from "../src/routes/api/projects";
 
 const event = (path: string, value?: unknown) => ({ request: new Request(`http://localhost/api/${path}`, value === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) }) }) as APIEvent;
-const originalSettings = store.getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
+const originalSettings = getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
 const requests: any[] = [];
 let finish: (() => void) | undefined;
 const waitFor = async (check: () => boolean) => {
@@ -35,8 +36,8 @@ globalThis.fetch = async (_input, init) => {
 };
 try {
   runtime.orchestrator.stopping = false;
-  store.saveSettings({ llm: { model: "threads", baseUrl: "http://threads.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
-  const project = store.createProject({ name: "Shared workspace", target: "", files: [{ path: "crawler.py", content: "keep me" }] });
+  saveSettings({ llm: { model: "threads", baseUrl: "http://threads.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
+  const project = store.createProject({ name: "Shared workspace", files: [{ path: "crawler.py", content: "keep me" }] });
   const first = (await (await POST(event("assistant-threads", { projectId: project.id }))).json()).thread;
   const second = (await (await POST(event("assistant-threads", { projectId: project.id }))).json()).thread;
   const third = (await (await POST(event("assistant-threads", { projectId: project.id }))).json()).thread;
@@ -117,6 +118,6 @@ try {
   console.log("Threads passed: ownership, isolated history/streams, project FIFO, parallel projects, scoped Stop/delete, independent names, thinking levels, notifications, and rejected directory imports.");
 } finally {
   globalThis.fetch = originalFetch;
-  store.saveSettings(originalSettings);
+  saveSettings(originalSettings);
   runtime.orchestrator.stopping = wasStopping;
 }

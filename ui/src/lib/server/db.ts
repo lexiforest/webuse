@@ -27,17 +27,10 @@ export function transaction<Args extends unknown[], Result>(callback: (...args: 
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS projects (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-    name text NOT NULL,
-    target text,
-    config text,
+    project_name text NOT NULL,
     workspace_path text NOT NULL,
-    crawl_command text NOT NULL DEFAULT '',
-    cron text,
-    next_run_at integer,
-    created_at integer NOT NULL,
-    updated_at integer NOT NULL
+    panel_layout text
   );
-  CREATE INDEX IF NOT EXISTS projects_created_at_idx ON projects (created_at);
 
   CREATE TABLE IF NOT EXISTS jobs (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -79,10 +72,7 @@ sqlite.exec(`
     value text NOT NULL,
     updated_at integer NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS monitoring_preferences (
-    project_id integer PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
-    panels text NOT NULL
-  );
+
 
   CREATE TABLE IF NOT EXISTS home_messages (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -122,24 +112,3 @@ sqlite.exec(`
     entries text NOT NULL
   );
 `);
-
-if (!(sqlite.prepare("PRAGMA table_info(assistant_sessions)").all() as { name: string }[]).some(column => column.name === "thinking_level")) {
-  sqlite.exec("ALTER TABLE assistant_sessions ADD COLUMN thinking_level text NOT NULL DEFAULT 'medium'");
-}
-
-if (!(sqlite.prepare("PRAGMA table_info(assistant_sessions)").all() as { name: string }[]).some(column => column.name === "title_pending")) {
-  sqlite.exec("ALTER TABLE assistant_sessions ADD COLUMN title_pending integer NOT NULL DEFAULT 0");
-  sqlite.exec("UPDATE assistant_sessions SET title_pending = 1 WHERE id IN (SELECT session_id FROM assistant_messages WHERE role = 'user' AND json_extract(metadata, '$.titlePending') = 1)");
-}
-
-transaction(() => {
-  const columns = (sqlite.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map(column => column.name);
-  if (columns.includes("type")) {
-    sqlite.exec("DROP INDEX IF EXISTS projects_type_idx; ALTER TABLE projects DROP COLUMN type;");
-  }
-  if (columns.includes("git_url")) sqlite.exec("ALTER TABLE projects RENAME COLUMN git_url TO target;");
-})();
-
-if (!(sqlite.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).some(column => column.name === "crawl_command")) {
-  sqlite.exec("ALTER TABLE projects ADD COLUMN crawl_command text NOT NULL DEFAULT ''");
-}

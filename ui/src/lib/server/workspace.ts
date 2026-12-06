@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { runtime } from "./runtime";
-import { projectNameError } from "../project-name";
+import { workspaceNameError } from "../project-name";
 
 export type ProjectFile = { path: string; content: string };
 type Entry = { path: string; hash: string; mode: number; size: number };
@@ -21,10 +21,10 @@ export function lockWorkspace(id: number) {
   assertWorkspaceIdle(id); locks.add(id);
   return () => locks.delete(id);
 }
-export function projectDirectory(name: string) {
-  const error = projectNameError(name);
+export function projectDirectory(workspacePath: string) {
+  const error = workspaceNameError(workspacePath);
   if (error) throw new Error(error);
-  return join(workspaceRoot, name);
+  return join(workspaceRoot, workspacePath);
 }
 export function workspaceDisplayPath(path: string) {
   const fromHome = relative(homedir(), path);

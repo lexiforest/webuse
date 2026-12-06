@@ -57,6 +57,7 @@ async function readSettingsResponse(response: Response, action: "load" | "save")
     );
   }
   return JSON.parse(body) as {
+    configPath: string;
     settings: SettingsValue;
     effectiveSettings: SettingsValue;
   };
@@ -65,6 +66,7 @@ async function readSettingsResponse(response: Response, action: "load" | "save")
 export default function Settings() {
   const [settings, setSettings] = createSignal<SettingsValue>(defaultSettings);
   const [effectiveSettings, setEffectiveSettings] = createSignal<SettingsValue>(defaultSettings);
+  const [configPath, setConfigPath] = createSignal("~/.webuse/config.yaml");
   const [loading, setLoading] = createSignal(true);
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string>();
@@ -116,6 +118,7 @@ export default function Settings() {
     try {
       const response = await fetch("/api/settings");
       const data = await readSettingsResponse(response, "load");
+      setConfigPath(data.configPath);
       setSettings(data.settings);
       setEffectiveSettings(data.effectiveSettings);
     } catch (err) {
@@ -138,6 +141,7 @@ export default function Settings() {
         body: JSON.stringify({ settings: settings() }),
       });
       const data = await readSettingsResponse(response, "save");
+      setConfigPath(data.configPath);
       setSettings(data.settings);
       setEffectiveSettings(data.effectiveSettings);
       setSaved(true);
@@ -162,7 +166,7 @@ export default function Settings() {
         <h1 class="text-3xl font-bold text-sky-400">Settings</h1>
         <p class="mt-1 text-sm text-gray-400">Runtime, monitoring, and model configuration</p>
         <p class="mt-2 text-xs text-gray-500">
-          Settings database: <span class="font-mono text-gray-300">{effectiveSettings().runtime.databasePath}</span>
+          Configuration file: <span class="font-mono text-gray-300">{configPath()}</span>
         </p>
       </div>
 
@@ -176,7 +180,7 @@ export default function Settings() {
       </Show>
       <Show when={saved()}>
         <div class="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
-          Saved in {effectiveSettings().runtime.databasePath} and applied to the orchestrator.
+          Saved in {configPath()} and applied to the orchestrator.
         </div>
       </Show>
 
@@ -191,7 +195,7 @@ export default function Settings() {
                 <TextFieldLabel>Prometheus URL</TextFieldLabel><TextFieldInput placeholder="http://localhost:9090" />
                 <span class="text-xs text-gray-400">Effective: {effectiveSettings().monitoring.prometheusUrl || "Not configured"} · {effectiveSettings().monitoring.source || "automatic"}</span>
               </TextField>
-              <p class="text-xs text-gray-400">Saved in SQLite. Leave blank to use WEBUSE_PROMETHEUS_URL, then monitoring.prometheus_url in .webuserc.yaml. Webuse queries Prometheus from the server.</p>
+              <p class="text-xs text-gray-400">Saved as monitoring.prometheus_url in the global YAML file. WEBUSE_PROMETHEUS_URL overrides this value. Webuse queries Prometheus from the server.</p>
               <div><Button type="button" variant="outline" size="sm" disabled={loading() || testingMonitoring()} onClick={() => void testMonitoring()}>{testingMonitoring() ? "Testing…" : "Test saved connection"}</Button></div>
               <Show when={monitoringStatus()}><p class="text-sm text-gray-300" role="status">{monitoringStatus()}</p></Show>
             </div>
@@ -269,7 +273,7 @@ export default function Settings() {
                 </Button>
                 <Button variant="outline" type="button" size="sm" onClick={() => updateLlm({ apiKey: "", baseUrl: "", model: "" })}>Use automatic discovery</Button>
               </div>
-              <p class="text-xs text-gray-400">{models()?.message} Empty model settings use environment variables and .webuserc.yaml, then discover LM Studio, Ollama, llama.cpp, vLLM, and LiteLLM on their standard ports. For custom endpoints or authentication, enter the Base URL, Model, and API key below. Save to apply your selection.</p>
+              <p class="text-xs text-gray-400">{models()?.message} Environment variables override saved model fields. Empty model settings discover LM Studio, Ollama, llama.cpp, vLLM, and LiteLLM on their standard ports. For custom endpoints or authentication, enter the Base URL, Model, and API key below. Save to apply your selection.</p>
               <Show when={models()?.localModels.length}>
                 <Select
                   class="flex flex-col gap-1.5"

@@ -1,13 +1,13 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { responseChunks, encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { assistantRunning, cancelAssistant, runAssistant, toolPreview, type AssistantEvent } from "../src/lib/server/assistant";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createWebuseTools, installSkill, skillPath, migrationSkillPath } from "../src/lib/server/assistant-tools";
 import { stopOrchestrator } from "../src/lib/server/orchestrator";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
-import { workspaceRoot } from "../src/lib/server/workspace";
 import { POST as createProject } from "../src/routes/api/projects";
 import { GET as getConversation, POST as sendMessage, PATCH as setConversationThinking, DELETE as stopConversation } from "../src/routes/api/assistant-project";
 import { GET as getCompletions } from "../src/routes/api/assistant-completions";
@@ -16,9 +16,9 @@ import type { APIEvent } from "@solidjs/start/server";
 import { diagnosticsFixture } from "./diagnostics-fixture";
 
 const initial = [{ path: "crawler.py", content: "print('before')\n" }, { path: "keep.txt", content: "unchanged" }];
-const project = store.createProject({ name: "Pi smoke", target: "https://example.com", files: initial });
+const project = store.createProject({ name: "Pi smoke", files: initial });
 const session = store.getOrCreateSession(project.id)!;
-store.saveSettings({ llm: { apiKey: "literal-test-key", baseUrl: "http://model.invalid/v1", model: "test-model", contextWindow: "131072", maxOutputTokens: "8192" } });
+saveSettings({ llm: { apiKey: "literal-test-key", baseUrl: "http://model.invalid/v1", model: "test-model", contextWindow: "131072", maxOutputTokens: "8192" } });
 const events: AssistantEvent[] = [];
 const requests: Record<string, any>[] = [];
 const originalFetch = globalThis.fetch;
@@ -70,7 +70,8 @@ globalThis.fetch = async (input, init) => {
   assert.ok(tools.includes("run_crawl"));
   assert.ok(tools.includes("browser_fetch"));
   for (const name of ["update_project_settings", "control_execution", "list_executions"]) assert.ok(tools.includes(name), name);
-  for (const name of ["read", "write", "edit", "bash", "grep", "find", "ls"]) assert.ok(tools.includes(name), name);
+  for (const name of ["read", "write", "edit", "bash", "grep", "find_files", "ls"]) assert.ok(tools.includes(name), name);
+  assert.ok(!tools.includes("find"), "The reserved file-finder name must not be advertised");
   assert.ok(!tools.includes("read_file"));
   let delta: Record<string, unknown>;
   if (mode === "chat") {
@@ -150,21 +151,7 @@ try {
   assert.equal(skillPath, join(dirname(store.databasePath), "skills", "webuse-crawlers", "SKILL.md"));
   const bundledSkill = readFileSync(skillPath, "utf8");
   assert.match(bundledSkill, /Webuse crawler development/);
-  const legacyDirectory = join(workspaceRoot, "skills", "webuse-crawlers");
-  const legacySkill = join(legacyDirectory, "SKILL.md");
-  mkdirSync(legacyDirectory, { recursive: true });
-  writeFileSync(legacySkill, bundledSkill);
   installSkill();
-  assert.equal(existsSync(join(workspaceRoot, "skills")), false, "Remove an exact generated copy and its empty directories");
-  mkdirSync(legacyDirectory, { recursive: true });
-  writeFileSync(legacySkill, "user-edited skill");
-  installSkill();
-  assert.equal(readFileSync(legacySkill, "utf8"), "user-edited skill");
-  writeFileSync(legacySkill, bundledSkill);
-  writeFileSync(join(legacyDirectory, "notes.txt"), "keep");
-  installSkill();
-  assert.equal(existsSync(legacySkill), false);
-  assert.equal(readFileSync(join(legacyDirectory, "notes.txt"), "utf8"), "keep");
   assert.equal(readFileSync(skillPath, "utf8"), bundledSkill);
   const tools = createWebuseTools(project.id, project.workspacePath);
   const invoke = (name: string, params: unknown, signal?: AbortSignal) => tools.find(tool => tool.name === name)!.execute("test", params as never, signal, undefined, {} as never);
@@ -172,7 +159,7 @@ try {
   const discoveryValue = JSON.parse((discovery.content[0] as { text: string }).text);
   assert.match(discoveryValue.framework.error, /configured Webuse installation/);
   assert.equal(discoveryValue.directory, project.workspacePath, "Workspace remains discoverable when the configured Python fails");
-  const other = store.createProject({ name: "Other", target: "https://example.com", files: initial });
+  const other = store.createProject({ name: "Other", files: initial });
   const otherExecution = store.createJob(other.id)!;
   await assert.rejects(invoke("inspect_execution", { executionId: otherExecution.id }), /not found/);
   store.cancelQueuedJob(otherExecution.id);
@@ -234,7 +221,7 @@ try {
   assert.equal(created.status, 201);
   const conversationProject = (await created.json()).project;
   assert.equal(conversationProject.name, "Collect book prices from");
-  assert.equal(conversationProject.target, "https://example.com/books");
+  assert.equal("target" in conversationProject, false);
   assert.match(conversationProject.files.find((file: { path: string }) => file.path === "webuse.yaml").content, /spiders: \{\}/);
   const historyPath = `assistant-project?project_id=${conversationProject.id}`;
   const history = await getConversation(event(historyPath)).json();
@@ -469,7 +456,7 @@ try {
   } finally { runtime.orchestrator.stopping = wasStopping; }
 
   mode = "chat";
-  const originalSettings = store.getSettings();
+  const originalSettings = getSettings();
   const instructionsPath = join(project.workspacePath, "AGENTS.md");
   const systemInstructions = async (projectId: number) => {
     const result = await runAssistant({ projectId, sessionId: store.getOrCreateSession(projectId)!.id, message: "Check project instructions." });
@@ -477,7 +464,7 @@ try {
     return JSON.stringify(requests.at(-1)!.input.filter((message: any) => message.role === "system"));
   };
   try {
-    store.saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V1: Prefer JSONL output." } });
+    saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V1: Prefer JSONL output." } });
     writeFileSync(instructionsPath, "PROJECT_INSTRUCTIONS_V1: Use CSV for this project.\n");
     const combined = await systemInstructions(project.id);
     assert.match(combined, /GLOBAL_INSTRUCTIONS_V1/);
@@ -490,21 +477,21 @@ try {
     assert.match(otherInstructions, /GLOBAL_INSTRUCTIONS_V1/);
     assert.doesNotMatch(otherInstructions, /PROJECT_INSTRUCTIONS_V1/);
 
-    store.saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V2: Include a short summary." } });
+    saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V2: Include a short summary." } });
     writeFileSync(instructionsPath, "PROJECT_INSTRUCTIONS_V2: Test two pages.\n");
     const updated = await systemInstructions(project.id);
     assert.match(updated, /GLOBAL_INSTRUCTIONS_V2/);
     assert.match(updated, /PROJECT_INSTRUCTIONS_V2/);
     assert.doesNotMatch(updated, /INSTRUCTIONS_V1/);
 
-    store.saveSettings(originalSettings);
+    saveSettings(originalSettings);
     const projectOnly = await systemInstructions(project.id);
     assert.match(projectOnly, /PROJECT_INSTRUCTIONS_V2/);
     assert.doesNotMatch(projectOnly, /GLOBAL_INSTRUCTIONS_V2/);
     rmSync(instructionsPath);
     assert.doesNotMatch(await systemInstructions(project.id), /<project_instructions|INSTRUCTIONS_V[12]/);
   } finally {
-    store.saveSettings(originalSettings);
+    saveSettings(originalSettings);
     rmSync(instructionsPath, { force: true });
   }
   console.log("Harness instructions passed: global and project prompts, precedence, project isolation, next-turn updates, clearing, and existing sessions.");

@@ -1,27 +1,48 @@
+import { projectFolderName } from "../src/lib/project-name";
+import { runtime } from "../src/lib/server/runtime";
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
-import { cloneWorkspace, lockWorkspace, readWorkspaceFile, workspaceRoot } from "../src/lib/server/workspace";
+import { cloneWorkspace, lockWorkspace, readWorkspaceFile, projectDirectory, workspaceRoot } from "../src/lib/server/workspace";
 import { PATCH as saveFiles } from "../src/routes/api/projects";
 import { GET as viewFile } from "../src/routes/api/project-file";
 import type { APIEvent } from "@solidjs/start/server";
 
-const project = store.createProject({ name: "Workspace", target: "https://example.com", files: [{ path: "crawler.py", content: "original" }] });
-assert.throws(() => store.createProject({ name: "Invalid", target: "https://example.com", files: [{ path: "../escape", content: "bad" }] }), /Invalid/);
-const afterFailure = store.createProject({ name: "After failure", target: "https://example.com", files: [] });
+const project = store.createProject({ name: "Workspace", files: [{ path: "crawler.py", content: "original" }] });
+assert.throws(() => store.createProject({ name: "Invalid", files: [{ path: "../escape", content: "bad" }] }), /Invalid/);
+const afterFailure = store.createProject({ name: "After failure", files: [] });
 assert.ok(afterFailure.id > project.id + 1, "Failed creation must not reuse a filesystem identity");
 const root = project.workspacePath;
-assert.equal(sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(project.id)?.workspace_path, project.name);
-assert.equal(root, join(workspaceRoot, project.name), "Project names are directory names, without an ID or working subfolder");
-for (const name of ["../escape", "/absolute", "a/b", "a\\b", ".", "..", "", "skills", "NUL", "bad\0name", "trailing.", "x".repeat(121)]) {
-  assert.throws(() => store.createProject({ name, target: "", files: [] }), /name|folder|characters/i);
+assert.equal(sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(project.id)?.workspace_path, "workspace");
+assert.equal(root, join(workspaceRoot, "workspace"), "New workspace folders use snake_case");
+for (const [name, folder] of [
+  ["My Crawler", "my_crawler"], ["myHTTPParser", "my_http_parser"], ["ProductPrices", "product_prices"],
+  ["Books / Prices: 2026!", "books_prices_2026"], ["Already_snake_case", "already_snake_case"],
+  ["Café Books", "café_books"], ["書籍 爬蟲", "書籍_爬蟲"],
+]) assert.equal(projectFolderName(name), folder);
+for (const name of [".", "..", "", "NUL", "bad\0name", "x".repeat(121)]) {
+  assert.throws(() => store.createProject({ name, files: [] }), /name|folder|characters/i);
 }
-assert.throws(() => store.createProject({ name: project.name, target: "", files: [] }), /already exists/);
+for (const path of ["../escape", "/absolute", "a/b", "a\\b", ".", "..", ""]) {
+  assert.throws(() => projectDirectory(path), /name|folder|characters/i);
+}
+const display = store.createProject({ name: "Books / Prices: 2026!", files: [] });
+assert.equal(display.name, "Books / Prices: 2026!");
+assert.equal(display.workspacePath, join(workspaceRoot, "books_prices_2026"));
+assert.throws(() => store.createProject({ name: "Books Prices 2026", files: [] }), /already exists/);
+assert.ok(!store.listProjects().some(project => project.name === "Books Prices 2026"));
+const missing = store.createProject({ name: "Missing folder", files: [] });
+store.updateProject(missing.id, { ...missing, name: "Renamed missing folder" });
+rmSync(missing.workspacePath, { recursive: true });
+assert.throws(() => store.createProject({ name: "Missing folder", files: [] }), /already exists/,
+  "Registered workspace paths remain reserved even when their directory is missing");
+store.deleteProject(missing.id);
+assert.throws(() => store.createProject({ name: project.name, files: [] }), /already exists/);
 const occupied = join(workspaceRoot, "occupied"); mkdirSync(occupied); writeFileSync(join(occupied, "keep.txt"), "keep");
-assert.throws(() => store.createProject({ name: "occupied", target: "", files: [] }), /already exists/);
+assert.throws(() => store.createProject({ name: "occupied", files: [] }), /already exists/);
 assert.equal(readFileSync(join(occupied, "keep.txt"), "utf8"), "keep");
 assert.ok(!store.listProjects().some(project => project.name === "occupied"), "Failed creation leaves no project row");
 assert.equal(readFileSync(join(root, "crawler.py"), "utf8"), "original");
@@ -76,12 +97,13 @@ assert.equal(readFileSync(join(root, "fixtures", "image.bin")).length, 4);
 assert.ok(existsSync(join(root, "large.txt")));
 const queued = store.createJob(project.id)!;
 assert.equal(queued.metadata.workspacePath, root);
-assert.equal(JSON.parse(sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(queued.id)?.metadata as string).workspacePath, project.name);
+assert.equal(JSON.parse(sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(queued.id)?.metadata as string).workspacePath, "workspace");
 assert.equal(existsSync(join(root, "..", "versions")), false);
 store.cancelQueuedJob(queued.id);
 
 writeFileSync(join(root, "crawler.py"), "third");
-sqlite.prepare("UPDATE projects SET cron = '* * * * *', next_run_at = 1 WHERE id = ?").run(project.id);
+store.updateProjectSettings(project.id, { cron: "* * * * *" });
+runtime.projectSchedules.set(project.id, { cron: "* * * * *", nextRunAt: 1 });
 store.enqueueDueJobs();
 const scheduled = store.listJobs(project.id).find(job => job.status === "queued")!;
 assert.equal(scheduled.metadata.workspacePath, root);
@@ -105,7 +127,7 @@ if (process.platform !== "win32") {
 
 // Save the same payload as the UI: new env files, nested variants, then edits.
 const envFiles = [".env", ".env.local", "nested/.env.production"];
-const envProject = store.createProject({ name: "Env editor", target: "", files: [] });
+const envProject = store.createProject({ name: "Env editor", files: [] });
 const saveEnv = async (files: { path: string; content: string }[], revision: string) => saveFiles({ request: new Request(`http://local/api/projects?id=${envProject.id}`, {
   method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ files, revision }),
 }) } as APIEvent);
@@ -125,36 +147,45 @@ store.deleteProject(envProject.id);
 const gitSource = join(workspaceRoot, "git-source");
 const gitInit = spawnSync("git", ["init", "--bare", gitSource], { encoding: "utf8" });
 assert.equal(gitInit.status, 0, gitInit.stderr);
-const imported = store.createProject({ name: "Git import", target: gitSource, files: [] });
+const imported = store.createProject({ name: "Git import", files: [] });
+rmSync(join(imported.workspacePath, "webuse.yaml")); // Git clone requires an empty destination.
 await cloneWorkspace(imported.id, gitSource, imported.workspacePath);
 writeFileSync(join(imported.workspacePath, "crawler.py"), "editable clone");
 const importedSaved = store.getProject(imported.id)!;
 assert.equal(importedSaved.files[0].content, "editable clone");
 assert.ok(existsSync(join(imported.workspacePath, ".git")));
 
-const renameProject = store.createProject({ name: "before-rename", target: "", files: [{ path: "crawler.py", content: "preserved" }] });
+const renameProject = store.createProject({ name: "before-rename", files: [{ path: "crawler.py", content: "preserved" }] });
 const session = store.getOrCreateSession(renameProject.id)!;
 store.appendMessage(session.id, "user", "Keep my conversation");
 store.saveAssistantState(session.id, [{ type: "session", cwd: renameProject.workspacePath }, { type: "message", text: "keep" }]);
 const renameJob = store.createJob(renameProject.id)!;
-assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "after-rename" }), /queued, running, or paused/);
-store.finishJob(renameJob.id, "succeeded");
-assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "occupied" }), /already exists/);
-assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "../escape" }), /folder name/);
-const renamed = store.updateProject(renameProject.id, { ...renameProject, name: "after-rename" })!;
-assert.equal(renamed.workspacePath, join(workspaceRoot, "after-rename"));
-assert.equal(existsSync(renameProject.workspacePath), false);
+const storedState = sqlite.prepare("SELECT entries FROM assistant_state WHERE session_id = ?").get(session.id)?.entries;
+const storedMetadata = sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(renameJob.id)?.metadata;
+assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: project.name }), /already exists/);
+assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "bad\0name" }), /control characters/);
+// A folder with this name already exists, but display-name updates never touch it.
+let renamed = store.updateProject(renameProject.id, { ...renameProject, name: "occupied" })!;
+assert.equal(renamed.name, "occupied");
+assert.equal(readFileSync(join(occupied, "keep.txt"), "utf8"), "keep");
+renamed = store.updateProject(renameProject.id, { ...renamed, name: "After rename: Books / Prices" })!;
+assert.equal(renamed.name, "After rename: Books / Prices");
+assert.equal(renamed.workspacePath, renameProject.workspacePath);
+assert.equal(renamed.workspacePath, join(workspaceRoot, "before_rename"));
 assert.equal(readFileSync(join(renamed.workspacePath, "crawler.py"), "utf8"), "preserved");
 assert.equal(store.listMessages(session.id)[0].content, "Keep my conversation");
-assert.equal((store.getAssistantState(session.id)[0] as { cwd: string }).cwd, renamed.workspacePath);
-assert.equal(store.getJob(renameJob.id)?.metadata.workspacePath, renamed.workspacePath);
-assert.equal(sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(renamed.id)?.workspace_path, "after-rename");
-assert.equal(JSON.parse(sqlite.prepare("SELECT entries FROM assistant_state WHERE session_id = ?").get(session.id)?.entries as string)[0].cwd, "after-rename");
-assert.equal(JSON.parse(sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(renameJob.id)?.metadata as string).workspacePath, "after-rename");
-// A metadata failure rolls the filesystem rename back too.
-sqlite.exec(`CREATE TRIGGER reject_test_rename BEFORE UPDATE OF name ON projects WHEN NEW.name = 'rollback-rename' BEGIN SELECT RAISE(ABORT, 'test rollback'); END`);
+assert.equal((store.getAssistantState(session.id)[0] as { cwd: string }).cwd, renameProject.workspacePath);
+assert.equal(store.getJob(renameJob.id)?.status, "queued", "Renaming is safe with queued executions");
+assert.equal(store.getJob(renameJob.id)?.metadata.workspacePath, renameProject.workspacePath);
+assert.equal(sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(renamed.id)?.workspace_path, "before_rename");
+assert.equal(sqlite.prepare("SELECT entries FROM assistant_state WHERE session_id = ?").get(session.id)?.entries, storedState);
+assert.equal(sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(renameJob.id)?.metadata, storedMetadata);
+store.finishJob(renameJob.id, "succeeded");
+// A failed display-name update leaves the name and workspace intact.
+sqlite.exec(`CREATE TRIGGER reject_test_rename BEFORE UPDATE OF project_name ON projects WHEN NEW.project_name = 'rollback-rename' BEGIN SELECT RAISE(ABORT, 'test rollback'); END`);
 assert.throws(() => store.updateProject(renamed.id, { ...renamed, name: "rollback-rename" }), /test rollback/);
 sqlite.exec("DROP TRIGGER reject_test_rename");
+assert.equal(store.getProject(renamed.id)?.name, renamed.name);
 assert.equal(store.getProject(renamed.id)?.workspacePath, renamed.workspacePath);
 assert.equal(existsSync(join(workspaceRoot, "rollback-rename")), false);
-console.log("Workspaces passed: named folders, duplicate/path rejection, safe renames and rollback, preserved conversations, disk persistence, conflict detection, binary files, live-source scheduling, and Git import.");
+console.log("Workspaces passed: snake_case folders, collision/path rejection, independent display names, preserved conversations, disk persistence, conflict detection, binary files, live-source scheduling, and Git import.");

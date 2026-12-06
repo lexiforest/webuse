@@ -8,7 +8,7 @@ from ..config import load_config_file
 from ..spider.config import ProjectConfig
 
 
-CONFIG_NAMES = ("webuse.toml", "webuse.yaml", "webuse.yml")
+CONFIG_NAMES = ("webuse.yaml", "webuse.toml", "webuse.yml")
 
 
 def project_config_path(directory: Path) -> Path:
@@ -25,9 +25,7 @@ def project_config_path(directory: Path) -> Path:
 def require_project_dir(value: str | Path) -> Path:
     directory = Path(value).resolve()
     if not directory.is_dir():
-        raise SystemExit(
-            "expected a project directory containing webuse.yaml"
-        )
+        raise SystemExit("expected a project directory containing webuse.yaml")
     project_config_path(directory)
     return directory
 

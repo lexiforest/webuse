@@ -1,12 +1,11 @@
+import { settingsConfig, updateGlobalConfig, monitorConfigValues } from "./global-config";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { Check } from "typebox/value";
-import { transaction } from "./db";
-import { store } from "./store";
 import { hasModelSettings, modelDefaults, savedSettings, validatedSettings, type SettingsValue } from "./settings";
 import { resolvedLlm, settingsPayload } from "./models";
 import { applySettings } from "./settings-apply";
-import { monitorConfig, saveMonitorConfig, validatedMonitorConfig } from "./monitor-store";
+import { monitorConfig, validatedMonitorConfig } from "./monitor-store";
 import { refreshMonitor } from "./monitor";
 import { setTelemetryConsent, telemetryStatus } from "./telemetry";
 
@@ -50,7 +49,7 @@ export function createGlobalSettingsTools() {
       signal?.throwIfAborted();
       return result({ saved: publicSettings(payload.settings), effective: publicSettings(payload.effectiveSettings), monitor: monitorConfig(), telemetry: telemetryStatus(), settingsHref: "/settings" });
     } }),
-    defineTool({ name: "update_global_settings", label: "Update global settings", description: "Change only global settings explicitly requested by the user. Merge supplied fields; preserve omitted fields. monitoring is Prometheus; monitor is Webie's background LLM monitor. Blank runtime values restore defaults, blank Harness limits (or 0) mean unlimited, and blank model limits mean automatic. llm.automatic=true clears saved model settings and uses environment/config/local discovery; submit it without other llm fields. Changing a model or endpoint clears old token-limit overrides unless supplied; changing the endpoint clears its saved API key (enter a new key in Settings). Model and Harness changes affect subsequent turns. Telemetry consent changes must be explicitly requested and submitted alone. Does not edit project settings, files, or browser permissions.", parameters: updateSchema, async execute(_id, args, signal) {
+    defineTool({ name: "update_global_settings", label: "Update global settings", description: "Change only global settings explicitly requested by the user. Merge supplied fields; preserve omitted fields. monitoring is Prometheus; monitor is Webie's background LLM monitor. Blank runtime values restore defaults, blank Harness limits (or 0) mean unlimited, and blank model limits mean automatic. llm.automatic=true clears saved model settings and uses environment/local discovery; submit it without other llm fields. Changing a model or endpoint clears old token-limit overrides unless supplied; changing the endpoint clears its saved API key (enter a new key in Settings). Model and Harness changes affect subsequent turns. Telemetry consent changes must be explicitly requested and submitted alone. Does not edit project settings, files, or browser permissions.", parameters: updateSchema, async execute(_id, args, signal) {
       signal?.throwIfAborted();
       if (!Check(updateSchema, args)) throw new Error("Invalid settings patch. Use the listed fields and ranges; API keys and databasePath must not be supplied.");
       if (args.telemetry) {
@@ -60,7 +59,7 @@ export function createGlobalSettingsTools() {
       }
       if (args.llm?.automatic && Object.keys(args.llm).length !== 1) throw new Error("Submit llm.automatic without other model fields.");
       // Resolve only when editing model settings; unrelated edits never copy or
-      // overwrite environment/config-file credentials in the settings database.
+      // overwrite environment credentials in the global config file.
       const resolved = args.llm && !args.llm.automatic ? await resolvedLlm() : undefined;
       signal?.throwIfAborted();
       const current = savedSettings();
@@ -88,10 +87,7 @@ export function createGlobalSettingsTools() {
       const changedSettings = !!(args.runtime || args.llm || args.harness || args.monitoring);
       // Validate every section before writing; malformed monitor options must
       // not leave a partially applied runtime/model update.
-      transaction(() => {
-        if (changedSettings) store.saveSettings(settings);
-        if (monitor) saveMonitorConfig(monitor);
-      })();
+      updateGlobalConfig({ ...(changedSettings ? settingsConfig(settings) : {}), ...(monitor ? { monitor: monitorConfigValues(monitor) } : {}) });
       if (changedSettings) applySettings();
       if (monitor) refreshMonitor();
       return result({ saved: publicSettings(savedSettings()), monitor: monitorConfig(), credentialsCleared, settingsHref: "/settings", message: "Settings saved and applied. Model and Harness changes take effect on subsequent turns." });

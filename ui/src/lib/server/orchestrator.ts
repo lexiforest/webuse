@@ -1,3 +1,4 @@
+import { getSettings } from "./global-config";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, delimiter, isAbsolute, join, resolve } from "node:path";
@@ -21,7 +22,7 @@ type Settings = {
 const state = runtime.orchestrator;
 const { active, running, cancelling, pausing } = state;
 
-function settings() { return store.getSettings() as Settings; }
+function settings() { return getSettings() as Settings; }
 function workDirectory() { return resolve(settings().runtime?.workDirectory || process.env.WEBUSE_WORK_DIR || "./executions"); }
 function concurrency() { return Math.max(1, Number(settings().runtime?.concurrency || process.env.WEBUSE_CONCURRENCY || 1) || 1); }
 
@@ -67,7 +68,9 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       }
     }
     const output = join(jobDirectory, "items.jsonl");
-    const custom = store.getProject(job.projectId)?.crawlCommand;
+    const project = store.getProject(job.projectId);
+    if (project?.configError) throw new Error(project.configError);
+    const custom = project?.crawlCommand;
     const python = pythonCommand();
     const command = custom ? (process.platform === "win32" ? process.env.ComSpec || "cmd.exe" : "/bin/sh") : python;
     const args = custom ? (process.platform === "win32" ? ["/d", "/s", "/c", custom] : ["-c", custom])

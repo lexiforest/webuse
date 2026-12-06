@@ -16,6 +16,8 @@ const budgetOutput = resolve(outputDir, "assistant-budget-smoke.mjs");
 const askUserOutput = resolve(outputDir, "ask-user-smoke.mjs");
 const codemodeOutput = resolve(outputDir, "codemode-smoke.mjs");
 const browserOutput = resolve(outputDir, "browser-fetch-smoke.mjs");
+const projectConfigStorageOutput = resolve(outputDir, "project-config-storage-smoke.mjs");
+const configStorageOutput = resolve(outputDir, "config-storage-smoke.mjs");
 const telemetryOutput = resolve(outputDir, "telemetry-smoke.mjs");
 const conversionOutput = resolve(outputDir, "scrapy-conversion-smoke.mjs");
 const workspaceOutput = resolve(outputDir, "workspace-smoke.mjs");
@@ -27,11 +29,13 @@ const featuresOutput = resolve(outputDir, "features-smoke.mjs");
 const modelConfigOutput = resolve(outputDir, "model-config-smoke.mjs");
 const modelLimitsOutput = resolve(outputDir, "model-limits-smoke.mjs");
 const modelSearchOutput = resolve(outputDir, "model-search-smoke.mjs");
+const vendorCatalogOutput = resolve(outputDir, "vendor-catalog-smoke.mjs");
 const projectModelOutput = resolve(outputDir, "project-model-smoke.mjs");
 const monitoringOutput = resolve(outputDir, "monitoring-smoke.mjs");
 const mentionsOutput = resolve(outputDir, "file-mentions-smoke.mjs");
 const graphOutput = resolve(outputDir, "project-graph-smoke.mjs");
 const highlightOutput = resolve(outputDir, "highlight-code-smoke.mjs");
+process.env.WEBUSE_CONFIG_PATH = `${prefix}-config.yaml`;
 process.env.WEBUSE_DB_PATH = `${prefix}.sqlite`;
 process.env.WEBUSE_TELEMETRY = "0";
 process.env.WEBUSE_WORK_DIR = `${prefix}-executions`;
@@ -48,11 +52,16 @@ try {
   await import(`${graphOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/telemetry-smoke.ts"], outfile: telemetryOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${telemetryOutput}?run=${Date.now()}`);
-  await import("./migrate-workspaces-smoke.mjs");
+  await build({ entryPoints: ["tests/config-storage-smoke.ts"], outfile: configStorageOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${configStorageOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/highlight-code-smoke.ts"], outfile: highlightOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${highlightOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/project-model-smoke.ts"], outfile: projectModelOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${projectModelOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/project-config-storage-smoke.ts"], outfile: projectConfigStorageOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${projectConfigStorageOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/vendor-catalog-smoke.ts"], outfile: vendorCatalogOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${vendorCatalogOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/monitoring-smoke.ts"], outfile: monitoringOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${monitoringOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/workspace-smoke.ts"], outfile: workspaceOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
@@ -96,6 +105,7 @@ try {
   await testShutdown(shutdownOutput);
 } finally {
   await Promise.all([
+    rm(`${prefix}-config.yaml`, { force: true }),
     rm(`${prefix}.sqlite`, { force: true }),
     rm(`${prefix}.sqlite-shm`, { force: true }),
     rm(`${prefix}.sqlite-wal`, { force: true }),
@@ -108,6 +118,8 @@ try {
     rm(askUserOutput, { force: true }),
     rm(codemodeOutput, { force: true }),
     rm(browserOutput, { force: true }),
+    rm(projectConfigStorageOutput, { force: true }),
+    rm(configStorageOutput, { force: true }),
     rm(telemetryOutput, { force: true }),
     rm(threadsOutput, { force: true }),
     rm(homeOutput, { force: true }),
@@ -127,5 +139,6 @@ try {
     rm(highlightOutput, { force: true }),
     rm(graphOutput, { force: true }),
     rm(mentionsOutput, { force: true }),
+    rm(vendorCatalogOutput, { force: true }),
   ]);
 }

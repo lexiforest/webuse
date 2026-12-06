@@ -1,8 +1,8 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { modelStatus, resolvedLlm, clearModelCache } from "../src/lib/server/models";
-import { defaults } from "../src/lib/server/settings";
 import { store } from "../src/lib/server/store";
 import { crawlEnvironment, ensureOrchestrator } from "../src/lib/server/orchestrator";
 import { visualSpiders } from "../src/lib/project-config";
@@ -24,8 +24,8 @@ const apiEvent = (path: string, init?: RequestInit) => ({ request: new Request(`
 
 if (process.platform !== "win32") {
   const originalPython = process.env.WEBUSE_PYTHON_COMMAND;
-  const originalDefaults = defaults.llm;
-  const originalSettings = store.getSettings();
+  const originalEnvironment = { ...process.env };
+  const originalSettings = getSettings();
   const probe = join(process.env.WEBUSE_WORK_DIR!, "model-probe");
   const probes = probe + "-calls";
   writeFileSync(probe, `#!${process.execPath}
@@ -41,40 +41,42 @@ process.stdin.on('end', () => {
 `, { mode: 0o755 });
   try {
     process.env.WEBUSE_PYTHON_COMMAND = probe;
-    defaults.llm = { model: "", baseUrl: "", apiKey: "" };
-    store.saveSettings({}); clearModelCache();
+    for (const key of Object.keys(process.env)) if (key.startsWith("WEBUSE_LLM_") || key.startsWith("OPENAI_")) delete process.env[key];
+    saveSettings({}); clearModelCache();
     const [selected, status] = await Promise.all([resolvedLlm(), modelStatus()]);
     assert.equal(selected.model, "local-model");
     assert.equal(status.connected, true);
     assert.equal(status.source, "discovered");
     assert.equal(readFileSync(probes, "utf8"), "probe\n", "Concurrent discovery must share one probe");
-    store.saveSettings({ llm: { model: "configured-model", baseUrl: "http://model.invalid/v1", apiKey: "test-key" } });
+    saveSettings({ llm: { model: "configured-model", baseUrl: "http://model.invalid/v1", apiKey: "test-key" } });
     assert.equal((await resolvedLlm()).model, "configured-model");
     const explicit = await modelStatus();
     assert.equal(explicit.connected, true);
     assert.equal(JSON.stringify(explicit).includes("test-key"), false);
-    store.saveSettings({ llm: { model: "offline", baseUrl: "http://model.invalid/v1" } });
+    saveSettings({ llm: { model: "offline", baseUrl: "http://model.invalid/v1" } });
     assert.equal((await modelStatus()).connected, false);
     assert.equal((await resolvedLlm()).model, "offline", "Do not silently switch an explicit selection to a local model");
-    defaults.llm = { model: "configured-model", baseUrl: "http://env.invalid/v1", apiKey: "test-key" };
-    store.saveSettings({});
+    process.env.WEBUSE_LLM_MODEL = "configured-model"; process.env.WEBUSE_LLM_BASE_URL = "http://env.invalid/v1"; process.env.WEBUSE_LLM_API_KEY = "test-key";
+    saveSettings({});
     assert.equal((await resolvedLlm()).baseUrl, "http://env.invalid/v1");
-    store.saveSettings({ llm: { model: "local-model", baseUrl: "http://localhost:1234/v1", apiKey: "" } });
+    delete process.env.WEBUSE_LLM_MODEL; delete process.env.WEBUSE_LLM_BASE_URL; delete process.env.WEBUSE_LLM_API_KEY;
+    saveSettings({ llm: { model: "local-model", baseUrl: "http://localhost:1234/v1", apiKey: "" } });
     assert.equal((await resolvedLlm()).apiKey, "", "Do not send environment credentials to a saved local endpoint");
     assert.equal(crawlEnvironment().WEBUSE_LLM_API_KEY, "webuse-local");
-    defaults.llm = { model: "", baseUrl: "", apiKey: "" };
-    store.saveSettings({}); clearModelCache();
+    for (const key of Object.keys(process.env)) if (key.startsWith("WEBUSE_LLM_") || key.startsWith("OPENAI_")) delete process.env[key];
+    saveSettings({}); clearModelCache();
     writeFileSync(probe, `#!${process.execPath}\nprocess.stdin.resume(); process.stdin.on('end',()=>console.log(JSON.stringify({localModels:[],models:[],configured:{model:'',baseUrl:'',apiKey:''}})));\n`, { mode: 0o755 });
     assert.equal((await modelStatus()).connected, false);
     assert.equal((await resolvedLlm()).model, "");
   } finally {
     process.env.WEBUSE_PYTHON_COMMAND = originalPython;
-    defaults.llm = originalDefaults;
-    store.saveSettings(originalSettings); clearModelCache();
+    for (const key of Object.keys(process.env)) if (!(key in originalEnvironment)) delete process.env[key];
+    Object.assign(process.env, originalEnvironment);
+    saveSettings(originalSettings); clearModelCache();
   }
 
   const command = `${JSON.stringify(process.execPath)} crawler.cjs`;
-  const project = store.createProject({ name: "Custom command", target: "https://example.com", crawlCommand: command, files: [{ path: "crawler.cjs", content: `
+  const project = store.createProject({ name: "Custom command", crawlCommand: command, files: [{ path: "crawler.cjs", content: `
 const fs = require('node:fs');
 const output = process.env.WEBUSE_OUTPUT_PATH;
 fs.writeFileSync(output, JSON.stringify({cwd:process.cwd(), max:process.env.WEBUSE_MAX_REQUESTS, executionId:process.env.WEBUSE_EXECUTION_ID}) + '\\n');
@@ -117,7 +119,7 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   assert.deepEqual(store.listDataItems(sample.id)[0].item, { max: "2" });
 }
 
-assert.ok(projectInput({ name: "Bad", target: "x", files: [], crawlCommand: 42 }).error);
+assert.ok(projectInput({ name: "Bad", files: [], crawlCommand: 42 }).error);
 const files = [
   { path: "spiders/books.py", content: 'class BooksSpider:\n    spider_config_path = "spiders/books.yaml"' },
   { path: "spiders/books.yaml", content: 'start_urls: [https://example.com]\npages:\n  default:\n    extract:\n      books:\n        fields:\n          title: title' },

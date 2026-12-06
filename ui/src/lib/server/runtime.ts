@@ -16,6 +16,7 @@ export type AssistantTurn = {
 
 type RuntimeState = {
   database?: DatabaseSync;
+  projectSchedules: Map<number, { cron: string; nextRunAt: number }>;
   homeAssistant?: { controller: AbortController; turn: AssistantTurn };
   monitor: {
     stopping: boolean; cursor: number; sweepAt: number;
@@ -43,6 +44,7 @@ type RuntimeState = {
 // Vinxi loads Nitro plugins and SSR routes as separate module graphs.
 const shared = globalThis as typeof globalThis & { __webuseRuntime?: RuntimeState };
 export const runtime: RuntimeState = shared.__webuseRuntime ??= {
+  projectSchedules: new Map(),
   monitor: { stopping: false, cursor: 0, sweepAt: 0 },
   assistants: new Map(),
   assistantQuestions: new Map(),
@@ -64,3 +66,5 @@ runtime.assistantQuestions ??= new Map();
 runtime.monitor ??= { stopping: false, cursor: 0, sweepAt: 0 };
 
 runtime.orchestrator.pausing ??= new Set();
+
+runtime.projectSchedules ??= new Map();

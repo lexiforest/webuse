@@ -84,7 +84,6 @@ def fake_server(monkeypatch, tmp_path):
         "WEBUSE_WORK_DIR",
         "WEBUSE_WORKSPACE_DIR",
         "WEBUSE_UI_DATA_DIR",
-        "WEBUSE_CONFIG_DIR",
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("NITRO_PORT", "9999")
@@ -120,7 +119,6 @@ def test_launch_uses_installed_python_and_writable_data(fake_server, tmp_path):
     assert env["PORT"] == env["NITRO_PORT"] == "2951"
     assert env["HOST"] == env["NITRO_HOST"] == "127.0.0.1"
     assert Path(env["WEBUSE_DB_PATH"]) == tmp_path / "user data" / "webuse.db"
-    assert Path(env["WEBUSE_CONFIG_DIR"]) == tmp_path
     assert Path(env["WEBUSE_WORK_DIR"]) == tmp_path / "user data" / "executions"
     assert Path(env["WEBUSE_WORKSPACE_DIR"]) == Path.home() / "webuse-projects"
     assert fake_server["cwd"] == tmp_path / "user data"
@@ -140,11 +138,13 @@ def test_default_database_is_in_webuse_home(fake_server, monkeypatch, tmp_path):
     )
 
 
-def test_config_directory_override_is_preserved(fake_server, monkeypatch, tmp_path):
-    monkeypatch.setenv("WEBUSE_CONFIG_DIR", "config")
+def test_config_path_override_is_resolved(fake_server, monkeypatch, tmp_path):
+    monkeypatch.setenv("WEBUSE_CONFIG_PATH", "global/settings.yaml")
     args = build_parser().parse_args(["serve", "--data-dir", "state", "--no-open"])
     serve.serve_command(args)
-    assert fake_server["env"]["WEBUSE_CONFIG_DIR"] == str(tmp_path / "config")
+    assert fake_server["env"]["WEBUSE_CONFIG_PATH"] == str(
+        tmp_path / "global/settings.yaml"
+    )
 
 
 def test_custom_paths_and_no_browser(fake_server, monkeypatch, tmp_path):

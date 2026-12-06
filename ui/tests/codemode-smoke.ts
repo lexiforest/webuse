@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -8,7 +9,7 @@ import { stopOrchestrator } from "../src/lib/server/orchestrator";
 import { runtime } from "../src/lib/server/runtime";
 
 const originalFetch = globalThis.fetch;
-const originalSettings = store.getSettings();
+const originalSettings = getSettings();
 const originalPython = process.env.WEBUSE_PYTHON_COMMAND;
 let code = "";
 let requests = 0;
@@ -16,7 +17,7 @@ let toolOutput = "";
 let projectNumber = 0;
 const settings = (harness = {}) => ({ llm: { model: "codemode-test", contextWindow: "131072", maxOutputTokens: "8192", baseUrl: "http://codemode.invalid/v1", apiKey: "test" }, harness });
 const project = () => {
-  const value = store.createProject({ name: `Codemode ${++projectNumber}`, target: "", files: [{ path: "input.txt", content: "original" }] });
+  const value = store.createProject({ name: `Codemode ${++projectNumber}`, files: [{ path: "input.txt", content: "original" }] });
   return { projectId: value.id, sessionId: store.getOrCreateSession(value.id)!.id, message: "Use codemode", directory: value.workspacePath };
 };
 const run = (value: ReturnType<typeof project>, script: string, onEvent?: (event: AssistantEvent) => void) => {
@@ -39,7 +40,7 @@ globalThis.fetch = async (input, init) => {
 };
 
 try {
-  store.saveSettings(settings());
+  saveSettings(settings());
   process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "python" : "python3";
   const value = project();
   mkdirSync(join(value.directory, ".pi", "extensions"), { recursive: true });
@@ -79,7 +80,7 @@ try {
   assert.ok(failed.toolResults.every(tool => tool.status === "failed"));
   assert.match(toolOutput, /Script failed/);
 
-  store.saveSettings(settings({ maxToolCalls: 2 }));
+  saveSettings(settings({ maxToolCalls: 2 }));
   const bounded = project();
   const limited = await run(bounded, `await Promise.allSettled([
     tools.write({path: "first.txt", content: "complete"}),
@@ -93,7 +94,7 @@ try {
   assert.equal(requests, 1);
   assert.ok((store.getAssistantState(bounded.sessionId) as any[]).some(entry => entry.message?.nestedCalls?.calls.some((call: any) => call.name === "write" && call.status === "ok")), "Completed nested calls survive a budget stop");
 
-  store.saveSettings(settings({ turnTimeoutSeconds: 1 }));
+  saveSettings(settings({ turnTimeoutSeconds: 1 }));
   const timed = project();
   const deadline = await run(timed, `await tools.run_python({code: "import time; from pathlib import Path; time.sleep(1.3); Path('finished.txt').write_text('complete')"}); await tools.write({path: "late.txt", content: "unexpected"});`);
   assert.equal(deadline.stopped, true);
@@ -103,7 +104,7 @@ try {
   const spinning = await run(project(), "while (true) {}");
   assert.equal(spinning.stopped, true, "Deadline cancels a script with no active tool");
 
-  store.saveSettings(settings());
+  saveSettings(settings());
   const cancelled = project();
   const stopped = await run(cancelled, `await tools.run_python({code: "import time; from pathlib import Path; time.sleep(60); Path('late.txt').write_text('unexpected')"});`, event => {
     if (event.type === "tool" && event.tool.name === "run_python" && event.tool.status === "running") setTimeout(() => cancelAssistant(cancelled.projectId), 100);
@@ -124,6 +125,6 @@ try {
 } finally {
   globalThis.fetch = originalFetch;
   process.env.WEBUSE_PYTHON_COMMAND = originalPython;
-  store.saveSettings(originalSettings);
+  saveSettings(originalSettings);
   await stopOrchestrator();
 }

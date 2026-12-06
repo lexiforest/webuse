@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import { GET as overview } from "../src/routes/api/home";
 import { diagnosticsFixture } from "./diagnostics-fixture";
 
 const event = (body: unknown) => ({ request: new Request("http://localhost/api/home-assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) }) as APIEvent;
-const originalSettings = store.getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
+const originalSettings = getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
 const waitFor = async (check: () => boolean) => {
   const deadline = Date.now() + 5000;
   while (!check()) { assert.ok(Date.now() < deadline, "Webie did not reach expected state"); await new Promise(resolve => setTimeout(resolve, 10)); }
@@ -48,12 +49,12 @@ globalThis.fetch = async (input, init) => {
 try {
   runtime.orchestrator.stopping = false;
   sqlite.exec("DELETE FROM home_messages; UPDATE home_state SET entries = '[]', thinking_level = 'medium'");
-  store.saveSettings({ llm: { model: "home", baseUrl: "http://home.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
+  saveSettings({ llm: { model: "home", baseUrl: "http://home.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
   assert.equal((await overview().json()).counts.projects, store.listProjects().length);
   assert.equal(requests.length, 0, "Dashboard and loading chat must not invoke a model");
   GET(); assert.equal(requests.length, 0);
   assert.equal(homeOverview({ projectId: 999999 }).counts.projects, 0);
-  const project = store.createProject({ name: "Home status fixture", target: "", files: [{ path: "crawler.py", content: "do not edit" }] });
+  const project = store.createProject({ name: "Home status fixture", files: [{ path: "crawler.py", content: "do not edit" }] });
   const thread = store.getOrCreateSession(project.id)!;
   store.appendMessage(thread.id, "user", "PRIVATE_PROJECT_CONTEXT");
   const failed = store.createJob(project.id)!; store.finishJob(failed.id, "failed");
@@ -133,18 +134,18 @@ try {
   assert.match(JSON.stringify(requests.at(-1).input.at(-1)), /HOME_RESTART_QUEUE/);
   assert.equal(store.getSession(thread.id)?.thinkingLevel, "medium", "Home thinking is independent of projects");
   store.finishJob(queued.id, "cancelled"); store.finishJob(running.id, "cancelled");
-  store.saveSettings({ llm: { apiKey: "PRIVATE_HOME_SETTINGS_KEY", model: "home", baseUrl: "http://home.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" }, monitoring: { prometheusUrl: "http://metrics.invalid" } });
+  saveSettings({ llm: { apiKey: "PRIVATE_HOME_SETTINGS_KEY", model: "home", baseUrl: "http://home.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" }, monitoring: { prometheusUrl: "http://metrics.invalid" } });
   mode = "settings"; turn = 0;
   queueHomeMessage("Set global concurrency to 3 and Harness turns to 20 tool calls.");
   await waitFor(() => !runtime.homeAssistant);
-  assert.equal((store.getSettings().runtime as { concurrency: string }).concurrency, "3");
-  assert.equal((store.getSettings().harness as { maxToolCalls: string }).maxToolCalls, "20");
-  assert.equal((store.getSettings().llm as { apiKey: string }).apiKey, "PRIVATE_HOME_SETTINGS_KEY");
+  assert.equal((getSettings().runtime as { concurrency: string }).concurrency, "3");
+  assert.equal((getSettings().harness as { maxToolCalls: string }).maxToolCalls, "20");
+  assert.equal((getSettings().llm as { apiKey: string }).apiKey, "PRIVATE_HOME_SETTINGS_KEY");
   assert.equal(homeSnapshot().messages.at(-1)?.metadata.error, undefined);
   assert.deepEqual(homeSnapshot().messages.at(-1)?.metadata.toolResults.map((tool: { name: string; status: string }) => [tool.name, tool.status]), [["get_global_settings", "succeeded"], ["update_global_settings", "succeeded"]]);
   console.log("Home passed: live statuses, diagnostics, history filters, bounded logs, scoped Pi tools, isolated persistent context, queue/Stop, restart queue, thinking, validation, and model failure.");
 } finally {
   DELETE(); await waitFor(() => !runtime.homeAssistant);
-  globalThis.fetch = originalFetch; store.saveSettings(originalSettings); runtime.orchestrator.stopping = wasStopping;
+  globalThis.fetch = originalFetch; saveSettings(originalSettings); runtime.orchestrator.stopping = wasStopping;
   sqlite.exec("DELETE FROM home_messages; UPDATE home_state SET entries = '[]', thinking_level = 'medium'");
 }

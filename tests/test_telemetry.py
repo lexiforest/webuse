@@ -4,6 +4,7 @@ import pytest
 from curl_cffi import requests
 
 from webuse import telemetry
+from webuse.config import read_user_config, write_user_config
 from webuse.cli.app import main
 
 
@@ -11,7 +12,7 @@ from webuse.cli.app import main
 def transport(tmp_path, monkeypatch):
     monkeypatch.delenv("WEBUSE_TELEMETRY", raising=False)
     monkeypatch.delenv("WEBUSE_TELEMETRY_OWNER", raising=False)
-    monkeypatch.setenv("WEBUSE_TELEMETRY_CONFIG", str(tmp_path / "consent.json"))
+    monkeypatch.setenv("WEBUSE_CONFIG_PATH", str(tmp_path / "config.yaml"))
     monkeypatch.setenv("WEBUSE_TELEMETRY_ENDPOINT", "https://telemetry.invalid/events")
     sent = []
 
@@ -131,10 +132,9 @@ def test_cli_controls_and_emission(transport, tmp_path, capsys):
 def test_external_consent_change_discards_pending_batch(transport, monkeypatch):
     telemetry.set_consent(True)
     telemetry.record("feature_used", {"feature": "crawl"})
-    path = telemetry._config_path()
-    path.write_text(
-        json.dumps({"enabled": True, "revision": "another-consent-decision"})
-    )
+    config = read_user_config()
+    config["telemetry"] = {"enabled": True, "revision": "another-consent-decision"}
+    write_user_config(config)
     telemetry.flush()
     assert not transport
 

@@ -1,6 +1,6 @@
+import { projectSettings } from "~/lib/project-settings";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
-import { A, useBeforeLeave, useNavigate } from "@solidjs/router";
-import cronstrue from "cronstrue";
+import { useBeforeLeave, useNavigate } from "@solidjs/router";
 import { conversionStarter } from "~/lib/scrapy-conversion";
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {
@@ -43,10 +43,6 @@ export type ProjectFile = {
 
 export type ProjectFormValue = {
   name: string;
-  target: string;
-  cron?: string;
-  crawlCommand?: string;
-  config?: Record<string, unknown>;
   files?: ProjectFile[];
   revision?: string;
   workspacePath?: string;
@@ -101,7 +97,7 @@ function initialFiles(value: ProjectFormValue): ProjectFile[] {
   return [
     {
       path: "webuse.yaml",
-      content: value.config ? stringifyYaml(value.config) : "",
+      content: "spiders: {}\n",
     },
   ];
 }
@@ -109,9 +105,6 @@ function initialFiles(value: ProjectFormValue): ProjectFile[] {
 function projectSnapshot(value: ProjectFormValue & { files: ProjectFile[] }) {
   return JSON.stringify({
     name: value.name,
-    target: value.target,
-    cron: (value.cron ?? "").trim(),
-    crawlCommand: (value.crawlCommand ?? "").trim(),
     files: value.files
       .map(file => ({ path: file.path, content: file.content }))
       .sort((left, right) => left.path.localeCompare(right.path)),
@@ -192,9 +185,6 @@ export default function ProjectForm(props: ProjectFormProps) {
   const navigate = useNavigate();
   const initialFileState = initialFiles(props.initialValue);
   const [name, setName] = createSignal(props.initialValue.name);
-  const [target, setTarget] = createSignal(props.initialValue.target);
-  const [cron, setCron] = createSignal(props.initialValue.cron ?? "");
-  const [crawlCommand, setCrawlCommand] = createSignal(props.initialValue.crawlCommand ?? "");
   const [files, setFiles] = createSignal<ProjectFile[]>(initialFileState);
   const [revision, setRevision] = createSignal(props.initialValue.revision);
   const [omitted, setOmitted] = createSignal(props.initialValue.omitted ?? []);
@@ -236,9 +226,6 @@ export default function ProjectForm(props: ProjectFormProps) {
   const currentSnapshot = createMemo(() =>
     projectSnapshot({
       name: name(),
-      target: target(),
-      cron: cron(),
-      crawlCommand: crawlCommand(),
       files: files(),
     }),
   );
@@ -276,8 +263,6 @@ export default function ProjectForm(props: ProjectFormProps) {
       }
       if (!isDirty()) {
         setName(data.project.name);
-        setTarget(data.project.target); setCron(data.project.cron ?? "");
-        setCrawlCommand(data.project.crawlCommand ?? "");
       }
       acceptWorkspace(data.project);
       workspaceVersion = data.version ? { value: data.version, revision: revision(), snapshot: savedSnapshot() } : undefined;
@@ -298,18 +283,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
   const visibleFiles = createMemo(() => [...files(), ...omitted().map(path => ({ path, content: "" }))]);
   const fileTree = createMemo(() => buildFileTree(visibleFiles()));
-  const cronDescription = createMemo(() => {
-    const value = cron().trim();
-    if (!value) {
-      return { text: "Runs manually until a schedule is configured.", valid: true };
-    }
 
-    try {
-      return { text: cronstrue.toString(value), valid: true };
-    } catch {
-      return { text: "Enter a valid cron expression, for example 0 * * * *.", valid: false };
-    }
-  });
   const selectedFile = () => visibleFiles().find(file => file.path === selectedPath()) ?? visibleFiles()[0];
   const selectedReadOnly = () => omitted().includes(selectedFile()?.path ?? "");
   const selectedContent = () => selectedFile()?.content ?? "";
@@ -788,7 +762,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   );
 
   const deriveConfig = () => {
-    const webuseFile = files().find(file => file.path === "webuse.yaml" || file.path === "webuse.yml");
+    const webuseFile = files().find(file => file.path === "webuse.yaml");
     if (!webuseFile || webuseFile.content.trim().length === 0) {
       return undefined;
     }
@@ -861,17 +835,14 @@ export default function ProjectForm(props: ProjectFormProps) {
     setSaving(true);
 
     try {
-      const parsedConfig = deriveConfig();
+      deriveConfig();
+      projectSettings(files().find(file => file.path === "webuse.yaml")?.content || "");
 
       const response = await fetch(props.endpoint, {
         method: props.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name(),
-          target: target(),
-          cron: cron().trim(),
-          crawlCommand: crawlCommand().trim(),
-          config: parsedConfig,
           files: files(),
           revision: revision(),
         }),
@@ -919,34 +890,15 @@ export default function ProjectForm(props: ProjectFormProps) {
             </div>
           </TabsContent>
 
-          <TabsContent value="settings">
-            <div class="grid gap-4">
-              <TextField value={name()} required onChange={value => setName(value)}>
-                <TextFieldLabel>Name</TextFieldLabel>
+          <TabsContent value="settings" class="overflow-y-auto px-4 py-6 sm:px-6">
+            <div class="grid w-full max-w-lg justify-items-start gap-4">
+              <TextField class="w-full" value={name()} required onChange={value => setName(value)}>
+                <TextFieldLabel>Project name</TextFieldLabel>
                 <TextFieldInput />
               </TextField>
-
-              <TextField value={target()} onChange={value => setTarget(value)}>
-                <TextFieldLabel>Target</TextFieldLabel>
-                <TextFieldInput />
-              </TextField>
-
-              <TextField value={crawlCommand()} onChange={value => setCrawlCommand(value)}>
-                <TextFieldLabel>Crawl command</TextFieldLabel>
-                <TextFieldInput placeholder="Default: Webuse crawl" />
-                <span class="text-xs text-gray-400">Run from this project's workspace. Leave empty for Webuse. For example: scrapy crawl books -o "$WEBUSE_OUTPUT_PATH"</span>
-                <span class="text-xs text-gray-400">Write JSONL to WEBUSE_OUTPUT_PATH for dashboard records. Sample commands receive WEBUSE_MAX_REQUESTS and must enforce that limit themselves.</span>
-              </TextField>
-
-              <TextField value={cron()} onChange={value => setCron(value)}>
-                <TextFieldLabel>Cron schedule (UTC)</TextFieldLabel>
-                <TextFieldInput placeholder="0 * * * *" />
-                <span
-                  class={`text-xs ${cronDescription().valid ? "text-gray-400" : "text-amber-300"}`}
-                >
-                  {cronDescription().text}
-                </span>
-              </TextField>
+              <Button class={projectActionClass} variant="default" size="sm" type="submit" disabled={saving() || projectBusy()}>
+                {saving() ? "Saving..." : props.submitLabel}
+              </Button>
             </div>
           </TabsContent>
 
@@ -1084,24 +1036,14 @@ export default function ProjectForm(props: ProjectFormProps) {
           </TabsContent>
 
           <TabsContent value="visual" class="flex min-h-0 flex-1 flex-col">
-            <ProjectVisual files={files()} target={target()} />
+            <ProjectVisual files={files()} />
           </TabsContent>
         </div>
 
-        <Show when={activeTab() === "files" || activeTab() === "settings"}>
+        <Show when={props.projectId && activeTab() === "files"}>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <Show when={props.projectId && activeTab() === "files"}>
-              <Button class={projectActionClass} variant="outline" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void reloadWorkspace(true)}>Reload files</Button>
-              <Button class={projectActionClass} variant="default" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void saveFiles()}>Save files</Button>
-            </Show>
-            <Show when={activeTab() === "settings"}>
-              <Button class={projectActionClass} variant="outline" as={A} href="/projects" size="sm">
-                Cancel
-              </Button>
-              <Button class={projectActionClass} variant="default" size="sm" type="submit" disabled={saving() || projectBusy()}>
-                {saving() ? "Saving..." : props.submitLabel}
-              </Button>
-            </Show>
+            <Button class={projectActionClass} variant="outline" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void reloadWorkspace(true)}>Reload files</Button>
+            <Button class={projectActionClass} variant="default" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void saveFiles()}>Save files</Button>
           </div>
         </Show>
       </div>

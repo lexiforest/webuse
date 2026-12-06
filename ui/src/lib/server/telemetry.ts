@@ -1,6 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync, unlinkSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { homedir } from "node:os";
+import { readGlobalConfig, updateGlobalConfig } from "./global-config";
 import { randomUUID } from "node:crypto";
 import schema from "../../../../src/webuse/telemetry-schema.json";
 
@@ -8,12 +6,11 @@ type ProductEvent = { event: string; day: string; source: "node"; version: strin
 const initialState = () => ({ queue: [] as { event: ProductEvent; attempts: number }[], lastBatch: [] as ProductEvent[], revision: "", timer: undefined as ReturnType<typeof setTimeout> | undefined, sending: false, controller: undefined as AbortController | undefined });
 const shared = globalThis as typeof globalThis & { __webuseTelemetry?: ReturnType<typeof initialState> };
 const state = shared.__webuseTelemetry ??= initialState();
-const configPath = () => process.env.WEBUSE_TELEMETRY_CONFIG || join(homedir(), ".webuse", "telemetry.json");
 
 export function telemetryStatus() {
   let consent: boolean | null = null;
   let revision = "";
-  try { const value = JSON.parse(readFileSync(configPath(), "utf8")); if (typeof value.enabled === "boolean") { consent = value.enabled; revision = String(value.revision || "legacy"); } } catch { /* Missing or invalid consent means off. */ }
+  try { const value = readGlobalConfig().telemetry || {}; if (typeof value.enabled === "boolean") { consent = value.enabled; revision = String(value.revision || "configured"); } } catch { /* Missing or invalid consent means off. */ }
   const forcedOff = process.env.WEBUSE_TELEMETRY === "0";
   let endpoint = "";
   try {
@@ -29,12 +26,7 @@ function clear() {
   state.queue = []; state.lastBatch = []; state.controller?.abort();
 }
 export function setTelemetryConsent(enabled: boolean) {
-  const path = configPath(), temporary = `${path}.${process.pid}.tmp`;
-  try {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(temporary, JSON.stringify({ enabled, revision: randomUUID() }) + "\n", { mode: 0o600 });
-    renameSync(temporary, path);
-  } finally { try { unlinkSync(temporary); } catch { /* Already renamed. */ } }
+  updateGlobalConfig({ telemetry: { enabled, revision: randomUUID() } });
   if (!enabled) clear();
   return telemetryPreview();
 }
@@ -51,7 +43,10 @@ export function telemetryError(error: unknown) {
     return /eperm|eacces|permission denied/.test(text) ? "permission_denied" : /timeout|timed out/.test(text) ? "timeout" : /unsupported.*platform|platform.*unsupported/.test(text) ? "unsupported_platform" : /modulenotfound|no module named|cannot find module/.test(text) ? "missing_dependency" : "other";
   } catch { return "other"; }
 }
-export function telemetryTool(name: string) { return schema.fields.tool.includes(name) ? name : "other"; }
+export function telemetryTool(name: string) {
+  if (name === "find_files") return "find"; // Same Pi operation in the telemetry vocabulary.
+  return schema.fields.tool.includes(name) ? name : "other";
+}
 
 function schedule() {
   if (!state.timer && state.queue.length) {

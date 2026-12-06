@@ -1,3 +1,4 @@
+import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { sqlite } from "../src/lib/server/db";
@@ -10,9 +11,9 @@ import { cancelMonitorFollowUp, claimMonitorCheck, failMonitorCheck, finishMonit
 import { POST } from "../src/routes/api/monitor";
 import type { APIEvent } from "@solidjs/start/server";
 
-const originalSettings = store.getSettings(), originalFetch = globalThis.fetch, originalConfig = monitorConfig();
+const originalSettings = getSettings(), originalFetch = globalThis.fetch, originalConfig = monitorConfig();
 const projects: number[] = [];
-const project = () => { const p = store.createProject({ name: `Monitor fixture ${projects.length}`, target: "", files: [] }); projects.push(p.id); return p.id; };
+const project = () => { const p = store.createProject({ name: `Monitor fixture ${projects.length}`, files: [] }); projects.push(p.id); return p.id; };
 const now = Date.now();
 const notifications = () => Number((sqlite.prepare("SELECT COUNT(*) n FROM home_messages WHERE json_extract(metadata, '$.monitor') = 1").get() as { n: number }).n);
 const report = (message = "Execution failed; inspect its error log.", severity = 2, resolved = false): MonitorReport => ({ findings: [{ key: "execution_failure", message, severity, resolved }], notes: "Track this failure." });
@@ -114,7 +115,8 @@ try {
   assert.ok(monitorEvidence(stalledProject, now)!.issues.includes("possibly_stalled"));
   store.appendLog(stalled.id, "stdout", "Still working");
   assert.ok(!monitorEvidence(stalledProject, now)!.issues.includes("possibly_stalled"));
-  sqlite.prepare("UPDATE projects SET cron = '* * * * *', next_run_at = ? WHERE id = ?").run(now - 31 * 60_000, stalledProject);
+  store.updateProjectSettings(stalledProject, { cron: "* * * * *" });
+  runtime.projectSchedules.set(stalledProject, { cron: "* * * * *", nextRunAt: now - 31 * 60_000 });
   assert.ok(monitorEvidence(stalledProject, now)!.issues.includes("schedule_overdue"));
   store.finishJob(stalled.id, "cancelled");
   const inspect = createStatusTools(id).find(tool => tool.name === "inspect_execution")!;
@@ -123,7 +125,7 @@ try {
   assert.throws(() => parseMonitorReport(JSON.stringify({ ...silent, followUp: { minutes: 1, afterNextRun: true, reason: "too soon" } }), recovered), /follow-up/);
 
   // Exercise the real Pi loop with a fake streaming endpoint, including scope, tool and token limits.
-  store.saveSettings({ llm: { model: "monitor", baseUrl: "http://monitor.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
+  saveSettings({ llm: { model: "monitor", baseUrl: "http://monitor.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
   let mode: "answer" | "tool" | "loop" | "hold" | "error" = "tool", calls = 0, toolUsed = false;
   globalThis.fetch = async (input, init) => {
     assert.equal(String(input), "http://monitor.invalid/v1/responses");
@@ -174,7 +176,7 @@ try {
   assert.equal((await POST(event({ action: "now", projectId: id }))).status, 400);
   console.log("Monitor passed: event batching, unchanged suppression, findings/recovery dedupe, stale evidence, follow-ups, restart recovery, backoff, scoped Pi tools, budgets, shutdown, pause, and API validation.");
 } finally {
-  await stopMonitor(); globalThis.fetch = originalFetch; store.saveSettings(originalSettings); saveMonitorConfig(originalConfig);
+  await stopMonitor(); globalThis.fetch = originalFetch; saveSettings(originalSettings); saveMonitorConfig(originalConfig);
   runtime.monitor.stopping = false; runtime.monitor.sweepAt = Infinity;
   sqlite.exec("DELETE FROM monitor_projects; DELETE FROM home_messages WHERE json_extract(metadata, '$.monitor') = 1");
   for (const id of projects) { sqlite.prepare("UPDATE jobs SET status = 'cancelled' WHERE project_id = ? AND status = 'running'").run(id); store.deleteProject(id); }

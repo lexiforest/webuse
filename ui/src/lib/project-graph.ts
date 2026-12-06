@@ -16,7 +16,7 @@ const text = (value: unknown) => typeof value === "string" || typeof value === "
 const strings = (value: unknown) => list(value).map(text).filter(Boolean);
 
 /** A source diagram, never an execution trace. No project code is evaluated. */
-export function projectGraph(files: ProjectFile[], target = "", analysis: PythonAnalysis = {}): VisualGraph {
+export function projectGraph(files: ProjectFile[], analysis: PythonAnalysis = {}): VisualGraph {
   const graph: VisualGraph = { nodes: [], edges: [], notes: [] };
   const project = files.find(file => /^webuse\.ya?ml$/.test(file.path));
   let spiders: ReturnType<typeof visualSpiders>["spiders"];
@@ -65,7 +65,7 @@ export function projectGraph(files: ProjectFile[], target = "", analysis: Python
 
     const startUrls = spider.analysis?.startUrls.length ? spider.analysis.startUrls : strings(config.start_urls);
     const start = `${prefix}-start`;
-    graph.nodes.push({ id: start, label: `Start: ${spider.name}`, kind: "start", seedUrls: startUrls, detail: startUrls.length ? undefined : target || "Spider.start()" });
+    graph.nodes.push({ id: start, label: `Start: ${spider.name}`, kind: "start", seedUrls: startUrls, detail: startUrls.length ? undefined : "Spider.start()" });
     const pageEntries = Object.entries(pages);
     const handlers = spider.analysis?.handlers ?? [];
     const pythonHandler = !pageEntries.length && !handlers.length && python ? add("handler", "Python handler", python.path, "python") : undefined;
