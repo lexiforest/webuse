@@ -36,9 +36,9 @@ export default function ReadOnlyProjectFile(props: { projectId: number; path: st
         <Show when={page()}>{value => <span>· {value().size.toLocaleString()} bytes</span>}</Show>
         <Show when={offsets().length > 1 || page()?.nextOffset != null}>
           <div class="ml-auto flex items-center gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={loading() || offsets().length === 1} onClick={() => setOffsets(value => value.slice(0, -1))}>Previous page</Button>
+            <Button type="button" variant="secondary" disabled={loading() || offsets().length === 1} onClick={() => setOffsets(value => value.slice(0, -1))}>Previous page</Button>
             <span>Page {offsets().length}</span>
-            <Button type="button" size="sm" variant="outline" disabled={loading() || page()?.nextOffset == null} onClick={() => { const next = page()?.nextOffset; if (next != null) setOffsets(value => [...value, next]); }}>Next page</Button>
+            <Button type="button" variant="secondary" disabled={loading() || page()?.nextOffset == null} onClick={() => { const next = page()?.nextOffset; if (next != null) setOffsets(value => [...value, next]); }}>Next page</Button>
           </div>
         </Show>
       </div>

@@ -46,7 +46,7 @@ export function updateGlobalConfig(values: Config) {
 }
 
 const fields = {
-  runtime: { workDirectory: "work_directory", concurrency: "concurrency" },
+  runtime: { concurrency: "concurrency" },
   llm: { apiKey: "api_key", baseUrl: "base_url", model: "model", contextWindow: "context_window", maxOutputTokens: "max_output_tokens" },
   harness: { maxToolCalls: "max_tool_calls", turnTimeoutSeconds: "turn_timeout_seconds", globalAgentsMd: "global_agents_md" },
   monitoring: { prometheusUrl: "prometheus_url" },

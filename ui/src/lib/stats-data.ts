@@ -5,20 +5,21 @@ export type ExecutionStatus = "queued" | "running" | "pausing" | "paused" | "suc
 export type StatsSnapshot = {
   generatedAt: number; start: number; end: number; bucketMs: number;
   projectOptions: { id: number; name: string }[];
-  summary: { succeeded: number; failed: number; cancelled: number; completed: number; failureRate: number | null; records: number };
+  summary: { succeeded: number; failed: number; cancelled: number; completed: number; failureRate: number | null; records: number | null };
   activity: { running: number; queued: number; pausing: number; paused: number };
   activeExecutions: { id: number; projectId: number; project: string; status: ExecutionStatus; since: number; sample: boolean }[];
   activePagination: PageInfo;
   projectsPagination: PageInfo;
-  buckets: { at: number; succeeded: number; failed: number; cancelled: number; records: number }[];
+  buckets: { at: number; succeeded: number; failed: number; cancelled: number; records: number | null }[];
   projects: {
     id: number; name: string; latest: { id: number; status: ExecutionStatus; at: number; sample: boolean } | null;
-    completed: number; failed: number; failureRate: number | null; records: number; avgDurationMs: number | null;
+    completed: number; failed: number; failureRate: number | null; records: number | null; avgDurationMs: number | null;
     nextRunAt: number | null; scheduleError?: string;
   }[];
-  attention: { id: string; project: string; title: string; detail: string; at: number; href: string; executionId?: number; sample?: boolean; kind: "failed" | "empty" | "stalled" | "schedule" | "monitor" }[];
+  attention: { id: string; project: string; title: string; detail: string; at: number; href: string; executionId?: number; sample?: boolean; kind: "failed" | "stalled" | "schedule" | "monitor" }[];
   moreAttention: boolean;
   staleMinutes: number;
+  metricsMessage?: string;
 };
 
 export async function loadStats(filters: StatsFilters, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<StatsSnapshot> {

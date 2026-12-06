@@ -1,4 +1,3 @@
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -69,7 +68,7 @@ def test_prometheus_transport(monkeypatch):
     assert len(calls) == 1
 
 
-def test_execution_metrics_final_counts_and_cleanup(monkeypatch, tmp_path):
+def test_execution_metrics_emission_and_cleanup(monkeypatch, tmp_path):
     monkeypatch.setenv("WEBUSE_METRICS_ENABLED", "1")
     monkeypatch.setenv("WEBUSE_PROJECT_ID", "17")
     monkeypatch.setenv("WEBUSE_EXECUTION_ID", "29")
@@ -91,11 +90,7 @@ def test_execution_metrics_final_counts_and_cleanup(monkeypatch, tmp_path):
             response=SimpleNamespace(status_code=200, content=b"abc"),
         )
         signals.send("item_processed", item={"title": "Book"})
-    result = json.loads(destination.read_text())
-    assert result["totals"]["request_finished"] == 1
-    assert result["totals"]["downloaded_bytes"] == 3
-    assert result["totals"]["item_processed"] == 1
-    assert result["spiders"] == ["books"]
+    assert not destination.exists(), "Execution stats belong only in Prometheus"
     assert all(
         "project_id:17" in line
         and "execution_id:29" in line
@@ -109,7 +104,7 @@ def test_execution_metrics_final_counts_and_cleanup(monkeypatch, tmp_path):
     assert len(calls) == 2
     with pytest.raises(RuntimeError), execution_metrics(spider, "second"):
         raise RuntimeError("crawler failed")
-    assert json.loads(destination.read_text())["spiders"] == ["books", "second"]
+    assert not destination.exists()
     assert spider.signals is signals
 
 
@@ -129,4 +124,4 @@ def test_missing_udp_receiver_does_not_fail_crawl(monkeypatch):
     monkeypatch.setattr(Client, "_send", unavailable)
     client = ExecutionClient()
     client.counter("request_finished", 1)
-    assert client.totals["request_finished"] == 1
+    assert client.last_activity > 0

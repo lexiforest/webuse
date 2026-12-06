@@ -1,3 +1,4 @@
+import { sample } from "./sample-fixture";
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
@@ -31,7 +32,7 @@ try {
   assert.throws(() => scheduleMonitorFollowUp(9999999, 1, false, "missing"));
 
   const id = project();
-  const healthy = store.createJob(id)!; store.insertDataItem(healthy.id, { name: "one" }); store.finishJob(healthy.id, "succeeded");
+  const healthy = store.createJob(id)!; sample(healthy.id, { name: "one" }); store.finishJob(healthy.id, "succeeded");
   observeMonitorProject(id, now);
   assert.equal(monitorRow(id)!.due_at, null, "A healthy workspace never queues an LLM check");
   runtime.monitor.notify = projectId => queueMonitorEvent(projectId, now);

@@ -8,6 +8,7 @@ import { cancelExecution, pauseExecution, resumeExecution, crawlEnvironment, ens
 import { store } from "./store";
 import { harnessLimits } from "./settings";
 import { runtime } from "./runtime";
+import { executionPanel, executionRange } from "./monitoring";
 import { parseDiagnostics } from "./diagnostics";
 import { modelSearch } from "./model-search";
 import { vendorCatalogInfo } from "./vendor-catalog";
@@ -72,15 +73,16 @@ export function createWebuseTools(projectId: number, directory: string, limits =
   const projectSettings = (project: { name: string; cron: string; crawlCommand: string; nextExecutionAt: string }) => ({
     name: project.name, cron: project.cron, timezone: "UTC", crawlCommand: project.crawlCommand, nextExecutionAt: project.nextExecutionAt,
   });
-  function inspectExecution(id: number) {
+  async function inspectExecution(id: number, signal?: AbortSignal) {
     const job = store.getJob(id);
     if (!job || job.projectId !== projectId) throw new Error("Execution not found in this project.");
     const page = store.readLogs(id, { limit: 30 });
-    const result = { id, status: job.status, workspacePath: job.metadata.workspacePath, items: job.items, diagnostics: parseDiagnostics(job.metadata.diagnostics), truncated: page.hasMore || (page.retainedFrom ?? 1) > 1 || page.logs.some(log => log.message.length > 1000), logs: page.logs.map(log => ({ stream: log.stream, message: String(log.message).slice(0, 1000) })), records: store.listDataItems(id, 5).map(row => row.item) };
+    const metrics = await executionPanel(job, "progress", executionRange(job), signal).catch(() => ({ message: "Prometheus is unavailable." }));
+    const result = { metrics, id, status: job.status, workspacePath: job.metadata.workspacePath, sampleCount: job.sampleCount, diagnostics: parseDiagnostics(job.metadata.diagnostics), truncated: page.hasMore || (page.retainedFrom ?? 1) > 1 || page.logs.some(log => log.message.length > 1000), logs: page.logs.map(log => ({ stream: log.stream, message: String(log.message).slice(0, 1000) })), samples: store.listSamples(id, 5).map(row => row.item) };
     // Preserve valid JSON and diagnostic evidence when logs or records are large.
     while (JSON.stringify(result).length > MAX_OUTPUT) {
       result.truncated = true;
-      if (result.records.length) result.records.pop();
+      if (result.samples.length) result.samples.pop();
       else if (result.logs.length) result.logs.shift();
       else if (result.diagnostics?.samples.length) { result.diagnostics.samples.pop(); result.diagnostics.omittedSamples++; }
       else break;
@@ -100,7 +102,7 @@ export function createWebuseTools(projectId: number, directory: string, limits =
           framework = { error: `Could not discover the configured Webuse installation: ${error instanceof Error ? error.message : String(error)}` };
         }
       }
-      const execution = { command: project.crawlCommand || "Default Webuse crawl", output: "Write JSONL to WEBUSE_OUTPUT_PATH", sampleLimit: "Custom commands must honor WEBUSE_MAX_REQUESTS; only the 60-second timeout is enforced externally." };
+      const execution = { command: project.crawlCommand || "Default Webuse crawl", output: "Save output files under WEBUSE_DATA_DIR and POST bounded previews to WEBUSE_PREVIEW_URL with WEBUSE_PREVIEW_TOKEN", sampleLimit: "Custom commands must honor WEBUSE_MAX_REQUESTS; only the 60-second timeout is enforced externally." };
       return textResult({ projectId, directory, settings: projectSettings(project), crawl: execution, files: project.files.map(file => file.path), omittedFromEditor: project.omitted, skill: skillPath, skills: { crawlers: skillPath, scrapyMigration: migrationSkillPath }, python: pythonCommand(), framework, providerCatalog: vendorCatalogInfo(), execution: "Trusted local filesystem and subprocess access, not a sandbox", limits: { toolCallsPerTurn: limits.maxToolCalls || null, turnSeconds: limits.turnTimeoutSeconds || null, unlimited: "null means no turn limit; configured limits stop after the current tool finishes", pythonSeconds: 30, browserSeconds: 60, sampleSeconds: 60, sampleRequests: 10, samplesPerTurn: 3 }, capabilities: [...(modelSearch(model, baseUrl) ? [`Provider-side web search (${modelSearch(model, baseUrl)})`] : []), "Scrapy code conversion with the bundled migration skill", "native filesystem tools", "shell execution", "HTTP inspection via curl_cffi", "browser_fetch via brimp/WebKit (installation: framework.browser)", "persistent Python execution", "Webuse sample crawls", "project settings: cron, crawlCommand", "start, stop, pause and resume full executions", "execution logs and records"], unavailable: ["project rename during an assistant turn (use Project Settings)", ...(!modelSearch(model, baseUrl) ? ["web search"] : []), "cloud deployment", "managed proxies", "hosted browsers", "CAPTCHA solving", "hosted extraction API"] });
     } }),
     defineTool({ name: "update_project_settings", label: "Update project settings", description: "Update this project's UTC five-field cron schedule, or crawl command. Omitted fields stay unchanged. Empty cron disables future scheduled runs; empty crawlCommand restores the default Webuse command. Writes these settings to webuse.yaml and leaves existing executions running. Rename the project in Project Settings after the turn; its workspace path stays unchanged.", parameters: Type.Object({
@@ -140,7 +142,7 @@ export function createWebuseTools(projectId: number, directory: string, limits =
     defineTool({ name: "list_executions", label: "List executions", description: "List the latest executions for this project, including IDs needed to stop, pause, resume, or inspect a crawl.", parameters: Type.Object({ limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50 })) }), async execute(_id, args) {
       const limit = args.limit ?? 10;
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) throw new Error("Limit must be between 1 and 50.");
-      return textResult({ executions: store.listJobs(projectId, limit).map(job => ({ id: job.id, status: job.status, items: job.items, startedAt: job.startedAt, finishedAt: job.finishedAt, sample: !!job.metadata.assistantSample })) });
+      return textResult({ executions: store.listJobs(projectId, limit).map(job => ({ id: job.id, status: job.status, sampleCount: job.sampleCount, startedAt: job.startedAt, finishedAt: job.finishedAt, sample: !!job.metadata.assistantSample })) });
     } }),
     defineTool({ name: "fetch_page", label: "Inspect page", description: "Fetch an HTTP(S) page with curl_cffi and return status, final URL, and bounded HTML. No JavaScript rendering.", parameters: Type.Object({ url: Type.String() }), async execute(_id, args, signal) {
       const url = new URL(args.url);
@@ -163,7 +165,7 @@ export function createWebuseTools(projectId: number, directory: string, limits =
       if (result.stopped || result.exitCode !== 0) throw new Error(result.output || "Python stopped or failed.");
       return textResult(result);
     } }),
-    defineTool({ name: "run_crawl", label: "Sample crawl", description: "Run the project's configured command or default Webuse crawl and inspect status, response diagnostics, logs, and sample records. 60 seconds including queue time. Webuse enforces up to 10 requests; custom commands must honor WEBUSE_MAX_REQUESTS themselves and write JSONL to WEBUSE_OUTPUT_PATH.", parameters: Type.Object({ maxRequests: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })) }), async execute(_id, args, signal) {
+    defineTool({ name: "run_crawl", label: "Sample crawl", description: "Run the project's configured command or default Webuse crawl and inspect status, response diagnostics, logs, and sample records. 60 seconds including queue time. Webuse enforces up to 10 requests; custom commands must honor WEBUSE_MAX_REQUESTS themselves and save files under WEBUSE_DATA_DIR and optionally POST previews to WEBUSE_PREVIEW_URL.", parameters: Type.Object({ maxRequests: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })) }), async execute(_id, args, signal) {
       signal?.throwIfAborted();
       if (++samples > 3) throw new Error("Sample crawl limit reached for this turn.");
       const job = store.createJob(projectId, { assistantSample: { maxRequests: args.maxRequests ?? 3, deadline: Date.now() + 60_000 } });
@@ -175,11 +177,11 @@ export function createWebuseTools(projectId: number, directory: string, limits =
       ensureOrchestrator();
       try {
         while (["queued", "running"].includes(store.getJob(job.id)?.status ?? "")) await delay(100);
-        return textResult(inspectExecution(job.id));
+        return textResult(await inspectExecution(job.id, signal));
       } finally { clearTimeout(timeout); signal?.removeEventListener("abort", stop); }
     } }),
-    defineTool({ name: "inspect_execution", label: "Inspect execution", description: "Read execution status, response diagnoses with evidence and suggested next steps, recent logs, and sample output records. Null diagnostics means unavailable, not unblocked; findings are advisory.", parameters: Type.Object({ executionId: Type.Integer({ minimum: 1 }) }), async execute(_id, args) {
-      return textResult(inspectExecution(args.executionId));
+    defineTool({ name: "inspect_execution", label: "Inspect execution", description: "Read execution status, Prometheus counters, response diagnoses with evidence and suggested next steps, recent logs, and sample output records. Null diagnostics means unavailable, not unblocked; findings are advisory.", parameters: Type.Object({ executionId: Type.Integer({ minimum: 1 }) }), async execute(_id, args, signal) {
+      return textResult(await inspectExecution(args.executionId, signal));
     } }),
   ];
 }

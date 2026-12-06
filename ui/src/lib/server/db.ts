@@ -1,8 +1,11 @@
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import { runtime } from "./runtime";
+import { readGlobalConfig, updateGlobalConfig } from "./global-config";
+import { migrateExecutionData } from "./migrate-data";
+import { migrateExecutionState } from "./migrate-executions";
 import { migrateLogs } from "./migrate-logs";
 import { projectDirectory } from "./workspace";
 
@@ -34,6 +37,12 @@ sqlite.exec(`
     panel_layout text
   );
 
+  CREATE TABLE IF NOT EXISTS project_explorer_layout (
+    project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+    expanded_folders TEXT NOT NULL DEFAULT '[]',
+    sidebar_open INTEGER NOT NULL DEFAULT 1
+  );
+
   CREATE TABLE IF NOT EXISTS jobs (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
     project_id integer NOT NULL REFERENCES projects(id),
@@ -49,15 +58,15 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs (status);
   CREATE INDEX IF NOT EXISTS jobs_created_at_idx ON jobs (created_at);
 
-  CREATE TABLE IF NOT EXISTS data_items (
-    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-    job_id integer NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-    url text,
-    item text NOT NULL,
-    created_at integer NOT NULL
+  CREATE TABLE IF NOT EXISTS execution_samples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    sample_id TEXT NOT NULL,
+    spider TEXT NOT NULL,
+    item TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    UNIQUE(job_id, sample_id)
   );
-  CREATE INDEX IF NOT EXISTS data_items_job_id_idx ON data_items (job_id);
-  CREATE INDEX IF NOT EXISTS data_items_created_at_idx ON data_items (created_at);
 
   CREATE TABLE IF NOT EXISTS settings (
     key text PRIMARY KEY NOT NULL,
@@ -108,3 +117,11 @@ sqlite.exec(`
 // Migrate before workers or API readers start. During a development reload,
 // active writers must finish before their files can be replaced.
 if (!runtime.logWriters.size && !runtime.orchestrator.running.size) migrateLogs(sqlite, projectDirectory);
+
+if (!runtime.orchestrator.running.size) {
+  const legacyPath = readGlobalConfig().runtime?.work_directory;
+  const legacyRoot = resolve(legacyPath || process.env.WEBUSE_WORK_DIR || (existsSync("./executions") ? "./executions" : resolve(dirname(databasePath), "executions")));
+  migrateExecutionData(sqlite, projectDirectory, legacyRoot);
+  migrateExecutionState(sqlite, projectDirectory, legacyRoot);
+  if (legacyPath !== undefined) updateGlobalConfig({ runtime: { work_directory: undefined } });
+}

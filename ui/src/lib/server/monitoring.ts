@@ -11,7 +11,7 @@ export async function monitoringConnection(): Promise<MonitoringConnection> {
   } catch { return { prometheusUrl: "", source: "configuration", error: "Cannot read monitoring configuration. Check ~/.webuse/config.yaml." }; }
 }
 
-type PromResult = { error?: string; warnings?: string[]; data?: { resultType: string; result: { metric: Record<string, string>; value?: [number, string]; values?: [number, string][] }[] } };
+export type PromResult = { error?: string; warnings?: string[]; data?: { resultType: string; result: { metric: Record<string, string>; value?: [number, string]; values?: [number, string][] }[] } };
 type Query = { query: string; start?: number; end?: number; step?: number; time?: number };
 export async function testMonitoringConnection(signal?: AbortSignal) {
   const connection = await monitoringConnection();
@@ -41,7 +41,6 @@ export function normalizeSeries(result: PromResult, name: string, unit: string):
 }
 
 type Job = NonNullable<ReturnType<typeof store.getJob>>;
-function summary(job: Job) { return job.metadata.monitoring as { totals?: Record<string, number>; spiders?: string[]; lastActivity?: number } | undefined; }
 
 export async function executionPanel(job: Job, panel: PanelId, range: ReturnType<typeof executionRange>, signal?: AbortSignal): Promise<PanelData> {
   const base: PanelData = { series: [], fetchedAt: Date.now() };
@@ -54,13 +53,13 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
   const add = (name: string, query: string, unit = "", instant = false) => definitions.push({ name, query, unit, instant });
 
   if (panel === "quality") {
-    const samples = store.listDataItems(job.id, 100).map(row => row.item as Record<string, unknown>);
+    const samples = store.listSamples(job.id, 100).map(row => row.item as Record<string, unknown>);
     const fields = [...new Set(samples.flatMap(item => Object.keys(item)))].slice(0, 30);
     const duplicates = samples.length - new Set(samples.map(item => JSON.stringify(Object.keys(item).sort().map(key => [key, item[key]])))).size;
     return { ...base, stats: [{ label: "Sampled items", value: samples.length }, { label: "Exact duplicates in sample", value: duplicates }], columns: ["Field", "Present", "Missing / empty"], rows: fields.map(field => {
       const present = samples.filter(item => item[field] !== null && item[field] !== undefined && item[field] !== "").length;
       return [field, present, samples.length - present];
-    }), message: samples.length ? "Completeness of the first 100 saved items. Missing values are not necessarily schema violations." : "No saved items to inspect yet." };
+    }), message: samples.length ? "Completeness of the bounded preview only; samples are not representative of all output." : "No preview provided yet." };
   }
   if (panel === "errors") {
     const page = store.readLogs(job.id, { start: range.start * 1000, end: range.end * 1000 });
@@ -68,9 +67,8 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
   }
   if (panel === "llm") return { ...base, message: "Crawler LLM usage is not instrumented yet. Harness conversation usage is separate from this execution." };
   if (panel === "insights") {
-    const totals = summary(job)?.totals;
     const diagnostics = parseDiagnostics(job.metadata.diagnostics);
-    const findings = [job.status === "failed" ? "Execution failed. Inspect the logs and exit details." : "", totals?.request_finished && !job.items ? "Requests completed but no items were saved. Check selectors and pipelines." : "", totals?.item_dropped ? `${totals.item_dropped} items were dropped by pipelines.` : ""].filter(Boolean);
+    const findings = job.status === "failed" ? ["Execution failed. Inspect the logs and exit details."] : [];
     const rows = diagnostics?.samples.map(sample => [sample.category.replaceAll("_", " "), sample.confidence, `${sample.spider}: ${sample.url}\nFinal URL: ${sample.finalUrl}\n${sample.evidence.join(" ")}${sample.bodyExcerpt ? `\nMatched text: ${sample.bodyExcerpt}` : ""}${Object.keys(sample.headers).length ? `\n${JSON.stringify(sample.headers)}` : ""}`, sample.recommendation]) || [];
     rows.push(...findings.map(value => ["Observation", "", value, ""]));
     return { ...base, columns: ["Finding", "Confidence", "Evidence", "Suggested next step"], rows,
@@ -78,17 +76,14 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
       message: `Rule-based observations for the whole execution; no model calls. ${diagnostics ? `${diagnostics.omittedSamples} additional response samples omitted. No detected signal does not establish successful access or data quality.` : "Response diagnostics are unavailable for this execution."}` };
   }
   if (panel === "progress") {
-    add("Requests completed", total("request_finished_total"), "", true);
+    const retained = (name: string) => `sum(max_over_time(${metric(name)}[${Math.max(20, Math.ceil(range.end - job.startedAtMs / 1000) + 10)}s]))`;
+    add("Requests completed", retained("request_finished_total"), "", true);
+    add("Items processed", retained("item_processed_total"), "", true);
+    add("Request errors", retained("request_error_total"), "", true);
     add("Queued", total("state_queue_size"), "", true);
     add("In flight", total("request_in_flight"), "", true);
     add("Last activity", `max(${metric("last_activity")})`, "timestamp", true);
-    const snapshot = summary(job);
-    if (job.finishedAtMs && snapshot?.totals) return { ...base, stats: [
-      { label: "Requests completed", value: snapshot.totals.request_finished ?? null },
-      { label: "Items saved", value: job.items },
-      { label: "Request errors", value: snapshot.totals.request_error ?? null },
-      { label: "Last activity", value: snapshot.lastActivity ? new Date(snapshot.lastActivity).toISOString() : null },
-    ], message: `Final recorded counts. Spiders: ${snapshot.spiders?.join(", ") || "unavailable"}.` };
+
   }
   if (panel === "throughput") {
     add("Requests", rate("request_finished_total"), "/s");
@@ -109,7 +104,7 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
     add("Download", rate("downloaded_bytes_total"), "bytes/s");
   }
   const connection = await monitoringConnection();
-  if (!connection.prometheusUrl) return { ...base, ...(panel === "progress" ? { stats: [{ label: "Items saved", value: job.items }] } : {}), message: connection.error || "Prometheus is not configured. Open Settings → Monitoring." };
+  if (!connection.prometheusUrl) return { ...base, message: connection.error || "Prometheus is not configured. Open Settings → Monitoring." };
   const queries: Query[] = definitions.map(def => def.instant ? { query: def.query, time: range.end } : { query: def.query, ...range });
   const results = await pythonJson<PromResult[]>("webuse.monitoring", { url: connection.prometheusUrl, queries }, signal);
   const errors = results.map(result => result.error).filter((error): error is string => !!error);
@@ -117,7 +112,6 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
   const series = results.flatMap((result, index) => normalizeSeries(result, definitions[index].name, definitions[index].unit));
   if (panel === "progress") return { ...base, warnings, stats: [
     ...definitions.map((def, i) => { const value = normalizeSeries(results[i] || {}, def.name, def.unit)[0]?.values.at(-1)?.[1] ?? null; return { label: def.name, value: def.unit === "timestamp" && value !== null ? new Date(value * 1000).toISOString() : value }; }),
-    { label: "Items saved", value: job.items },
-  ], message: "Live counts from the execution's telemetry; items saved comes from SQLite." };
+  ], message: "Execution counters from Prometheus. Missing or expired measurements are unavailable." };
   return { ...base, series, warnings, message: series.some(item => item.values.some(([, value]) => value !== null)) ? undefined : "No telemetry in this interval. This may be an older or uninstrumented execution, expired history, or too few scrapes for a rate." };
 }

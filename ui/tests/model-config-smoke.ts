@@ -8,7 +8,7 @@ import { clearModelCache, modelStatus, resolvedLlm, settingsPayload } from "../s
 if (process.platform !== "win32") {
   const originalSettings = getSettings();
   const originalEnvironment = { ...process.env };
-  const directory = join(process.env.WEBUSE_WORK_DIR!, "config-fixture");
+  const directory = join(process.env.WEBUSE_TEST_DIR!, "config-fixture");
   mkdirSync(directory, { recursive: true });
   const userConfig = join(directory, "user.yaml");
   const executable = join(directory, "config-python");

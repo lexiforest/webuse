@@ -26,7 +26,7 @@ try {
   runtime.orchestrator.stopping = true;
   runtime.monitor.stopping = true;
   saveSettings({
-    runtime: { concurrency: "2", workDirectory: directory },
+    runtime: { concurrency: "2" },
     llm: { apiKey: "PRIVATE_SETTINGS_KEY", baseUrl: "https://model.invalid/v1?token=PRIVATE_URL_KEY", model: "first", contextWindow: "32000", maxOutputTokens: "4096" },
     harness: { globalAgentsMd: "Keep these instructions", maxToolCalls: "15", turnTimeoutSeconds: "60" },
     monitoring: { prometheusUrl: "http://metrics.invalid:9090" },
@@ -43,11 +43,11 @@ try {
   assert.equal(savedSettings().runtime.concurrency, "3");
   assert.equal(savedSettings().llm.apiKey, "PRIVATE_SETTINGS_KEY");
   assert.equal(savedSettings().harness.globalAgentsMd, "Keep these instructions");
-  assert.equal(savedSettings().runtime.workDirectory, directory);
+  assert.equal("workDirectory" in savedSettings().runtime, false);
   assert.ok(!JSON.stringify(changed).includes("PRIVATE_SETTINGS_KEY"));
   const before = getSettings(), beforeMonitor = monitorConfig();
   for (const patch of [
-    {}, { runtime: {} }, { runtime: { databasePath: "/elsewhere" } }, { runtime: { concurrency: 0 } },
+    {}, { runtime: {} }, { runtime: { workDirectory: directory } }, { runtime: { databasePath: "/elsewhere" } }, { runtime: { concurrency: 0 } },
     { runtime: { concurrency: "three" } }, { llm: { apiKey: "do not store" } },
     { llm: { baseUrl: "file:///tmp/model" }, monitor: { enabled: false } },
     { llm: { baseUrl: "https://user:secret@model.invalid" } },

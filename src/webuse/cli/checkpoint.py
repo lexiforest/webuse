@@ -7,6 +7,7 @@ import sqlite3
 from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
+from ..execution import execution_id
 
 
 class ExecutionCheckpoint:
@@ -19,6 +20,7 @@ class ExecutionCheckpoint:
         self.expected = None
         self.value = {
             "spiders": names,
+            "execution_id": execution_id(),
             "completed": [],
             "ready": False,
             "failed": False,

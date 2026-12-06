@@ -119,7 +119,7 @@ def test_launch_uses_installed_python_and_writable_data(fake_server, tmp_path):
     assert env["PORT"] == env["NITRO_PORT"] == "2951"
     assert env["HOST"] == env["NITRO_HOST"] == "127.0.0.1"
     assert Path(env["WEBUSE_DB_PATH"]) == tmp_path / "user data" / "webuse.db"
-    assert Path(env["WEBUSE_WORK_DIR"]) == tmp_path / "user data" / "executions"
+    assert "WEBUSE_WORK_DIR" not in env
     assert Path(env["WEBUSE_WORKSPACE_DIR"]) == Path.home() / "webuse-projects"
     assert fake_server["cwd"] == tmp_path / "user data"
     assert fake_server["url"] == "http://127.0.0.1:2951/"

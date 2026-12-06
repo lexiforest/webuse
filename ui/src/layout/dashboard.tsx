@@ -1,7 +1,8 @@
+import { Button } from "~/components/ui/button";
 import { A, useLocation } from "@solidjs/router";
 import ProjectNavigation from "~/components/ProjectNavigation";
 import ModelIndicator from "~/components/ModelIndicator";
-import TelemetryConsent from "~/components/TelemetryConsent";
+import UsageTelemetry from "~/components/UsageTelemetry";
 import { For, Show, type ParentProps } from "solid-js";
 import { useSidebar } from "~/components/SidebarProvider";
 import { AiFillCloud, AiFillGithub } from "solid-icons/ai";
@@ -95,9 +96,8 @@ export default function Dashboard(props: ParentProps) {
           </ul>
         </nav>
         <div class={`mt-auto flex shrink-0 pb-4 pt-4 ${collapsed() ? "justify-center" : ""}`}>
-          <button
+          <Button size="icon" variant="secondary"
             aria-label={collapsed() ? "Expand navigation" : "Collapse navigation"}
-            class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded border border-gray-700 bg-gray-900 text-gray-300 transition-colors hover:bg-gray-700 hover:text-white"
             type="button"
             onClick={toggleCollapsed}
           >
@@ -106,7 +106,7 @@ export default function Dashboard(props: ParentProps) {
             ) : (
               <FiChevronsLeft size={15} stroke-width={2} aria-hidden="true" />
             )}
-          </button>
+          </Button>
         </div>
         <div class={`flex shrink-0 flex-col gap-2 border-t border-gray-700 pt-4 text-sm text-gray-500 ${collapsed() ? "items-center" : ""}`}>
           <div class="flex items-center gap-2">
@@ -130,10 +130,10 @@ export default function Dashboard(props: ParentProps) {
         </div>
       </aside>
 
-      <main class="min-h-0 min-w-0 flex-grow overflow-auto">
-        <div class="flex h-full min-h-full w-full flex-col bg-gray-800 px-3">
+      <main class="min-h-0 min-w-0 flex-grow overflow-auto bg-gray-800">
+        <div class="flex h-full min-h-full w-full flex-col px-3">
           <div class="fixed right-3 top-3 z-40 hidden max-w-48 md:block"><ModelIndicator /></div>
-          <TelemetryConsent />
+          <UsageTelemetry />
           {props.children}
         </div>
       </main>

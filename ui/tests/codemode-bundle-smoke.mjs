@@ -53,7 +53,7 @@ try {
   const base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [join(root, "app/server/index.mjs")], {
     cwd: root,
-    env: { ...process.env, NODE_PATH: "", HOST: "127.0.0.1", PORT: String(port), NITRO_HOST: "127.0.0.1", NITRO_PORT: String(port), WEBUSE_DB_PATH: join(root, "test.sqlite"), WEBUSE_CONFIG_PATH: join(root, "config.yaml"), WEBUSE_TELEMETRY: "0", WEBUSE_WORK_DIR: join(root, "executions"), WEBUSE_WORKSPACE_DIR: join(root, "projects") },
+    env: { ...process.env, NODE_PATH: "", HOST: "127.0.0.1", PORT: String(port), NITRO_HOST: "127.0.0.1", NITRO_PORT: String(port), WEBUSE_DB_PATH: join(root, "test.sqlite"), WEBUSE_CONFIG_PATH: join(root, "config.yaml"), WEBUSE_TELEMETRY: "0", WEBUSE_WORKSPACE_DIR: join(root, "projects") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   childExit = once(child, "exit");

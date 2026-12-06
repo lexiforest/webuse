@@ -1,13 +1,11 @@
 """Opt-in execution telemetry for crawlers launched by the local control plane."""
 
-import json
 import os
 import socket
 import sys
 import threading
 import time
 from contextlib import contextmanager
-from pathlib import Path
 
 from .adapter import Metrics
 from .client import Client
@@ -17,7 +15,6 @@ from ..signals import SignalBus
 class ExecutionClient(Client):
     def __init__(self):
         super().__init__()
-        self.totals = {}
         self.last_activity = time.time()
 
     def _send(self, line):
@@ -27,7 +24,6 @@ class ExecutionClient(Client):
             pass  # An unavailable metrics receiver must not fail a crawl.
 
     def counter(self, bucket, value=1, tags=None):
-        self.totals[bucket] = self.totals.get(bucket, 0) + value
         self.last_activity = time.time()
         super().counter(bucket, value, tags)
 
@@ -45,13 +41,14 @@ def execution_metrics(spider, name):
             raise ValueError("Invalid StatsD port")
         client.init(host, port, "webuse")
     except (OSError, ValueError):
-        # Keep final counts available even when UDP setup fails.
+        # An invalid receiver must not prevent the crawl.
         client.init("127.0.0.1", 8125, "webuse")
     tags = {
         "webuse_instance": os.environ.get("WEBUSE_METRICS_INSTANCE", "local"),
         "project_id": os.environ.get("WEBUSE_PROJECT_ID", ""),
         "execution_id": os.environ.get("WEBUSE_EXECUTION_ID", ""),
         "spider": name,
+        "sample": os.environ.get("WEBUSE_SAMPLE", "false"),
     }
     original = spider.signals
     signals = original or SignalBus()
@@ -106,19 +103,3 @@ def execution_metrics(spider, name):
                 if getattr(handler, "__self__", None) is adapter:
                     signals.disconnect(key, handler)
         spider.signals = original
-        path = os.environ.get("WEBUSE_METRICS_SUMMARY_PATH")
-        if path:
-            try:
-                destination = Path(path)
-                saved = (
-                    json.loads(destination.read_text())
-                    if destination.exists()
-                    else {"spiders": [], "totals": {}}
-                )
-                saved["spiders"].append(name)
-                for metric, count in client.totals.items():
-                    saved["totals"][metric] = saved["totals"].get(metric, 0) + count
-                saved["lastActivity"] = client.last_activity * 1000
-                destination.write_text(json.dumps(saved))
-            except (OSError, ValueError, TypeError):
-                pass

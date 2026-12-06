@@ -233,7 +233,6 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
             env.update(
                 WEBUSE_PYTHON_COMMAND=sys.executable,
                 WEBUSE_DB_PATH=str(directory / "state/webuse.db"),
-                WEBUSE_WORK_DIR=str(directory / "executions"),
                 WEBUSE_WORKSPACE_DIR=str(directory / "workspaces"),
                 WEBUSE_CONFIG_PATH=str(directory / "config.yaml"),
                 PORT=str(port),

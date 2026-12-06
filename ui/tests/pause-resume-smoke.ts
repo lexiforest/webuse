@@ -15,6 +15,10 @@ process.env.WEBUSE_PYTHON_COMMAND = python;
 const source = `from pathlib import Path
 from time import sleep
 from webuse import Spider
+from pydantic import BaseModel
+
+class Item(BaseModel):
+    url: str
 from webuse.http import Response
 
 class Client:
@@ -25,6 +29,8 @@ class Client:
         return Response(url=url, status_code=200, content=b'<h1>ok</h1>')
 
 class Books(Spider):
+    item_model = Item
+    pipelines = [{"type": "jsonl"}]
     concurrency = 1
     start_urls = ['https://example.com/' + str(i) for i in range(3)]
     def parse(self, response):
@@ -65,14 +71,15 @@ try {
   assert.equal(paused.execution.status, "paused");
   assert.equal(runtime.orchestrator.active.has(id!), false);
   assert.equal(runtime.orchestrator.running.has(id!), false);
-  assert.equal(store.getJob(id!)!.items, 2, "Completed spider and first item are retained");
+  const records = () => readFileSync(join(project.workspacePath, "data", String(id), "items.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+  assert.equal(records().length, 2, "Completed spider and first item are retained");
   assert.throws(() => store.createJob(project.id), /paused execution/);
   const db = new DatabaseSync(join(project.workspacePath, "state/request.sqlite"), { readOnly: true });
   try {
     const states = db.prepare("SELECT status FROM requests WHERE namespace='books' ORDER BY rowid").all().map(row => row.status);
     assert.deepEqual(states, ["succeeded", "in_flight", "enqueued"]);
   } finally { db.close(); }
-  const manifest = JSON.parse(readFileSync(join(process.env.WEBUSE_WORK_DIR!, String(id), "checkpoint.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(project.workspacePath, ".webuse", "executions", String(id), "checkpoint.json"), "utf8"));
   assert.deepEqual(manifest.completed, ["first"]);
   assert.equal(manifest.current, "books");
   writeFileSync(join(project.workspacePath, "release"), "resume");
@@ -80,8 +87,8 @@ try {
   await waitFor(() => !["queued", "running"].includes(store.getJob(id!)!.status));
   assert.equal(store.getJob(id!)!.status, "succeeded", JSON.stringify(store.listLogs(id!)));
   assert.match(store.getJob(id!)!.command, /--resume/);
-  assert.equal(store.getJob(id!)!.items, 5, "Resume skips completed spiders, preserves records, and starts later spiders");
-  assert.deepEqual(store.listDataItems(id).map(row => (row.item as { url: string }).url), ["https://example.com/0", "https://example.com/0", "https://example.com/1", "https://example.com/2", "https://example.com/0"]);
+  assert.equal(records().length, 5, "Resume skips completed spiders, preserves records, and starts later spiders");
+  assert.deepEqual(records().map((row: { url: string }) => row.url), ["https://example.com/0", "https://example.com/0", "https://example.com/1", "https://example.com/2", "https://example.com/0"]);
   await assert.rejects(control("resume", id), /cannot resume/);
 
   store.updateProjectSettings(project.id, { crawlCommand: "node -e 'setInterval(() => {}, 1000)'" });

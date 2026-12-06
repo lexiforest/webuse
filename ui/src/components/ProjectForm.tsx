@@ -1,3 +1,4 @@
+import { defaultExplorerLayout, type ExplorerLayout } from "~/lib/explorer-layout";
 import { projectSettings } from "~/lib/project-settings";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { useBeforeLeave, useNavigate } from "@solidjs/router";
@@ -48,6 +49,7 @@ export type ProjectFormValue = {
   workspacePath?: string;
   workspaceDisplayPath?: string;
   omitted?: string[];
+  explorerLayout?: ExplorerLayout;
 };
 
 type ProjectFormProps = {
@@ -179,7 +181,6 @@ async function readError(response: Response, fallback: string) {
     .catch(() => fallback);
 }
 
-const projectActionClass = "h-8 min-w-24 px-3 !text-xs !leading-4 !font-medium";
 
 export default function ProjectForm(props: ProjectFormProps) {
   const navigate = useNavigate();
@@ -192,7 +193,28 @@ export default function ProjectForm(props: ProjectFormProps) {
   const [selectedPath, setSelectedPath] = createSignal(files()[0]?.path ?? omitted()[0] ?? "webuse.yaml");
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string>();
-  const [fileSidebarOpen, setFileSidebarOpen] = createSignal(true);
+  const [explorerLayout, setExplorerLayout] = createSignal(props.initialValue.explorerLayout ?? defaultExplorerLayout());
+  const fileSidebarOpen = () => explorerLayout().sidebarOpen;
+  const explorerProjectId = props.projectId;
+  let explorerSave = Promise.resolve();
+  const saveExplorerLayout = (next: ExplorerLayout) => {
+    setExplorerLayout(next);
+    if (!explorerProjectId) return;
+    // Serialize writes so rapid toggles cannot persist out of order. Keep the
+    // final request alive when switching projects or leaving the page.
+    explorerSave = explorerSave.then(async () => {
+      const response = await fetch(`/api/project-explorer?project_id=${explorerProjectId}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next), keepalive: true,
+      });
+      if (!response.ok) throw new Error(await readError(response, "Could not save file explorer layout."));
+    }).catch(err => { if (!disposed) setError(err instanceof Error ? err.message : String(err)); });
+  };
+  const setFileSidebarOpen = (value: boolean | ((current: boolean) => boolean)) => saveExplorerLayout({ ...explorerLayout(), sidebarOpen: typeof value === "function" ? value(fileSidebarOpen()) : value });
+  const setFolderOpen = (path: string, open: boolean) => {
+    const folders = new Set(explorerLayout().expandedFolders);
+    if (open) folders.add(path); else folders.delete(path);
+    saveExplorerLayout({ ...explorerLayout(), expandedFolders: [...folders] });
+  };
   const [expanded, setExpanded] = createSignal(false);
   const [harnessWidth, setHarnessWidth] = createSignal(352);
   const [resizingHarness, setResizingHarness] = createSignal(false);
@@ -776,7 +798,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   const renderTreeNode = (node: FileTreeNode): JSX.Element => {
     if (node.type === "folder") {
       return (
-        <Collapsible defaultOpen class="project-tree-folder">
+        <Collapsible open={explorerLayout().expandedFolders.includes(node.path)} onOpenChange={open => setFolderOpen(node.path, open)} class="project-tree-folder">
           <CollapsibleTrigger class="project-tree-folder-trigger">
             <FiChevronRight class="project-tree-chevron" size={14} stroke-width={2} aria-hidden="true" />
             <FiFolder size={14} stroke-width={2} aria-hidden="true" />
@@ -797,7 +819,7 @@ export default function ProjectForm(props: ProjectFormProps) {
         <FiFile size={14} stroke-width={2} aria-hidden="true" />
         <span>{node.name}</span>
         <Show when={!omitted().includes(node.path)} fallback={<span class="ml-auto text-xs text-gray-500">Read-only</span>}>
-          <Button variant="outline"
+          <Button variant="secondary"
             aria-label={`Rename ${node.path}`}
             class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
             size="icon"
@@ -896,7 +918,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 <TextFieldLabel>Project name</TextFieldLabel>
                 <TextFieldInput />
               </TextField>
-              <Button class={projectActionClass} variant="default" size="sm" type="submit" disabled={saving() || projectBusy()}>
+              <Button variant="primary" type="submit" disabled={saving() || projectBusy()}>
                 {saving() ? "Saving..." : props.submitLabel}
               </Button>
             </div>
@@ -906,7 +928,7 @@ export default function ProjectForm(props: ProjectFormProps) {
             <div class="flex min-h-0 flex-1 flex-col gap-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-2 text-sm text-gray-300">
-                  <Button variant="outline"
+                  <Button variant="secondary"
                     aria-label={fileSidebarOpen() ? "Collapse file sidebar" : "Expand file sidebar"}
                     size="icon"
                     type="button"
@@ -928,7 +950,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 </div>
                 <div class="ml-auto flex min-w-0 items-center gap-2">
                   <Show when={expanded()}><div class="min-w-0 max-w-48"><ModelIndicator /></div></Show>
-                  <Button variant="outline"
+                  <Button variant="secondary"
                     aria-label={expanded() ? "Collapse editor" : "Expand editor"}
                     size="icon"
                     type="button"
@@ -952,7 +974,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                     <div class="mb-2 flex items-center justify-between gap-2">
                       <span class="text-xs font-medium uppercase text-gray-500">Files</span>
                       <div class="flex shrink-0 items-center gap-1.5">
-                        <Button variant="outline"
+                        <Button variant="secondary"
                           aria-label="Add file"
                           size="icon"
                           type="button"
@@ -960,7 +982,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                         >
                           <FiPlus size={13} stroke-width={2} aria-hidden="true" />
                         </Button>
-                        <Button variant="outline"
+                        <Button variant="secondary"
                           aria-label="Collapse file sidebar"
                           size="icon"
                           type="button"
@@ -979,7 +1001,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 </Show>
 
                 <Show when={!fileSidebarOpen()}>
-                  <Button variant="outline"
+                  <Button variant="secondary"
                     aria-label="Expand file sidebar"
                     class="project-file-tree-rail"
                     size="icon"
@@ -1042,8 +1064,8 @@ export default function ProjectForm(props: ProjectFormProps) {
 
         <Show when={props.projectId && activeTab() === "files"}>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <Button class={projectActionClass} variant="outline" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void reloadWorkspace(true)}>Reload files</Button>
-            <Button class={projectActionClass} variant="default" type="button" size="sm" disabled={saving() || projectBusy()} onClick={() => void saveFiles()}>Save files</Button>
+            <Button variant="secondary" type="button" disabled={saving() || projectBusy()} onClick={() => void reloadWorkspace(true)}>Reload files</Button>
+            <Button variant="primary" type="button" disabled={saving() || projectBusy()} onClick={() => void saveFiles()}>Save files</Button>
           </div>
         </Show>
       </div>

@@ -7,7 +7,7 @@ import orchestratorPlugin from "../server/plugins/orchestrator";
 import { ensureOrchestrator } from "../src/lib/server/orchestrator";
 import { store } from "../src/lib/server/store";
 
-const root = process.env.WEBUSE_WORK_DIR!;
+const root = process.env.WEBUSE_TEST_DIR!;
 const executable = join(root, "runner");
 const descendant = `
   const fs = require('node:fs');

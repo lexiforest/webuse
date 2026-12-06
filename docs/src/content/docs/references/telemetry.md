@@ -3,9 +3,10 @@ title: Usage telemetry
 description: Optional product telemetry, consent controls, and the sender contract.
 ---
 
-Usage telemetry is off until you choose **Allow telemetry** in the first-run
-notice or Settings. Interactive CLI sessions offer the same choice; scripts
-never prompt. This preference is separate from the dashboard's crawler metrics.
+Usage telemetry is enabled by default when a receiving endpoint is configured.
+Existing opt-outs remain disabled. Use **Disable telemetry** in Settings or the
+CLI to opt out; commands never prompt. This preference is separate from the
+dashboard's crawler metrics.
 
 ```bash
 webuse telemetry status
@@ -61,7 +62,8 @@ export WEBUSE_TELEMETRY_ENDPOINT=https://telemetry.example.com/events
 webuse serve
 ```
 
-Until a valid endpoint and consent are present, nothing is collected or sent.
+Without a valid endpoint, nothing is collected or sent. A saved opt-out or
+`WEBUSE_TELEMETRY=0` disables collection and delivery.
 Endpoints must use HTTPS without URL credentials, query strings, or fragments.
 Redirects are not followed. The sender supplies no authentication credentials.
 

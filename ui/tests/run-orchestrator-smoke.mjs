@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { testShutdown } from "./shutdown-smoke.mjs";
 
 const prefix = `/tmp/webuse-node-smoke-${process.pid}`;
+const dataOutput = resolve("node_modules/.cache/webuse/execution-data-smoke.mjs");
 const logOutput = resolve("node_modules/.cache/webuse/execution-logs-smoke.mjs");
 const migrationOutput = resolve("node_modules/.cache/webuse/migrate-logs-smoke.mjs");
 const statsOutput = resolve("node_modules/.cache/webuse/stats-smoke.mjs");
@@ -42,12 +43,21 @@ const highlightOutput = resolve(outputDir, "highlight-code-smoke.mjs");
 process.env.WEBUSE_CONFIG_PATH = `${prefix}-config.yaml`;
 process.env.WEBUSE_DB_PATH = `${prefix}.sqlite`;
 process.env.WEBUSE_TELEMETRY = "0";
-process.env.WEBUSE_WORK_DIR = `${prefix}-executions`;
+process.env.WEBUSE_TEST_DIR = `${prefix}-executions`;
+// Isolate the retired path used only for startup migration.
+process.env.WEBUSE_WORK_DIR = `${prefix}-legacy-executions`;
 process.env.WEBUSE_WORKSPACE_DIR = `${prefix}-workspaces`;
 process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "where" : "/usr/bin/false";
 
 await mkdir(outputDir, { recursive: true });
+await mkdir(process.env.WEBUSE_TEST_DIR, { recursive: true });
 try {
+  const stateOutput = resolve(outputDir, "execution-state-smoke.mjs");
+  await build({ entryPoints: ["tests/execution-state-smoke.ts"], outfile: stateOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  try { await import(`${stateOutput}?run=${Date.now()}`); }
+  finally { await rm(stateOutput, { force: true }); }
+  await build({ entryPoints: ["tests/execution-data-smoke.ts"], outfile: dataOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  await import(`${dataOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/paginated-list-smoke.ts"], outfile: paginationOutput, bundle: true, platform: "node", format: "esm", packages: "external", alias: { "solid-js": "solid-js/dist/solid.js" } });
   await import(`${paginationOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/stats-smoke.ts"], outfile: statsOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
@@ -129,6 +139,7 @@ try {
     rm(budgetOutput, { force: true }),
     rm(askUserOutput, { force: true }),
     rm(codemodeOutput, { force: true }),
+    rm(dataOutput, { force: true }),
     rm(logOutput, { force: true }),
     rm(migrationOutput, { force: true }),
     rm(statsOutput, { force: true }),

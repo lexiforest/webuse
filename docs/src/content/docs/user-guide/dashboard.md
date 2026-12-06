@@ -154,11 +154,14 @@ or other code. Omit it or leave it empty for the default Webuse runner. For exam
 on POSIX:
 
 ```yaml
-crawl_command: scrapy crawl books -o "$WEBUSE_OUTPUT_PATH"
+crawl_command: scrapy crawl books -o "$WEBUSE_DATA_DIR/books.jsonl"
 ```
 
-Commands run from the project workspace. Write JSONL to `WEBUSE_OUTPUT_PATH` for
-dashboard records; dependencies must already be installed. Harness samples pass
+Commands run from the project workspace. Write output files under `WEBUSE_DATA_DIR`
+(`PROJECT/data/<execution_id>/`) for listing and streaming download in **Data**.
+Files are never read into SQLite. Webuse crawls separately send a bounded preview
+(up to 100 items / 1 MiB); a missing preview does not mean empty output. Execution
+metrics stay in Prometheus. Dependencies must already be installed. Harness samples pass
 `WEBUSE_MAX_REQUESTS`, which custom code must enforce, and have a 60-second deadline.
 
 ## 4. Set a Schedule

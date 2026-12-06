@@ -46,10 +46,10 @@ export default function AssistantQuestionCard(props: {
         </div>
         <label class="mt-3 block text-sm" for={`${name}-answer`}>{props.question.options?.length ? "Your own answer or additional details" : "Your answer"}</label>
         <textarea id={`${name}-answer`} class="mt-1 w-full rounded border border-border bg-background p-2 text-sm" rows={3} maxLength={8000} value={text()} onInput={event => setText(event.currentTarget.value)} />
-        <Show when={option()}><button type="button" class="text-xs underline" onClick={() => setOption(undefined)}>Clear selection</button></Show>
+        <Show when={option()}><Button variant="secondary" type="button" onClick={() => setOption(undefined)}>Clear selection</Button></Show>
         <div class="mt-3 flex gap-2">
-          <Button type="button" size="sm" disabled={!option() && !text().trim()} onClick={() => void submit({ status: "answered", option: option(), text: text() })}>{submitting() ? "Sending…" : "Submit answer"}</Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => void submit({ status: "cancelled" })}>Skip question</Button>
+          <Button type="button" disabled={!option() && !text().trim()} onClick={() => void submit({ status: "answered", option: option(), text: text() })}>{submitting() ? "Sending…" : "Submit answer"}</Button>
+          <Button type="button" variant="secondary" onClick={() => void submit({ status: "cancelled" })}>Skip question</Button>
         </div>
       </fieldset>
       <Show when={error()}><p class="mt-2 text-sm text-amber-500" role="alert">{error()}</p></Show>

@@ -15,7 +15,8 @@ def isolated_spider_imports():
     # Each generated project owns its own top-level spiders package.
     def modules():
         return [
-            name for name in sys.modules
+            name
+            for name in sys.modules
             if name == "spiders" or name.startswith("spiders.")
         ]
 
@@ -30,7 +31,12 @@ def isolated_spider_imports():
 
 @pytest.mark.parametrize(
     "format_args,suffix",
-    [([], ".yaml"), (["--yaml"], ".yaml"), (["--toml"], ".toml"), (["--python-only"], None)],
+    [
+        ([], ".yaml"),
+        (["--yaml"], ".yaml"),
+        (["--toml"], ".toml"),
+        (["--python-only"], None),
+    ],
 )
 @pytest.mark.parametrize("asynchronous", [False, True])
 def test_gen_creates_registered_project_spider(
@@ -68,7 +74,7 @@ def test_gen_creates_registered_project_spider(
         assert load_config_file(config_path)["start_urls"] == ["https://example.com"]
         assert load_config_file(config_path)["pipelines"] == [
             {"class": "spiders.pages.CleanPipeline"},
-            {"type": "jsonl", "path": "output.jsonl"},
+            {"type": "jsonl", "path": "data/{execution_id}/pages.jsonl"},
         ]
     else:
         assert "config" not in payload
@@ -101,16 +107,26 @@ def test_gen_creates_registered_project_spider(
     )
     assert len(result.items) == 1
     assert result.items[0].model_dump() == {"title": "Home"}
-    assert json.loads((project / "output.jsonl").read_text()) == {"title": "Home"}
+    assert json.loads(next((project / "data").glob("*/pages.jsonl")).read_text()) == {
+        "title": "Home"
+    }
     if asynchronous:
         from webuse.engine import aio
 
         monkeypatch.setattr(aio, "AsyncClient", AsyncGeneratedPageClient)
         # The generated AsyncSpider runs through the ordinary crawl command.
-        assert cli.main(
-            ["crawl", str(project), "--spider", "pages", "--max-requests", "1"]
-        ) == 0
-        records = (project / "output.jsonl").read_text().splitlines()
+        assert (
+            cli.main(
+                ["crawl", str(project), "--spider", "pages", "--max-requests", "1"]
+            )
+            == 0
+        )
+        records = [
+            line
+            for path in (project / "data").glob("*/pages.jsonl")
+            for line in path.read_text().splitlines()
+        ]
+        assert len(list((project / "data").iterdir())) == 2
         assert len(records) == 2
         assert all(json.loads(record) == {"title": "Home"} for record in records)
 
@@ -178,7 +194,9 @@ def test_gen_supports_minimal_project_and_sanitizes_names(
 
     result = spider.run(client=Client(), max_requests=1)
     assert result.items[0].title == "processed"
-    records = (tmp_path / "output.jsonl").read_text().splitlines()
+    records = (
+        next((tmp_path / "data").glob("*/product_pages.jsonl")).read_text().splitlines()
+    )
     assert json.loads(records[0])["title"] == "processed"
 
 

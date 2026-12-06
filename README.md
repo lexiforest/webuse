@@ -99,7 +99,7 @@ pages:
 pipelines:
 - class: spiders.books.CleanPipeline
 - type: jsonl
-  path: output.jsonl
+  path: data/{execution_id}/books.jsonl
 ```
 
 `spiders/books.py` provides the item model, a cleanup pipeline you can customize,
@@ -127,8 +127,13 @@ class BooksSpider(webuse.Spider):
 Run a small crawl from `my_project/`:
 
 ```bash
-webuse crawl --spider books --max-requests 3 -o books.jsonl
+webuse crawl --spider books --max-requests 3
 ```
+
+The generated pipeline writes to `data/<execution_id>/books.jsonl`. Each new
+execution has its own directory; `--resume` reuses it. The dashboard lists these
+files for streaming download and stores only bounded preview samples. Execution
+metrics stay in Prometheus.
 
 Edit the generated files in `spiders/` to define what to follow and extract.
 You can write them yourself or use a coding agent with the

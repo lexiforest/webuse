@@ -9,8 +9,14 @@ const state = shared.__webuseTelemetry ??= initialState();
 
 export function telemetryStatus() {
   let consent: boolean | null = null;
-  let revision = "";
-  try { const value = readGlobalConfig().telemetry || {}; if (typeof value.enabled === "boolean") { consent = value.enabled; revision = String(value.revision || "configured"); } } catch { /* Missing or invalid consent means off. */ }
+  let allowed = false, revision = "";
+  try {
+    const config = readGlobalConfig();
+    const value = config.telemetry === undefined ? {} : config.telemetry;
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid telemetry configuration.");
+    if (!("enabled" in value)) { allowed = true; revision = "default"; }
+    else if (typeof value.enabled === "boolean") { consent = allowed = value.enabled; revision = String(value.revision || "configured"); }
+  } catch { /* Invalid configuration disables telemetry. */ }
   const forcedOff = process.env.WEBUSE_TELEMETRY === "0";
   let endpoint = "";
   try {
@@ -18,7 +24,7 @@ export function telemetryStatus() {
     if (url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash) endpoint = url.href;
   } catch { /* No valid receiver configured. */ }
   if (state.revision !== revision) { clear(); state.revision = revision; }
-  return { consent, forcedOff, endpoint, enabled: consent === true && !forcedOff && !!endpoint };
+  return { consent, forcedOff, endpoint, enabled: allowed && !forcedOff && !!endpoint };
 }
 
 function clear() {

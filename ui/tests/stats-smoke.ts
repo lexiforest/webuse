@@ -18,7 +18,7 @@ function job(projectId: number, status: ExecutionStatus, start: number | null, f
   return Number(result.lastInsertRowid);
 }
 function records(id: number, total: number, at: number) {
-  for (let i = 0; i < total; i++) sqlite.prepare("INSERT INTO data_items(job_id,item,created_at) VALUES(?,'{}',?)").run(id, at);
+  for (let i = 0; i < total; i++) sqlite.prepare("INSERT INTO execution_samples(job_id,sample_id,spider,item,created_at) VALUES(?,randomblob(16),'fixture','{}',?)").run(id, at);
 }
 try {
   const succeeded = job(first.id, "succeeded", now - 2 * hour, now - hour); records(succeeded, 2, now - hour);
@@ -45,17 +45,17 @@ try {
   runtime.projectSchedules.set(first.id, { cron: "0 * * * *", nextRunAt: now - hour });
 
   const data = statsOverview(base, now);
-  assert.deepEqual(data.summary, { succeeded: 3, failed: 1, cancelled: 1, completed: 5, failureRate: 0.25, records: 5 });
+  assert.deepEqual(data.summary, { succeeded: 3, failed: 1, cancelled: 1, completed: 5, failureRate: 0.25, records: null });
   assert.deepEqual(data.activity, { running: 2, queued: 1, pausing: 1, paused: 1 });
   assert.equal(data.projects.length, 1);
-  assert.equal(data.projects[0].records, 5);
+  assert.equal(data.projects[0].records, null);
   assert.equal(data.projects[0].nextRunAt, now - hour);
   assert.ok(data.projectOptions.some(project => project.id === second.id));
-  for (const key of ["succeeded", "failed", "cancelled", "records"] as const) assert.equal(data.buckets.reduce((sum, bucket) => sum + bucket[key], 0), data.summary[key]);
+  for (const key of ["succeeded", "failed", "cancelled"] as const) assert.equal(data.buckets.reduce((sum, bucket) => sum + bucket[key], 0), data.summary[key]);
   assert.ok(data.buckets.some(bucket => !bucket.records && !bucket.succeeded && !bucket.failed), "Zero-activity buckets are filled");
   assert.ok(data.attention.some(item => item.kind === "stalled" && item.executionId === stale));
   assert.ok(!data.attention.some(item => item.kind === "stalled" && item.executionId === active), "Recent records prevent a false stall warning");
-  assert.ok(data.attention.some(item => item.kind === "empty" && item.executionId === noOutput));
+  assert.ok(!data.attention.some(item => item.executionId === noOutput), "Missing preview does not prove empty output");
   assert.ok(data.attention.some(item => item.kind === "schedule"));
   assert.equal(data.attention.filter(item => item.kind === "monitor").length, 1);
   assert.ok(data.activeExecutions.some(item => item.id === active), "Current activity is not constrained by the history window");
@@ -63,20 +63,20 @@ try {
   assert.ok(!data.projects[0].latest?.sample);
 
   const included = statsOverview({ ...base, includeSamples: true }, now);
-  assert.equal(included.summary.failed, 2); assert.equal(included.summary.records, 9);
+  assert.equal(included.summary.failed, 2); assert.equal(included.summary.records, null);
   assert.equal(included.activity.running, 3);
   assert.equal(included.attention.filter(item => item.kind === "monitor").length, 2);
   assert.ok(included.activeExecutions.some(item => item.sample));
   const month = statsOverview({ ...base, range: "30d" }, now);
-  assert.equal(month.summary.succeeded, 4); assert.equal(month.summary.records, 8);
+  assert.equal(month.summary.succeeded, 4); assert.equal(month.summary.records, null);
   const today = statsOverview({ ...base, range: "24h" }, now);
   assert.equal(today.summary.succeeded, 2); assert.equal(today.bucketMs, hour);
   const otherData = statsOverview({ ...base, projectId: second.id }, now);
-  assert.equal(otherData.summary.records, 5); assert.equal(otherData.projects[0].avgDurationMs, null);
+  assert.equal(otherData.summary.records, null); assert.equal(otherData.projects[0].avgDurationMs, null);
   assert.equal(otherData.attention.length, 0);
   const emptyData = statsOverview({ ...base, projectId: empty.id }, now);
   assert.equal(emptyData.summary.failureRate, null); assert.equal(emptyData.projects[0].latest, null);
-  assert.ok(emptyData.buckets.every(bucket => bucket.records === 0));
+  assert.ok(emptyData.buckets.every(bucket => bucket.records === null));
 
   for (let i = 0; i < 60; i++) job(second.id, "failed", now - hour, now - 1);
   const capped = statsOverview({ ...base, projectId: second.id }, now);
@@ -84,9 +84,9 @@ try {
   assert.equal(capped.summary.completed, 61, "Summary aggregation is not truncated with the attention list");
   assert.deepEqual(statsFilters(new URLSearchParams()), { range: "7d", includeSamples: false, projectId: undefined, activePage: { page: 1, pageSize: 10 }, projectsPage: { page: 1, pageSize: 10 } });
   for (const query of ["range=forever", "project_id=NaN", "project_id=0", "include_samples=true", "active_page=0", "active_page_size=101", "projects_page=1.5", "projects_page_size=NaN"]) {
-    assert.equal(GET({ request: new Request(`http://localhost/api/stats?${query}`) } as APIEvent).status, 400);
+    assert.equal((await GET({ request: new Request(`http://localhost/api/stats?${query}`) } as APIEvent)).status, 400);
   }
-  assert.equal(GET({ request: new Request("http://localhost/api/stats?project_id=99999999") } as APIEvent).status, 404);
+  assert.equal((await GET({ request: new Request("http://localhost/api/stats?project_id=99999999") } as APIEvent)).status, 404);
   let requested = "";
   const fake: typeof fetch = async input => { requested = String(input); return Response.json(data); };
   assert.deepEqual(await loadStats(base, fake), JSON.parse(JSON.stringify(data)));

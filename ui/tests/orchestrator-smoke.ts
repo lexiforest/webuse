@@ -41,17 +41,18 @@ while (current?.status === "queued" || current?.status === "running") {
 }
 
 assert.equal(current?.status, "failed");
-assert.ok(current?.command.includes(`crawl ${project.workspacePath} -o `));
+assert.ok(current?.command.includes(`crawl ${project.workspacePath}`));
 assert.doesNotMatch(current?.command ?? "", /crawl .*webuse\.(yaml|yml|toml)/);
 assert.match(store.listLogs(execution!.id)[0].message as string, /webuse\.cli/);
 if (process.platform !== "win32") {
-  const directory = process.env.WEBUSE_WORK_DIR!;
+  const directory = process.env.WEBUSE_TEST_DIR!;
   await mkdir(directory, { recursive: true });
   const liveRunner = join(directory, "live-runner");
   await writeFile(liveRunner, `#!${process.execPath}
 const fs = require('node:fs');
 const value = fs.readFileSync('live.txt', 'utf8');
-fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify({ value }) + '\\n');
+if(process.argv.includes('-o')) throw new Error('Unexpected automatic output flag');
+fs.writeFileSync(require('node:path').join(process.env.WEBUSE_DATA_DIR, 'live.jsonl'), JSON.stringify({ value }) + '\\n');
 fs.writeFileSync('runtime.txt', 'written in workspace');
 fs.writeFileSync(process.env.WEBUSE_DIAGNOSTICS_PATH, JSON.stringify(${JSON.stringify(diagnosticsFixture)}));
 `, { mode: 0o755 });
@@ -68,7 +69,10 @@ fs.writeFileSync(process.env.WEBUSE_DIAGNOSTICS_PATH, JSON.stringify(${JSON.stri
     }
     assert.equal(store.getJob(live.id)!.status, "succeeded");
     assert.deepEqual(store.getJob(live.id)!.metadata.diagnostics, diagnosticsFixture, "Diagnostics must survive successful completion without changing status");
-    assert.deepEqual(store.listDataItems(live.id)[0].item, { value: "edited after enqueue" });
+    assert.deepEqual(JSON.parse(readFileSync(join(project.workspacePath, ".webuse", "executions", String(live.id), "diagnostics.json"), "utf8")), diagnosticsFixture);
+    assert.equal(store.getProject(project.id)!.files.some(file => file.path.startsWith(".webuse/executions/")), false, "Runtime state is excluded from the code explorer");
+    assert.equal(store.getJob(live.id)!.sampleCount, 0, "Output files must not be imported");
+    assert.deepEqual(JSON.parse(readFileSync(join(project.workspacePath, "data", String(live.id), "live.jsonl"), "utf8")), { value: "edited after enqueue" });
     assert.equal(readFileSync(join(project.workspacePath, "runtime.txt"), "utf8"), "written in workspace");
     assert.equal(existsSync(join(directory, String(live.id), "project")), false);
   } finally { process.env.WEBUSE_PYTHON_COMMAND = originalPython; }

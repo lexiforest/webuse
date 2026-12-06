@@ -28,11 +28,9 @@ stops with Ctrl+C. npm is not required. Use `--no-open`, `--port`, `--host`, and
 `--data-dir` as needed. The default bind address is `127.0.0.1`.
 
 Data defaults to `~/.webuse` (or `WEBUSE_UI_DATA_DIR`): `webuse.db`
-stores metadata, `workspaces/` stores working source, and `executions/`
-stores execution outputs. `WEBUSE_DB_PATH`, `WEBUSE_WORKSPACE_DIR`, and
-`WEBUSE_WORK_DIR` override these paths. The workspace root defaults to a
-`workspaces` directory beside the database. Crawlers use the launcher's active Python
-interpreter unless `WEBUSE_PYTHON_COMMAND` is set.
+stores metadata and UI preferences. Projects default to `~/webuse-projects`.
+`WEBUSE_DB_PATH` and `WEBUSE_WORKSPACE_DIR` override these paths. Crawlers use the
+launcher's active Python interpreter unless `WEBUSE_PYTHON_COMMAND` is set.
 
 ### Execution terminology
 
@@ -45,8 +43,10 @@ queue and history; **Run** remains the action that starts an execution.
 - Harness inspects stored results with `inspect_execution({ executionId })`.
 - Custom crawler commands receive `WEBUSE_EXECUTION_ID`.
 
-Execution output defaults to `executions/`; `WEBUSE_WORK_DIR` overrides this path.
-SQLite stores execution records.
+Each project stores checkpoints and diagnostics in `.webuse/executions/<id>/`,
+output in `data/<id>/`, and logs in `logs/<id>/`. SQLite stores execution metadata
+and bounded samples; execution statistics stay in Prometheus. Existing global
+execution state migrates into each project at server startup.
 
 ### Project conversations
 
@@ -96,9 +96,9 @@ Development, preview, and production start default to port 2951. Override the
 development port with `npm run dev -- --port 4000`; use
 `PORT=4000 npm run preview` or `PORT=4000 npm run start` for the built server.
 
-Direct Node development also defaults to `~/.webuse/webuse.db`; workspaces live
-beside it. Existing databases are not moved automatically; use `WEBUSE_DB_PATH`
-to keep using a previous database.
+Direct Node development also defaults to `~/.webuse/webuse.db`; projects live
+in `~/webuse-projects`. Existing databases are not moved automatically; use
+`WEBUSE_DB_PATH` to keep using a previous database.
 
 The orchestrator discovers `../.venv/bin/python` automatically. Override it and
 the control-plane storage paths when needed:
@@ -106,7 +106,7 @@ the control-plane storage paths when needed:
 ```bash
 WEBUSE_PYTHON_COMMAND=/path/to/python \
 WEBUSE_DB_PATH=/data/webuse.db \
-WEBUSE_WORK_DIR=/data/executions \
+WEBUSE_WORKSPACE_DIR=/data/projects \
 npm run dev
 ```
 
@@ -137,9 +137,9 @@ Only the temporary project workspace and installed skill paths are normalized.
 Later crawl logs and execution timestamps are checked for success rather than
 compared for equality. All servers, models, pages, and databases are local fixtures.
 
-`WEBUSE_CONCURRENCY` controls the default number of simultaneous crawler
-processes. Runtime settings saved through the UI override work directory and
-concurrency. Cron schedules use UTC. The database path is fixed at process
+`WEBUSE_CONCURRENCY` controls the number of simultaneous crawler executions
+(default: 4). Concurrency saved through the UI overrides this value.
+Cron schedules use UTC. The database path is fixed at process
 startup.
 
 The model indicator appears throughout the dashboard. It shows the selected model

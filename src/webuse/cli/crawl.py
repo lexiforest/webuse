@@ -28,6 +28,8 @@ from ..pipelines import (
 )
 from ..pipelines.utils import _apipeline_lifecycle
 from ..signals import SignalBus
+from ..execution import execution_context
+from ..preview import execution_preview, PreviewReporter
 from ..metrics.execution import execution_metrics
 from ..diagnostics import execution_diagnostics
 from ..spider import AgenticSpider, AsyncSpider, Spider
@@ -358,6 +360,7 @@ async def _arun_single_spider(
     checkpoint: ExecutionCheckpoint | None = None,
     max_requests: int | None = None,
     output: ItemPipeline | None = None,
+    preview: PreviewReporter | None = None,
     spider_class: type[Spider] | type[AsyncSpider] = AsyncSpider,
 ) -> CrawlResult:
     spider = _apply_attributes(
@@ -381,6 +384,8 @@ async def _arun_single_spider(
         )
         stack.enter_context(execution_diagnostics(spider, name))
         stack.enter_context(execution_metrics(spider, name))
+        if preview is not None:
+            stack.enter_context(preview.attach(spider, registered_name or name))
         options = _state_options(
             state,
             target=target.name if isinstance(target, _InlineSpiderTarget) else target,
@@ -430,41 +435,46 @@ async def acrawl_command(
     attributes = _attributes(args.attribute)
     results = []
     remaining = args.max_requests
-    output = (
-        _output_pipeline(args.output, asynchronous=True, resume=resume)
-        if args.output
-        else None
-    )
-    async with _apipeline_lifecycle([output] if output is not None else []):
-        names = (
-            [args.spider] if args.spider else list(_project_config(project_dir).spiders)
+    names = [args.spider] if args.spider else list(_project_config(project_dir).spiders)
+    checkpoint = ExecutionCheckpoint(project_dir, names, resume=resume)
+    with (
+        execution_context(checkpoint.value["execution_id"]),
+        execution_preview() as preview,
+    ):
+        output = (
+            _output_pipeline(args.output, asynchronous=True, resume=resume)
+            if args.output
+            else None
         )
-        checkpoint = ExecutionCheckpoint(project_dir, names, resume=resume)
-        for registered_name, target in zip(names, targets, strict=True):
-            if checkpoint.completed(registered_name):
-                continue
-            if remaining is not None and remaining <= 0:
-                break
-            current = await _arun_single_spider(
-                target,
-                project_dir=project_dir,
-                attributes=attributes,
-                registered_name=registered_name,
-                state=args.state,
-                resume=checkpoint.should_resume(registered_name, resume),
-                checkpoint=checkpoint,
-                max_requests=remaining,
-                output=output,
-                spider_class=spider_class,
-            )
-            results.append(current)
-            checkpoint.finish(
-                registered_name,
-                failed=bool(current.errors)
-                or (current.agent is not None and current.close_reason != "finished"),
-            )
-            if remaining is not None:
-                remaining -= current.stats.queued
+        async with _apipeline_lifecycle([output] if output is not None else []):
+            for registered_name, target in zip(names, targets, strict=True):
+                if checkpoint.completed(registered_name):
+                    continue
+                if remaining is not None and remaining <= 0:
+                    break
+                current = await _arun_single_spider(
+                    target,
+                    project_dir=project_dir,
+                    attributes=attributes,
+                    registered_name=registered_name,
+                    state=args.state,
+                    resume=checkpoint.should_resume(registered_name, resume),
+                    checkpoint=checkpoint,
+                    max_requests=remaining,
+                    output=output,
+                    preview=preview,
+                    spider_class=spider_class,
+                )
+                results.append(current)
+                checkpoint.finish(
+                    registered_name,
+                    failed=bool(current.errors)
+                    or (
+                        current.agent is not None and current.close_reason != "finished"
+                    ),
+                )
+                if remaining is not None:
+                    remaining -= current.stats.queued
     args._telemetry_records = (
         "some" if any(current.items for current in results) else "none"
     )

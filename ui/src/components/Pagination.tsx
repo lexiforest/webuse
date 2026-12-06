@@ -41,10 +41,9 @@ export default function Pagination(props: PaginationProps) {
             <input class="w-20 rounded border border-gray-700 bg-gray-900 px-2 py-1.5 text-gray-200" type="number" min="1" max={totalPages()} step="1" required
               value={jump()} disabled={props.loading} onInput={event => setJump(event.currentTarget.value)} />
           </label>
-          <Button variant="outline" size="sm" type="submit" disabled={props.loading}>Go</Button>
+          <Button variant="secondary" type="submit" disabled={props.loading}>Go</Button>
         </form>
-        <Button variant="outline"
-          size="sm"
+        <Button variant="secondary"
           type="button"
           disabled={props.loading || props.page <= 1}
           onClick={() => props.onPageChange(Math.max(1, props.page - 1))}
@@ -54,8 +53,7 @@ export default function Pagination(props: PaginationProps) {
         <span class="min-w-16 text-center text-gray-300">
           {props.page} / {totalPages()}
         </span>
-        <Button variant="outline"
-          size="sm"
+        <Button variant="secondary"
           type="button"
           disabled={props.loading || props.page >= totalPages()}
           onClick={() => props.onPageChange(Math.min(totalPages(), props.page + 1))}

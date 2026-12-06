@@ -224,7 +224,7 @@ pages:
 pipelines:                 # Pipelines to process the items from the spider
 - class: spiders.books.CleanPipeline  # Use a custome processing pipeline
 - type: jsonl            # Use the builtin jsonl pipeline to save the item
-  path: output.jsonl     # The output filename
+  path: data/{execution_id}/items.jsonl  # Separate output per execution
 ```
 
 You can now run the spider with:
@@ -235,7 +235,8 @@ webuse crawl --spider books -o books.jsonl
 ```
 
 `-o` selects JSONL, CSV, or SQLite output by file extension. The generated
-spider also has its own pipeline writing `output.jsonl` inside the project.
+spider also has its own pipeline writing `data/<execution_id>/<spider>.jsonl`
+inside the project. Resume reuses the execution directory.
 Edit `pipelines` in `spiders/books.yaml` to change that destination.
 
 

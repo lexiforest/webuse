@@ -14,7 +14,8 @@ schedules live in each project's `webuse.yaml`; execution records remain in SQLi
 
 ## Usage telemetry
 
-Choose **Allow telemetry** or **Disable telemetry** in Settings. The preference
+Telemetry defaults on when a receiving endpoint is configured. Choose
+**Enable telemetry** or **Disable telemetry** in Settings. The preference
 also applies to CLI use. **View telemetry payload** shows pending events and the
 last attempted batch without sending anything. See [Usage telemetry](../../references/telemetry/)
 for collected fields, environment overrides, and the receiving-endpoint contract.

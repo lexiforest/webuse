@@ -70,7 +70,7 @@ export default function Projects() {
           <h1 class="text-3xl font-bold text-sky-400">Projects</h1>
           <p class="mt-1 text-sm text-gray-400">Project source files and local crawl executions</p>
         </div>
-        <Button as={A} href="/projects/convert" variant="outline">Convert a Scrapy project</Button>
+        <Button as={A} href="/projects/convert" variant="secondary">Convert a Scrapy project</Button>
       </div>
 
       <section class="rounded-lg border border-gray-700 bg-gray-900 p-4">
@@ -98,9 +98,7 @@ export default function Projects() {
               <td>{project.updatedAt}</td>
               <td class="flex gap-2">
                 <Button
-                  class="gap-1.5"
-                  size="sm"
-                  variant="success"
+                  variant="primary"
                   type="button"
                   onClick={() => runProject(project.id)}
                 >
@@ -108,9 +106,7 @@ export default function Projects() {
                   Run
                 </Button>
                 <Button
-                  class="gap-1.5"
-                  size="sm"
-                  variant="outline"
+                  variant="secondary"
                   type="button"
                   disabled
                   title="Cloud deployment is coming soon"
@@ -118,18 +114,14 @@ export default function Projects() {
                   <FiCloud size={13} stroke-width={2} aria-hidden="true" />
                   Deploy
                 </Button>
-                <Button variant="outline"
-                  class="gap-1.5"
-                  size="sm"
+                <Button variant="secondary"
                   type="button"
                   onClick={() => navigate(`/executions?project_id=${project.id}`)}
                 >
                   <FiBarChart2 size={13} stroke-width={2} aria-hidden="true" />
                   Executions
                 </Button>
-                <Button variant="outline"
-                  class="gap-1.5"
-                  size="sm"
+                <Button variant="secondary"
                   type="button"
                   onClick={() => navigate(`/projects/${project.id}/files`)}
                 >
@@ -137,7 +129,6 @@ export default function Projects() {
                   Edit
                 </Button>
                 <Button
-                  size="sm"
                   variant="destructive"
                   type="button"
                   onClick={() => deleteProject(project.id)}

@@ -58,29 +58,26 @@ function ensureProject(id: number) {
 }
 export function monitorRow(id: number) { return sqlite.prepare("SELECT * FROM monitor_projects WHERE project_id = ?").get(id) as MonitorRow | undefined; }
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-type Execution = { id: number; status: string; started_at: number | null; finished_at: number | null; created_at: number; metadata: string; items: number; activity_at: number };
+type Execution = { id: number; status: string; started_at: number | null; finished_at: number | null; created_at: number; metadata: string; sampleCount: number; activity_at: number };
 
 /** A bounded evidence snapshot; clock ticks and ordinary log/item growth do not change its fingerprint. */
 export function monitorEvidence(id: number, now = Date.now()) {
   const project = store.projectMetadata(id);
   if (!project) return undefined;
   const executions = sqlite.prepare(`SELECT j.id, j.status, j.started_at, j.finished_at, j.created_at, j.metadata,
-    (SELECT COUNT(*) FROM data_items WHERE job_id = j.id) items,
-    MAX(COALESCE(j.started_at, j.created_at), COALESCE((SELECT created_at FROM data_items WHERE job_id = j.id ORDER BY id DESC LIMIT 1), 0)) activity_at
+    (SELECT COUNT(*) FROM execution_samples WHERE job_id = j.id) sampleCount,
+    MAX(COALESCE(j.started_at, j.created_at), COALESCE((SELECT created_at FROM execution_samples WHERE job_id = j.id ORDER BY id DESC LIMIT 1), 0)) activity_at
     FROM jobs j WHERE project_id = ? ORDER BY id DESC LIMIT 12`).all(id) as Execution[];
   const runs = executions.map(run => {
     const metadata = JSON.parse(run.metadata || "{}");
-    return { id: run.id, status: run.status, items: run.items, sample: !!metadata.assistantSample,
+    return { id: run.id, status: run.status, sampleCount: run.sampleCount, sample: !!metadata.assistantSample,
       finishedAt: run.finished_at, diagnostics: parseDiagnostics(metadata.diagnostics),
       stalled: run.status === "running" && now - Math.max(run.activity_at, store.lastLogActivity(run.id)) >= monitorConfig().staleMinutes * 60_000 };
   });
   const latest = runs.find(run => ["failed", "succeeded"].includes(run.status));
-  const previous = runs.filter(run => run.id !== latest?.id && !run.sample && run.status === "succeeded" && run.items > 0).slice(0, 5).map(run => run.items).sort((a, b) => a - b);
-  const baseline = previous.length ? previous[Math.floor(previous.length / 2)] : undefined;
   const issues: string[] = [];
   if (latest?.status === "failed") issues.push("execution_failure");
-  if (latest?.status === "succeeded" && latest.items === 0) issues.push("empty_output");
-  if (latest?.status === "succeeded" && !latest.sample && baseline && baseline >= 5 && latest.items < baseline / 2) issues.push("record_drop");
+  // A missing or capped preview cannot establish empty output or a record drop.
   const relevant = runs.filter(run => run.id === latest?.id || run.status === "running");
   if (relevant.some(run => Object.values(run.diagnostics?.counts || {}).some(count => count > 0))) issues.push("access_findings");
   if (runs.some(run => run.stalled)) issues.push("possibly_stalled");
@@ -93,10 +90,10 @@ export function monitorEvidence(id: number, now = Date.now()) {
     AND NOT EXISTS (SELECT 1 FROM assistant_messages n WHERE n.session_id = s.id AND n.id > m.id)
     ORDER BY m.id DESC LIMIT 5`).all(id) as { id: number; message_id: number }[];
   if (threads.length) issues.push("harness_error");
-  const fingerprint = hash({ latest: latest && [latest.id, latest.status, latest.items],
+  const fingerprint = hash({ latest: latest && [latest.id, latest.status, latest.sampleCount],
     diagnostics: relevant.map(run => [run.id, Object.keys(run.diagnostics?.counts || {}).filter(key => run.diagnostics!.counts[key] > 0).sort()]),
     stalled: runs.filter(run => run.stalled).map(run => run.id), overdue: overdue ? project.nextRunAt : null, threads });
-  return { project, runs, baseline, issues, threads, fingerprint, generatedAt: now };
+  return { project, runs, issues, threads, fingerprint, generatedAt: now };
 }
 export type MonitorEvidence = NonNullable<ReturnType<typeof monitorEvidence>>;
 

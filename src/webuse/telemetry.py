@@ -29,12 +29,16 @@ _revision = ""
 def status():
     global _revision
     consent = None
+    allowed = False
     revision = ""
     try:
         config = read_user_config().get("telemetry", {})
         value = config.get("enabled")
-        if isinstance(value, bool):
-            consent = value
+        if "enabled" not in config:
+            allowed = True
+            revision = "default"
+        elif isinstance(value, bool):
+            consent = allowed = value
             revision = str(config.get("revision") or "configured")
     except Exception:
         pass
@@ -54,7 +58,7 @@ def status():
         endpoint = ""
     forced_off = os.environ.get("WEBUSE_TELEMETRY") == "0"
     with _lock:
-        if revision != _revision or forced_off or consent is not True:
+        if revision != _revision or forced_off or not allowed:
             _queue.clear()
             _last_batch.clear()
             _revision = revision
@@ -62,7 +66,7 @@ def status():
         "consent": consent,
         "forcedOff": forced_off,
         "endpoint": endpoint,
-        "enabled": consent is True and not forced_off and bool(endpoint),
+        "enabled": allowed and not forced_off and bool(endpoint),
     }
 
 

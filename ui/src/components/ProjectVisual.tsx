@@ -285,7 +285,7 @@ export default function ProjectVisual(props: ProjectVisualProps) {
             <h2>Crawler workflow</h2>
             <p>{analyzing() ? "Analyzing Python source…" : "Seeds → page handlers → items → pipelines"}</p>
           </div>
-          <Button type="button" variant="outline" size="sm" disabled title="LLM-generated workflow is not implemented yet">LLM workflow · TODO</Button>
+          <Button type="button" variant="secondary" disabled title="LLM-generated workflow is not implemented yet">LLM workflow · TODO</Button>
         </div>
         <div ref={viewport} class="project-visual-viewport" classList={{ "is-dragging": dragging() }} tabindex="0" role="region" aria-label="Crawler workflow canvas"
           onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
@@ -296,10 +296,10 @@ export default function ProjectVisual(props: ProjectVisualProps) {
           </Show>
         </div>
         <div class="project-visual-controls" role="group" aria-label="Workflow zoom">
-          <button type="button" title="Fit workflow" aria-label="Fit workflow" onClick={() => { setManualZoom(undefined); viewport.scrollTo(0, 0); }}><FiMaximize /></button>
-          <button type="button" title="Zoom out" aria-label="Zoom out" disabled={zoom() <= 0.2} onClick={() => changeZoom(-0.15)}><FiMinus /></button>
+          <Button size="icon" variant="secondary" type="button" title="Fit workflow" aria-label="Fit workflow" onClick={() => { setManualZoom(undefined); viewport.scrollTo(0, 0); }}><FiMaximize /></Button>
+          <Button size="icon" variant="secondary" type="button" title="Zoom out" aria-label="Zoom out" disabled={zoom() <= 0.2} onClick={() => changeZoom(-0.15)}><FiMinus /></Button>
           <output aria-live="polite">{Math.round(zoom() * 100)}%</output>
-          <button type="button" title="Zoom in" aria-label="Zoom in" disabled={zoom() >= 2} onClick={() => changeZoom(0.15)}><FiPlus /></button>
+          <Button size="icon" variant="secondary" type="button" title="Zoom in" aria-label="Zoom in" disabled={zoom() >= 2} onClick={() => changeZoom(0.15)}><FiPlus /></Button>
         </div>
       </div>
     </div>

@@ -194,7 +194,9 @@ The default command is `webuse crawl PROJECT_DIRECTORY`. Set `crawl_command` in
 
 | Variable | Contract |
 | --- | --- |
-| `WEBUSE_OUTPUT_PATH` | Write JSONL here to populate dashboard records. |
+| `WEBUSE_DATA_DIR` | Output directory: `PROJECT/data/<execution_id>/`. Files are listed and streamed for download. |
+| `WEBUSE_EXECUTION_ID` | Stable execution ID, including resume. |
+| `WEBUSE_PREVIEW_URL`, `WEBUSE_PREVIEW_TOKEN` | Endpoint and bearer token for bounded preview batches; never include credentials in project files. |
 | `WEBUSE_MAX_REQUESTS` | Enforce this request budget for sample runs. |
 
 The orchestrator enforces the sample deadline. Custom commands must enforce

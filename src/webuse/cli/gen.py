@@ -84,7 +84,9 @@ def _spider_config_toml(name: str, url: str, *, pipelines: list[dict[str, str]])
     pipeline_config = ""
     if pipelines:
         entries = "\n".join(
-            "  { " + ", ".join(f'{key} = "{value}"' for key, value in spec.items()) + " },"
+            "  { "
+            + ", ".join(f'{key} = "{value}"' for key, value in spec.items())
+            + " },"
             for spec in pipelines
         )
         pipeline_config = f"pipelines = [\n{entries}\n]\n"
@@ -108,9 +110,7 @@ def _spider_config_yaml(name: str, url: str, *, pipelines: list[dict[str, str]])
         f"allowed_domains:\n  - {parsed.netloc}\n" if parsed.netloc else ""
     )
     pipeline_config = (
-        yaml.safe_dump({"pipelines": pipelines}, sort_keys=False)
-        if pipelines
-        else ""
+        yaml.safe_dump({"pipelines": pipelines}, sort_keys=False) if pipelines else ""
     )
     return f"""name: {name}
 start_urls:
@@ -140,7 +140,7 @@ def _spider_template(
     class_name = _class_name(name)
     base_class = "AsyncSpider" if asynchronous else "Spider"
     module = _module_name(name)
-    definitions = '''import webuse
+    definitions = """import webuse
 from pydantic import BaseModel
 
 
@@ -153,23 +153,28 @@ class CleanPipeline(webuse.ItemPipeline):
         return item
 
 
-'''
+"""
     if config_suffix:
         config_path = f"spiders/{module}{config_suffix}"
-        return definitions + f'''class {class_name}(webuse.{base_class}):
+        return (
+            definitions
+            + f'''class {class_name}(webuse.{base_class}):
     spider_config_path = "{config_path}"
     item_model = Item
 '''
+        )
 
     allowed_domains = (
         f'    allowed_domains = {{"{allowed_domain}"}}\n' if allowed_domain else ""
     )
-    return definitions + f'''class {class_name}(webuse.{base_class}):
+    return (
+        definitions
+        + f'''class {class_name}(webuse.{base_class}):
     name = "{name}"
     item_model = Item
     pipelines = [
         CleanPipeline(),
-        {{"type": "jsonl", "path": "output.jsonl"}},
+        {{"type": "jsonl", "path": "data/{{execution_id}}/{module}.jsonl"}},
     ]
     start_urls = ["{url}"]
 {allowed_domains}    max_depth = 1
@@ -186,6 +191,7 @@ class CleanPipeline(webuse.ItemPipeline):
         }},
     }}
 '''
+    )
 
 
 def gen_command(args: argparse.Namespace) -> int:
@@ -209,7 +215,7 @@ def gen_command(args: argparse.Namespace) -> int:
     config_suffix = None
     pipelines = [
         {"class": f"spiders.{module}.CleanPipeline"},
-        {"type": "jsonl", "path": "output.jsonl"},
+        {"type": "jsonl", "path": f"data/{{execution_id}}/{module}.jsonl"},
     ]
     if use_toml:
         config_path = output_dir / f"{module}.toml"

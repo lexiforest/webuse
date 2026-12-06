@@ -1,6 +1,6 @@
 import { parse } from "yaml";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recordTelemetry, flushTelemetry, setTelemetryConsent, telemetryPreview, telemetryError, telemetryTool } from "../src/lib/server/telemetry";
@@ -23,8 +23,14 @@ try {
     return new Response(null, { status });
   };
   recordTelemetry("feature_used", { feature: "harness" }); await flushTelemetry();
-  assert.equal(sent.length, 0, "Consent defaults off");
+  assert.equal(sent.length, 1, "Telemetry defaults on when a receiver is configured");
+  assert.equal(telemetryPreview().enabled, true);
   assert.equal(telemetryPreview().consent, null);
+  setTelemetryConsent(false);
+  recordTelemetry("feature_used", { feature: "harness" }); await flushTelemetry();
+  assert.equal(sent.length, 1, "A saved opt-out stays off");
+  assert.equal(telemetryPreview().enabled, false);
+  sent.length = 0;
   setTelemetryConsent(true);
   assert.equal(parse(readFileSync(process.env.WEBUSE_CONFIG_PATH, "utf8")).telemetry.enabled, true);
   for (const [event, properties] of [
@@ -53,7 +59,7 @@ try {
   assert.equal(telemetryPreview().payload.events.length, 100);
   setTelemetryConsent(false); setTelemetryConsent(true);
   assert.equal(telemetryPreview().payload.events.length, 0, "Disabling clears unsent data even after re-enabling");
-  for (const endpoint of ["http://insecure.invalid", "https://user:secret@host.invalid", "https://host.invalid/?key=secret", "invalid"]) {
+  for (const endpoint of ["", "http://insecure.invalid", "https://user:secret@host.invalid", "https://host.invalid/?key=secret", "invalid"]) {
     process.env.WEBUSE_TELEMETRY_ENDPOINT = endpoint;
     recordTelemetry("feature_used", { feature: "harness" });
     assert.equal(telemetryPreview().enabled, false);
@@ -74,7 +80,11 @@ try {
   await pending;
   assert.ok(aborted, "Opt-out aborts an in-flight request");
   assert.equal(telemetryPreview().payload.events.length, 0);
-  console.log("Telemetry passed: explicit consent, strict allowlist, payload preview, HTTPS, queue/retry bounds, opt-out cancellation, and forced disable.");
+  for (const value of [null, [], "invalid", { enabled: "true" }]) {
+    writeFileSync(process.env.WEBUSE_CONFIG_PATH, JSON.stringify({ telemetry: value }));
+    assert.equal(telemetryPreview().enabled, false, "Invalid configuration stays disabled");
+  }
+  console.log("Telemetry passed: enabled by default, saved opt-out, strict allowlist, payload preview, HTTPS, queue/retry bounds, opt-out cancellation, and forced disable.");
 } finally {
   setTelemetryConsent(false);
   globalThis.fetch = originalFetch;

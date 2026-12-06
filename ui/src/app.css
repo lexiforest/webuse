@@ -57,6 +57,12 @@ textarea {
   letter-spacing: 0;
 }
 
+.webuse-button:not(.llm-send-button) {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -484,38 +490,7 @@ textarea {
   align-self: flex-end;
   align-items: center;
   margin: 0 16px 16px;
-  overflow: hidden;
-  border: 1px solid #d1d9e0;
-  border-radius: 6px;
-  background: #fff;
-}
-
-.project-visual-controls button {
-  display: grid;
-  width: 34px;
-  height: 32px;
-  place-items: center;
-  color: #59636e;
-  cursor: pointer;
-}
-
-.project-visual-controls button:first-child {
-  border-right: 1px solid #d1d9e0;
-}
-
-.project-visual-controls button:hover:not(:disabled) {
-  background: #eef1f4;
-  color: #1f2328;
-}
-
-.project-visual-controls button:focus-visible {
-  outline: 2px solid #0969da;
-  outline-offset: -3px;
-}
-
-.project-visual-controls button:disabled {
-  opacity: 0.4;
-  cursor: default;
+  gap: 4px;
 }
 
 .project-visual-controls output {

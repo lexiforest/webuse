@@ -51,13 +51,14 @@ Open the Vite URL printed by the dev server, by default
 needed. By default, when an execution is claimed, Node executes:
 
 ```bash
-python -m webuse.cli crawl PROJECT -o RUN/items.jsonl
+python -m webuse.cli crawl PROJECT
 ```
 
 The default Python executable is discovered from the repository virtual
 environment. Set `WEBUSE_PYTHON_COMMAND` to override it. Set
-`WEBUSE_DB_PATH`, `WEBUSE_WORK_DIR`, and `WEBUSE_CONCURRENCY` to configure
-the control plane. Five-field cron schedules are evaluated in UTC.
+`WEBUSE_DB_PATH`, `WEBUSE_WORKSPACE_DIR`, and `WEBUSE_CONCURRENCY` to configure
+the control plane. Each project stores execution checkpoints and diagnostics in
+`.webuse/executions/<id>/`, output in `data/<id>/`, and logs in `logs/<id>/`. Five-field cron schedules are evaluated in UTC.
 
 This is fixed scheduling. LLM-controlled agentic scheduling is planned and has
 no current UI configuration or command to enable it.
@@ -174,6 +175,6 @@ tools run with the UI user's access; their time limits are not tenant isolation.
 
 
 `crawl_command` in `webuse.yaml` overrides the default crawl command. Custom commands execute in the
-workspace and receive `WEBUSE_OUTPUT_PATH` for JSONL output and
+workspace and receive `WEBUSE_DATA_DIR` for downloadable output files and
 `WEBUSE_MAX_REQUESTS` for sample budgets. They must enforce the request budget;
 the orchestrator enforces the sample deadline.

@@ -11,7 +11,6 @@ import { Button } from "~/components/ui/button";
 type SettingsValue = {
   runtime: {
     databasePath: string;
-    workDirectory: string;
     concurrency: string;
   };
   llm: {
@@ -28,8 +27,7 @@ type SettingsValue = {
 const defaultSettings: SettingsValue = {
   runtime: {
     databasePath: "",
-    workDirectory: "/tmp/webuse",
-    concurrency: "5",
+    concurrency: "",
   },
   llm: {
     apiKey: "",
@@ -187,22 +185,22 @@ export default function Settings() {
       <HarnessNotificationSettings />
       <MonitorControls />
       <form onSubmit={save}>
-        <div class="divide-y divide-gray-800 border-y border-gray-800">
-          <section class="grid gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-            <div><h2 id="monitoring" class="text-lg font-semibold text-white">Monitoring</h2><p class="mt-1 text-sm text-gray-400">Prometheus time series for execution dashboards.</p></div>
+        <div class="space-y-4">
+          <section class="space-y-4 rounded-lg border border-gray-700 p-4 text-sm text-gray-300">
+            <div><h2 id="monitoring" class="font-semibold text-white">Monitoring</h2><p class="mt-1 text-sm text-gray-400">Prometheus time series for execution dashboards.</p></div>
             <div class="grid max-w-2xl gap-3">
               <TextField value={settings().monitoring.prometheusUrl} disabled={loading()} onChange={value => setSettings(current => ({ ...current, monitoring: { prometheusUrl: value } }))}>
                 <TextFieldLabel>Prometheus URL</TextFieldLabel><TextFieldInput placeholder="http://localhost:9090" />
                 <span class="text-xs text-gray-400">Effective: {effectiveSettings().monitoring.prometheusUrl || "Not configured"} · {effectiveSettings().monitoring.source || "automatic"}</span>
               </TextField>
               <p class="text-xs text-gray-400">Saved as monitoring.prometheus_url in the global YAML file. WEBUSE_PROMETHEUS_URL overrides this value. Webuse queries Prometheus from the server.</p>
-              <div><Button type="button" variant="outline" size="sm" disabled={loading() || testingMonitoring()} onClick={() => void testMonitoring()}>{testingMonitoring() ? "Testing…" : "Test saved connection"}</Button></div>
+              <div><Button type="button" variant="secondary" disabled={loading() || testingMonitoring()} onClick={() => void testMonitoring()}>{testingMonitoring() ? "Testing…" : "Test saved connection"}</Button></div>
               <Show when={monitoringStatus()}><p class="text-sm text-gray-300" role="status">{monitoringStatus()}</p></Show>
             </div>
           </section>
-          <section class="grid gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <section class="space-y-4 rounded-lg border border-gray-700 p-4 text-sm text-gray-300">
             <div>
-              <h2 class="text-lg font-semibold text-white">Runtime</h2>
+              <h2 class="font-semibold text-white">Runtime</h2>
               <p class="mt-1 text-sm text-gray-400">Node orchestration and crawler process defaults.</p>
             </div>
             <div class="grid max-w-2xl gap-3">
@@ -213,13 +211,7 @@ export default function Settings() {
                   Fixed at server startup: {effectiveSettings().runtime.databasePath}
                 </span>
               </TextField>
-              <TextField value={settings().runtime.workDirectory} disabled={loading()} onChange={value => updateRuntime({ workDirectory: value })}>
-                <TextFieldLabel>Work directory</TextFieldLabel>
-                <TextFieldInput placeholder="Not set locally" />
-                <span class="text-xs text-gray-400">
-                  Effective: {effectiveSettings().runtime.workDirectory}
-                </span>
-              </TextField>
+              <p class="text-xs text-gray-400">Checkpoints and diagnostics are stored in each project's <code>.webuse/executions/&lt;id&gt;/</code> directory.</p>
               <TextField value={settings().runtime.concurrency} disabled={loading()} onChange={value => updateRuntime({ concurrency: value })}>
                 <TextFieldLabel>Concurrency</TextFieldLabel>
                 <TextFieldInput placeholder="Not set locally" />
@@ -230,9 +222,9 @@ export default function Settings() {
             </div>
           </section>
 
-          <section class="grid gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <section class="space-y-4 rounded-lg border border-gray-700 p-4 text-sm text-gray-300">
             <div>
-              <h2 class="text-lg font-semibold text-white">Harness</h2>
+              <h2 class="font-semibold text-white">Harness</h2>
               <p class="mt-1 text-sm text-gray-400">Instructions and limits for every project. Changes apply to the next turn.</p>
             </div>
             <div class="grid max-w-2xl gap-3">
@@ -261,17 +253,17 @@ export default function Settings() {
             </div>
           </section>
 
-          <section class="grid gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <section class="space-y-4 rounded-lg border border-gray-700 p-4 text-sm text-gray-300">
             <div>
-              <h2 id="model" class="text-lg font-semibold text-white">Model</h2>
+              <h2 id="model" class="font-semibold text-white">Model</h2>
               <p class="mt-1 text-sm text-gray-400">OpenAI-compatible model access for extraction and code generation.</p>
             </div>
             <div class="grid max-w-2xl gap-3">
               <div class="flex flex-wrap items-center gap-2">
-                <Button variant="outline" type="button" size="sm" disabled={discovering()} onClick={() => void discover()}>
+                <Button variant="secondary" type="button" disabled={discovering()} onClick={() => void discover()}>
                   {discovering() ? "Discovering…" : "Refresh local models"}
                 </Button>
-                <Button variant="outline" type="button" size="sm" onClick={() => updateLlm({ apiKey: "", baseUrl: "", model: "" })}>Use automatic discovery</Button>
+                <Button variant="secondary" type="button" onClick={() => updateLlm({ apiKey: "", baseUrl: "", model: "" })}>Use automatic discovery</Button>
               </div>
               <p class="text-xs text-gray-400">{models()?.message} Environment variables override saved model fields. Empty model settings discover LM Studio, Ollama, llama.cpp, vLLM, and LiteLLM on their standard ports. For custom endpoints or authentication, enter the Base URL, Model, and API key below. Save to apply your selection.</p>
               <Show when={models()?.localModels.length}>
@@ -330,7 +322,7 @@ export default function Settings() {
         </div>
 
         <div class="mt-6 flex justify-end">
-          <Button variant="default" type="submit" disabled={loading() || saving()}>
+          <Button variant="primary" type="submit" disabled={loading() || saving()}>
             {saving() ? "Applying..." : "Save & Apply"}
           </Button>
         </div>

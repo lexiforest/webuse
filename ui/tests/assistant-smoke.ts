@@ -1,3 +1,4 @@
+import { sample as addSample } from "./sample-fixture";
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { responseChunks, encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
@@ -171,7 +172,7 @@ try {
   assert.equal(sampleValue.diagnostics, null, "Missing telemetry must not imply successful access");
   store.updateJobMetadata(sampleValue.id, { diagnostics: diagnosticsFixture });
   for (let i = 0; i < 30; i++) store.appendLog(sampleValue.id, "stdout", "long log".repeat(1000));
-  store.insertDataItem(sampleValue.id, { large: "x".repeat(30_000) });
+  addSample(sampleValue.id, { large: "x".repeat(30_000) });
   const inspected = await invoke("inspect_execution", { executionId: sampleValue.id });
   const inspectedText = (inspected.content[0] as { text: string }).text;
   assert.ok(inspectedText.length <= 24_000);

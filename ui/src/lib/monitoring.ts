@@ -1,10 +1,10 @@
 export const panels = [
-  { id: "progress", title: "Crawl progress", default: true },
+  { id: "progress", title: "Execution summary", default: true },
   { id: "throughput", title: "Throughput", default: true },
   { id: "http", title: "HTTP health", default: true },
   { id: "extraction", title: "Extraction & pipelines", default: true },
   { id: "quality", title: "Data quality", default: true },
-  { id: "errors", title: "Errors & logs", default: true },
+  { id: "errors", title: "Recent logs", default: true },
   { id: "resources", title: "Resources", default: false },
   { id: "llm", title: "LLM usage", default: false },
   { id: "insights", title: "Insights", default: false },

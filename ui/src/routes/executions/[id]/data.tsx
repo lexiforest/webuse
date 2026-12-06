@@ -1,7 +1,7 @@
-import { useNavigate, useParams } from "@solidjs/router";
-import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-
 import { Button } from "~/components/ui/button";
+import { useNavigate, useParams } from "@solidjs/router";
+import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+
 import Pagination from "~/components/Pagination";
 import { createPaginatedList } from "~/lib/paginated-list";
 import ExecutionViewerLayout, { type ExecutionSummary } from "~/components/ExecutionViewerLayout";
@@ -9,7 +9,7 @@ import ExecutionViewerLayout, { type ExecutionSummary } from "~/components/Execu
 type DataItem = {
   id: number;
   jobId: number;
-  url: string;
+  spider: string;
   item: Record<string, unknown>;
 };
 
@@ -63,8 +63,24 @@ export default function Data() {
   const [executions, setExecutions] = createSignal<Execution[]>([]);
   const selectedExecutionId = () => params.id ?? "";
   const selectedExecution = () => executions().find(execution => String(execution.id) === selectedExecutionId());
-  const list = createPaginatedList<DataItem>(() => `/api/data?execution_id=${encodeURIComponent(selectedExecutionId())}`, "dataItems", 20, 2000);
+  const list = createPaginatedList<DataItem>(() => `/api/data?execution_id=${encodeURIComponent(selectedExecutionId())}`, "samples", 20, 2000);
 
+  const [files, setFiles] = createSignal<{ path: string; size: number; modifiedAt: number }[]>([]);
+  const [fileError, setFileError] = createSignal("");
+  const [growing, setGrowing] = createSignal(false);
+  const [truncated, setTruncated] = createSignal(false);
+  const loadFiles = async () => {
+    const id = selectedExecutionId();
+    if (!id) return;
+    try {
+      const response = await fetch(`/api/data-files?execution_id=${encodeURIComponent(id)}`);
+      const data = await response.json();
+      if (id !== selectedExecutionId()) return;
+      if (!response.ok) throw new Error(data.error);
+      setFiles(data.files); setGrowing(data.growing); setTruncated(data.truncated); setFileError("");
+    } catch (error) { if (id === selectedExecutionId()) setFileError(String(error)); }
+  };
+  createEffect(() => { selectedExecutionId(); setFiles([]); setFileError(""); void loadFiles(); });
   const loadExecutions = async () => {
     const response = await fetch("/api/executions");
     if (!response.ok) {
@@ -78,6 +94,7 @@ export default function Data() {
     void loadExecutions();
     const timer = window.setInterval(() => {
       void loadExecutions();
+      void loadFiles();
     }, 2000);
     onCleanup(() => window.clearInterval(timer));
   });
@@ -85,27 +102,30 @@ export default function Data() {
   return (
     <ExecutionViewerLayout
       title="Data"
-      description="Items emitted by crawler executions"
-      action={<Show when={selectedExecutionId()} fallback={<Button variant="outline" disabled>Export JSONL</Button>}>
-        <a class="inline-flex rounded border border-gray-600 bg-gray-800 px-3 py-2 text-sm hover:bg-gray-700"
-          href={`/api/data?execution_id=${encodeURIComponent(selectedExecutionId())}&format=jsonl`} download={`execution-${selectedExecutionId()}.jsonl`}>Export JSONL</a>
-      </Show>}
+      description="A bounded preview and the original output files"
       executions={executions}
       selectedExecutionId={selectedExecutionId}
       selectedExecution={selectedExecution}
-      emptyContentTitle="Data items"
+      emptyContentTitle="Preview & files"
       emptySelectionText="Select an execution to view data."
       onSelectExecution={execution => navigate(`/executions/${execution.id}/data`)}
     >
-      <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-red-300">{message()} <button class="underline" onClick={() => void list.reload()}>Retry</button></p>}</Show>
+      <section class="mb-6 rounded-xl border border-gray-800 p-4">
+        <h3 class="mb-2 font-semibold">Files</h3>
+        <p class="mb-3 text-xs text-gray-400">Original files in data/{selectedExecutionId()}/. Downloads stream directly from disk.</p>
+        <Show when={growing()}><p class="mb-2 text-xs text-amber-300">This execution is running. Files may still grow; downloads include bytes present when the download starts.</p></Show>
+        <Show when={fileError()}><p role="alert" class="text-sm text-amber-300">{fileError()} <Button variant="secondary" onClick={() => void loadFiles()}>Retry</Button></p></Show>
+        <For each={files()} fallback={<p class="text-sm text-gray-500">No output files in this execution directory.</p>}>{file => <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-800 py-2 text-sm"><a class="break-all text-sky-400 hover:underline" href={`/api/data-files?execution_id=${encodeURIComponent(selectedExecutionId())}&path=${encodeURIComponent(file.path)}`} download={file.path.split("/").at(-1)}>{file.path}</a><span class="text-xs text-gray-400">{file.size.toLocaleString()} bytes · {new Date(file.modifiedAt).toLocaleString()}</span></div>}</For>
+        <Show when={truncated()}><p class="text-xs text-amber-300">File listing limited to 1,000 files, 10,000 entries and 16 directory levels.</p></Show>
+      </section>
+      <h3 class="mb-2 font-semibold">Preview</h3><p class="mb-3 text-xs text-gray-400">At most 100 samples / 1 MiB per execution. A preview is not a complete or representative dataset.</p>
+      <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-red-300">{message()} <Button variant="secondary" onClick={() => void list.reload()}>Retry</Button></p>}</Show>
       <div class="grid min-w-0 gap-3" aria-busy={list.loading()}>
-        <For each={list.items()} fallback={<div class="text-sm text-gray-500">No data items yet.</div>}>
+        <For each={list.items()} fallback={<div class="text-sm text-gray-500">No preview provided. Output files may still be available.</div>}>
           {item => (
             <article class="min-w-0 overflow-hidden rounded-lg border border-gray-700 bg-gray-900 p-2">
               <div class="mb-1.5 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-                <a class="min-w-0 truncate text-sky-400 hover:text-sky-300" href={item.url} title={item.url}>
-                  {item.url}
-                </a>
+                <span>{item.spider || "Sample"}</span>
               </div>
               <pre class="json-output">{highlightJson(item.item)}</pre>
             </article>
@@ -115,7 +135,7 @@ export default function Data() {
       <Pagination
         {...list.pagination()}
         loading={list.loading()}
-        itemLabel="items"
+        itemLabel="samples"
         onPageChange={list.setPage}
         onPageSizeChange={list.setPageSize}
       />

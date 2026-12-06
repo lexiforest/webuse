@@ -11,7 +11,7 @@ from ..utils import ensure_pipeline_item, item_to_json, resolve_path
 class JsonlPipeline(ItemPipeline):
     def __init__(
         self,
-        path: str | Path = "items.jsonl",
+        path: str | Path = "data/{execution_id}/items.jsonl",
         *,
         append: bool = True,
         base_dir: str | Path | None = None,

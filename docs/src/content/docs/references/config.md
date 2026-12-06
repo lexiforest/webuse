@@ -156,7 +156,6 @@ llm:
   context_window: 32768
 runtime:
   concurrency: 2
-  work_directory: /path/to/executions
 harness:
   max_tool_calls: 30
   turn_timeout_seconds: 120
@@ -167,10 +166,10 @@ monitor:
   enabled: true
   poll_seconds: 60
 telemetry:
-  enabled: false
+  enabled: true  # Default; set false to opt out
 ```
 
-Global `runtime.concurrency` limits simultaneous jobs; project `concurrency`
+Global `runtime.concurrency` limits simultaneous jobs (default: 4); project `concurrency`
 limits simultaneous page downloads. Runtime file values override launcher defaults.
 Model and Prometheus environment variables override their corresponding file values.
 Credentials can be supplied through environment variables; credentials entered in

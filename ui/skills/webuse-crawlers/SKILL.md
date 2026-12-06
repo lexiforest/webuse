@@ -108,8 +108,9 @@ do not use `DropItem` or return `None` merely to skip one output.
 
 Prefer placing all JSONL output under `./data/` relative to the project root,
 unless the user specifies another location. Use descriptive filenames such as
-`data/questions.jsonl` and `data/answers.jsonl` for pipeline paths and CLI output
-(for example, `webuse crawl --spider questions -o data/questions.jsonl`).
+`data/{execution_id}/questions.jsonl` and `data/{execution_id}/answers.jsonl` for pipeline paths and CLI output
+(for example, `webuse crawl --spider questions`). The CLI supplies one execution ID
+for all spiders and preserves it on resume.
 
 Use `gen --async` to generate an `AsyncSpider` with its YAML configuration.
 The regular `crawl` command automatically awaits Python `AsyncSpider` classes.
@@ -391,14 +392,20 @@ settings and is not a reproduction of the crawler's request.
 ## Workspace and execution integration
 
 The UI editor excludes .git, .venv, venv, node_modules, Python/tool caches,
-and .webuse/selectors.json. It supports editing .env and .env.* files. Supply
+logs, data, .webuse/executions, and .webuse/selectors.json. It supports editing .env and .env.* files. Supply
 secrets through runtime configuration; do not copy their values into chat. Binary assets stay on disk even when the UI cannot
 preview them. Symlinks are not supported by the editor.
 
 Existing code should remain portable. Project Settings can specify a shell crawl
 command for Scrapy or other code; workspace_info reports the current command.
-It runs in the project directory. Write JSONL to the WEBUSE_OUTPUT_PATH environment
-variable to populate dashboard records. WEBUSE_PYTHON_COMMAND identifies the
+It runs in the project directory. Write output files under WEBUSE_DATA_DIR (`PROJECT/data/EXECUTION_ID`) for
+dashboard listing and streaming downloads. Files are never imported into SQLite.
+Webuse crawls send bounded preview samples automatically; custom commands can POST
+`{samples: [{id, spider, item}]}` to WEBUSE_PREVIEW_URL with the bearer
+WEBUSE_PREVIEW_TOKEN. Send at most 10 objects per batch at intervals of 1, 2, 4, 8,
+then 16 seconds, plus a final flush. Reuse sample IDs on retries. The UI retains
+at most 100 samples / 1 MiB per execution, with a 64 KiB per-item limit.
+Preview counts are not output totals; execution metrics stay in Prometheus. WEBUSE_PYTHON_COMMAND identifies the
 configured interpreter. Sample executions pass WEBUSE_MAX_REQUESTS; custom commands
 must enforce this request limit themselves. The queue enforces the sample's
 60-second deadline. Exit zero means success; nonzero means failure. Partial

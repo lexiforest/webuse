@@ -1,21 +1,23 @@
 import { getSettings } from "./global-config";
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, delimiter, isAbsolute, join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, delimiter, isAbsolute, join } from "node:path";
+import { executionStateDirectory } from "./execution-state";
 import { LogLines } from "./execution-logs";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { store } from "./store";
 import { runtime } from "./runtime";
 import { pythonCommand } from "./python";
-import { recordCollector } from "./records";
-import { effectiveSettings } from "./settings";
+import { randomBytes } from "node:crypto";
+import { executionDataDirectory } from "./execution-files";
+import { DEFAULT_EXECUTION_CONCURRENCY, effectiveSettings } from "./settings";
 import { readDiagnostics } from "./diagnostics";
 import { recordTelemetry, durationBucket } from "./telemetry";
 export { pythonCommand } from "./python";
 
 type Settings = {
-  runtime?: { workDirectory?: string; concurrency?: string };
+  runtime?: { concurrency?: string };
   llm?: { apiKey?: string; baseUrl?: string; model?: string };
 };
 
@@ -23,8 +25,7 @@ const state = runtime.orchestrator;
 const { active, running, cancelling, pausing } = state;
 
 function settings() { return getSettings() as Settings; }
-function workDirectory() { return resolve(settings().runtime?.workDirectory || process.env.WEBUSE_WORK_DIR || "./executions"); }
-function concurrency() { return Math.max(1, Number(settings().runtime?.concurrency || process.env.WEBUSE_CONCURRENCY || 1) || 1); }
+function concurrency() { return Math.max(1, Number(settings().runtime?.concurrency || process.env.WEBUSE_CONCURRENCY || DEFAULT_EXECUTION_CONCURRENCY) || DEFAULT_EXECUTION_CONCURRENCY); }
 
 export function crawlEnvironment() {
   const value = effectiveSettings();
@@ -42,13 +43,11 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
   const telemetryWorkflow = store.getProject(job.projectId)?.crawlCommand ? "custom_command" : "ui";
   const telemetryKind = job.metadata.assistantSample ? "sample" : job.metadata.scheduled ? "scheduled" : "manual";
   recordTelemetry("crawl_started", { workflow: telemetryWorkflow, kind: telemetryKind });
-  const root = workDirectory();
-  const jobDirectory = join(root, String(job.id));
   const projectDirectory = job.metadata.workspacePath as string;
+  const jobDirectory = executionStateDirectory(projectDirectory, job.id);
   let child: ReturnType<typeof spawn> | undefined;
   let closed: Promise<void> | undefined;
   let sampleTimeout: ReturnType<typeof setTimeout> | undefined;
-  let records: ReturnType<typeof recordCollector> | undefined;
   let diagnosticsTimer: ReturnType<typeof setInterval> | undefined;
   let lastDiagnostics = "";
   let logError: unknown;
@@ -70,22 +69,24 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       lastDiagnostics = serialized;
     }
   };
-  mkdirSync(jobDirectory, { recursive: true });
   try {
+    executionStateDirectory(projectDirectory, job.id, true);
     const sample = job.metadata as { assistantSample?: { maxRequests: number; deadline: number } };
     if (sample.assistantSample) {
       if (sample.assistantSample.deadline <= Date.now()) {
         store.finishJob(job.id, "cancelled", { reason: "sample_timeout" }); return;
       }
     }
-    const output = join(jobDirectory, "items.jsonl");
+    const dataDirectory = executionDataDirectory(projectDirectory, job.id, true);
+    const previewToken = randomBytes(32).toString("hex");
+    runtime.previewTokens.set(job.id, previewToken);
     const project = store.getProject(job.projectId);
     if (project?.configError) throw new Error(project.configError);
     const custom = project?.crawlCommand;
     const python = pythonCommand();
     const command = custom ? (process.platform === "win32" ? process.env.ComSpec || "cmd.exe" : "/bin/sh") : python;
     const args = custom ? (process.platform === "win32" ? ["/d", "/s", "/c", custom] : ["-c", custom])
-      : ["-m", "webuse.cli", "crawl", projectDirectory, "-o", output];
+      : ["-m", "webuse.cli", "crawl", projectDirectory];
     if (job.metadata.resume && custom) throw new Error("Cannot resume with a custom crawl command.");
     if (job.metadata.resume) args.push("--resume");
     store.updateJobMetadata(job.id, { checkpointCapable: !custom && !sample.assistantSample });
@@ -98,22 +99,18 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       ...crawlEnvironment(),
       PATH: [isAbsolute(python) ? dirname(python) : "", process.env.PATH].filter(Boolean).join(delimiter),
       WEBUSE_PYTHON_COMMAND: python,
-      WEBUSE_OUTPUT_PATH: output,
+      WEBUSE_DATA_DIR: dataDirectory,
+      WEBUSE_SAMPLE: sample.assistantSample ? "true" : "false",
+      WEBUSE_PREVIEW_URL: `http://127.0.0.1:${process.env.NITRO_PORT || process.env.PORT || 2951}/api/execution-samples?execution_id=${job.id}`,
+      WEBUSE_PREVIEW_TOKEN: previewToken,
       WEBUSE_PROJECT_ID: String(job.projectId),
       WEBUSE_EXECUTION_ID: String(job.id),
       WEBUSE_METRICS_ENABLED: process.env.WEBUSE_METRICS_ENABLED || "1",
       WEBUSE_METRICS_INSTANCE: store.monitoringInstance(),
-      WEBUSE_METRICS_SUMMARY_PATH: join(jobDirectory, "metrics.json"),
       WEBUSE_DIAGNOSTICS_PATH: join(jobDirectory, "diagnostics.json"),
       WEBUSE_CHECKPOINT_PATH: join(jobDirectory, "checkpoint.json"),
       WEBUSE_MAX_REQUESTS: sample.assistantSample ? String(sample.assistantSample.maxRequests) : "",
     };
-    let outputOffset = 0;
-    if (job.metadata.resume) {
-      try { outputOffset = statSync(output).size; }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-    }
-    records = recordCollector(job.id, output, outputOffset);
     child = spawn(command, args, { cwd: projectDirectory, env, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
     diagnosticsTimer = setInterval(collectDiagnostics, 1000);
     const worker = child;
@@ -133,24 +130,20 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     // A crawler may leave descendants or inherited log pipes behind on exit.
     await terminateProcess(child);
     await closed;
-    await records.stop(); records = undefined;
     collectDiagnostics();
     if (logError) throw logError;
     const outputLogError = store.getJob(job.id)?.metadata.logError;
     if (outputLogError) throw new Error(String(outputLogError));
-    try { store.updateJobMetadata(job.id, { monitoring: JSON.parse(readFileSync(join(jobDirectory, "metrics.json"), "utf8")) }); } catch { /* Custom commands may not emit telemetry. */ }
-    const itemCount = store.getJob(job.id)!.items;
     active.delete(job.id);
     if (pausing.delete(job.id) && !cancelling.has(job.id)) {
-      store.pauseJob(job.id, { resume: true, outputPath: output });
+      store.pauseJob(job.id, { resume: true });
       return;
     }
     const wasCancelled = cancelling.delete(job.id);
-    if (wasCancelled || result.signal) { store.finishJob(job.id, "cancelled", { reason: wasCancelled ? "cancelled" : "signal", signal: result.signal, outputPath: output }); return; }
-    if (result.code !== 0) { store.finishJob(job.id, "failed", { reason: "exit_code", code: result.code, outputPath: output }); return; }
-    appendLog("stdout", `imported ${itemCount} item${itemCount === 1 ? "" : "s"}`);
+    if (wasCancelled || result.signal) { store.finishJob(job.id, "cancelled", { reason: wasCancelled ? "cancelled" : "signal", signal: result.signal }); return; }
+    if (result.code !== 0) { store.finishJob(job.id, "failed", { reason: "exit_code", code: result.code }); return; }
     if (logError) throw logError;
-    store.finishJob(job.id, "succeeded", { outputPath: output, itemCount });
+    store.finishJob(job.id, "succeeded");
   } catch (error) {
     active.delete(job.id);
     const message = error instanceof Error ? error.message : String(error);
@@ -166,17 +159,18 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       appendLog("stderr", `Subprocess cleanup failed: ${String(error)}`);
       child?.stdout?.destroy(); child?.stderr?.destroy(); child?.unref();
     }
-    try { await records?.stop(); } finally { store.closeLog(job.id); }
+    runtime.previewTokens.delete(job.id);
+    store.closeLog(job.id);
     collectDiagnostics();
     active.delete(job.id);
     cancelling.delete(job.id);
     pausing.delete(job.id);
     const finished = store.getJob(job.id);
-    if (telemetryKind === "sample" && finished?.status === "succeeded" && finished.items > 0) {
+    if (telemetryKind === "sample" && finished?.status === "succeeded" && finished.sampleCount > 0) {
       const age = store.firstSampleRecordsAge(job.projectId, job.id);
       if (age !== undefined) recordTelemetry("first_sample_records", { duration: durationBucket(age) });
     }
-    if (finished && finished.status !== "paused") recordTelemetry("crawl_completed", { workflow: telemetryWorkflow, kind: telemetryKind, outcome: finished.status === "succeeded" ? "succeeded" : finished.status === "cancelled" ? "cancelled" : "failed", duration: durationBucket(Date.now() - telemetryStarted), records: finished.items > 0 ? "some" : "none" });
+    if (finished && finished.status !== "paused") recordTelemetry("crawl_completed", { workflow: telemetryWorkflow, kind: telemetryKind, outcome: finished.status === "succeeded" ? "succeeded" : finished.status === "cancelled" ? "cancelled" : "failed", duration: durationBucket(Date.now() - telemetryStarted), records: finished.sampleCount > 0 ? "some" : "none" });
   }
 }
 
@@ -197,7 +191,6 @@ async function tick() {
 export function ensureOrchestrator() {
   if (state.stopping) return;
   if (!state.timer) {
-    mkdirSync(workDirectory(), { recursive: true });
     store.reconcileRunningJobs();
     state.timer = setInterval(() => void tick(), Math.max(250, Number(process.env.WEBUSE_POLL_MS || 1000)));
     state.timer.unref();
@@ -226,7 +219,7 @@ export async function pauseExecution(id: number) {
   const child = active.get(id);
   if (!child || cancelling.has(id)) return false;
   let checkpoint: { ready?: boolean };
-  try { checkpoint = JSON.parse(readFileSync(join(workDirectory(), String(id), "checkpoint.json"), "utf8")); }
+  try { checkpoint = JSON.parse(readFileSync(join(executionStateDirectory(job.metadata.workspacePath as string, id), "checkpoint.json"), "utf8")); }
   catch { throw new Error("No resumable checkpoint is ready. Pause requires SQLite request state; retry after the crawler starts."); }
   if (!checkpoint.ready) throw new Error("The crawler is between spiders or has finished; inspect its status and retry if still running.");
   pausing.add(id);

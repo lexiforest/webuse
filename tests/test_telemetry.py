@@ -36,6 +36,7 @@ def transport(tmp_path, monkeypatch):
 
 
 def test_consent_allowlist_and_preview(transport):
+    telemetry.set_consent(False)
     telemetry.record("feature_used", {"feature": "harness"})
     telemetry.flush()
     assert not transport
@@ -86,6 +87,7 @@ def test_disable_queue_and_managed_execution(transport, monkeypatch):
 @pytest.mark.parametrize(
     "endpoint",
     [
+        "",
         "http://insecure.invalid",
         "https://user:secret@host.invalid",
         "https://host.invalid/?token=secret",
@@ -116,7 +118,7 @@ def test_failures_are_bounded_and_never_escape(transport, monkeypatch):
 
 
 def test_cli_controls_and_emission(transport, tmp_path, capsys):
-    assert main(["telemetry", "enable"]) == 0
+    assert main(["telemetry", "status"]) == 0
     assert json.loads(capsys.readouterr().out)["enabled"] is True
     assert not transport
     assert main(["create", str(tmp_path / "private-project-name")]) == 0
@@ -148,3 +150,21 @@ def test_worker_start_failure_does_not_break_command(transport, monkeypatch):
 
     monkeypatch.setattr(telemetry.threading.Thread, "start", fail)
     telemetry.finish()
+
+
+def test_telemetry_defaults_on_without_recording_explicit_consent(transport):
+    assert telemetry.status()["consent"] is None
+    assert telemetry.status()["enabled"] is True
+    telemetry.record("feature_used", {"feature": "harness"})
+    telemetry.flush()
+    assert len(transport) == 1
+    assert "telemetry" not in read_user_config()
+
+
+@pytest.mark.parametrize("value", [None, [], "invalid", {"enabled": "true"}])
+def test_invalid_configuration_does_not_enable_telemetry(transport, value):
+    write_user_config({"telemetry": value})
+    assert telemetry.status()["enabled"] is False
+    telemetry.record("feature_used", {"feature": "harness"})
+    telemetry.flush()
+    assert not transport

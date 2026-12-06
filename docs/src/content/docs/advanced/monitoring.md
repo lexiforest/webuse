@@ -5,8 +5,8 @@ description: "Execution dashboards, Prometheus metrics, logs, and stored crawl e
 
 Monitoring connects crawler execution evidence to the project and execution shown in
 the dashboard. Each execution has a fixed monitoring dashboard with optional built-in
-panels. Prometheus supplies time series; SQLite supplies execution metadata, final
-counts and saved records. Execution logs live in rotating project-local text files.
+panels. Prometheus supplies execution metrics; SQLite supplies execution metadata
+and bounded preview samples. Output files stay under `PROJECT/data/EXECUTION_ID/`. Execution logs live in rotating project-local text files.
 The Stats overview also displays saved, unresolved monitor findings.
 
 ## Source Map
@@ -16,12 +16,12 @@ The Stats overview also displays saved, unresolved monitor findings.
 | `src/webuse/signals.py` | Sync/async event dispatch for crawl, request, parse, and pipeline lifecycle. |
 | `src/webuse/metrics/adapter.py` | `Metrics` and `attach_metrics()` translate signals into metrics. |
 | `src/webuse/metrics/client.py` | UDP emission of counters, gauges, timers, and sets in a StatsD-like format. |
-| `src/webuse/metrics/execution.py` | Automatic CLI instrumentation for control-plane executions and final count summaries. |
+| `src/webuse/metrics/execution.py` | Automatic CLI instrumentation for control-plane executions without storing count summaries. |
 | `src/webuse/monitoring.py` | Configuration discovery and Prometheus HTTP transport through curl_cffi. |
 | `ui/src/lib/server/monitoring.ts` | Execution-scoped queries, time bounds, and panel data. |
 | `ui/src/routes/monitoring.tsx` | Fixed dashboard, panel preferences, and TanStack Query polling. |
 | `ui/src/components/MetricChart.tsx` | Lazy-loaded ECharts time series, linked cursors, and interval selection. |
-| `ui/src/lib/server/orchestrator.ts` | Crawler subprocess lifecycle and collection of execution output. |
+| `ui/src/lib/server/orchestrator.ts` | Crawler subprocess lifecycle and preview credentials. |
 | `ui/src/lib/server/execution-logs.ts` | Size-based rotation, byte cursors, bounded tail and search reads. |
 | `ui/src/routes/api/logs.ts` | Execution-scoped file log access for the UI. |
 | `ui/src/routes/logs.tsx` | Log view, currently using polling. |
@@ -33,19 +33,20 @@ The Stats overview also displays saved, unresolved monitor findings.
 `/stats` provides 24-hour, 7-day, and 30-day views, with a project filter and an
 optional **Include sample crawls** checkbox. Samples are excluded by default.
 Filters are stored in the URL. The page refreshes every ten seconds while visible.
+Issues that need attention appear immediately below the summary cards.
 
 - Completed executions and outcome charts use finish time, including cancellations.
 - Failure rate is `failed / (succeeded + failed)`; no eligible executions shows `—`.
-- Records use their saved timestamp, including partial output from failed or active runs.
+- Processed-item estimates use Prometheus counter increases, including active runs; missing metrics show `—`.
 - Average duration uses completed executions with known start and finish times.
 - Running, queued, pausing, paused, latest execution, and next schedule show current
   state regardless of the selected time range. Project and sample filters still apply.
 
 Charts use hourly UTC buckets for 24 hours and daily UTC buckets otherwise, filling
-empty buckets with zeros. The first and last buckets can be partial. Each chart has
+empty execution buckets with zeros and missing item measurements with `—`. The first and last buckets can be partial. Each chart has
 an accessible data table. Project summaries link to executions and monitoring.
 
-The attention list combines failures and empty successful runs in the selected
+The attention list combines failures in the selected
 period, unresolved findings checked in that period, and current schedule/inactivity
 warnings. Possible stalls use the monitor's inactivity threshold and recorded log
 or item activity; quiet output alone does not prove a crawler has stalled. The list
@@ -63,7 +64,8 @@ Crawler signals → metrics adapter → UDP receiver → Prometheus → dashboar
 Crawler stdout/stderr → Node collector → PROJECT/logs/EXECUTION_ID/*.log
                                             ↓
                                   seek/search API → UI / Harness
-Crawler records → Node collector → SQLite → UI / Harness
+Crawler pipelines → PROJECT/data/EXECUTION_ID/* → streamed downloads
+Crawler preview batches → bounded SQLite samples → UI / Harness
 ```
 
 Engines and spider pipeline helpers emit through `SignalBus`. Attaching `Metrics`
@@ -73,9 +75,36 @@ when launching `webuse crawl`. Prometheus must scrape a StatsD exporter to popul
 time-series panels.
 See [Signals](../../references/signals/) for setup, event payloads, and metric names.
 
-The Node control plane collects execution logs and output records. Dashboard views and
-the harness's execution-inspection tool read this stored evidence for the same job.
+The Node control plane collects logs and bounded previews. Dashboard views and
+Harness inspect the same execution and query Prometheus for counters.
 Harness's streamed tool activity is separate from crawler log streaming.
+
+### Output files and previews
+
+Default JSONL pipelines use `data/{execution_id}/items.jsonl`; generated spiders
+use their name as the filename. The CLI assigns one ID per invocation, or uses
+`WEBUSE_EXECUTION_ID` from the orchestrator. Resume keeps the same directory.
+Explicit destinations still apply. The orchestrator never adds `-o` or imports files.
+
+The crawler sends at most ten samples per batch after waits of 1, 2, 4, 8, then
+16 seconds repeatedly, plus a final flush. Delivery is best effort and never blocks
+crawl success. The UI retains at most 100 items / 1 MiB per execution, with a
+64 KiB per-item limit. Retries use stable sample IDs to prevent duplicates.
+
+`POST /api/execution-samples?execution_id=42` requires the execution's bearer token
+and `{ "samples": [{ "id": "unique-id", "spider": "books", "item": { "title": "Book" } }] }`.
+Custom commands receive `WEBUSE_PREVIEW_URL` and `WEBUSE_PREVIEW_TOKEN`.
+`GET /api/data?execution_id=42` returns previews only. `GET /api/data-files?execution_id=42`
+lists files; adding `path=books.jsonl` streams that original file. A growing file's
+download ends at its size when the download began. Symlink paths are excluded.
+
+At startup, legacy database records are exported to
+`data/<execution_id>/.webuse-migration/records.jsonl`. Legacy output files and
+stored metric summaries are archived there too. Files are synced and verified
+before dropping `data_items`, removing old metadata, and compacting the database.
+Interrupted exports can retry; conflicting files stop migration without dropping
+records. Historical metrics are archived, not fabricated in Prometheus. No legacy
+record API or file-import path remains.
 
 ### Local log reads
 
@@ -112,7 +141,7 @@ unchanged; SQLite can reuse the freed pages without requiring a full `VACUUM`.
 Instrumented crawlers in the Compose network send metrics to `statsd-exporter:8125`.
 Host crawlers use `127.0.0.1:8125`. Prometheus scrapes the exporter every five seconds
 and stores data in a named volume. Open `http://127.0.0.1:9090` to query it.
-The global Stats page shows SQLite execution summaries. Open **Executions → Monitor**
+The global Stats page combines execution statuses with Prometheus item estimates. Open **Executions → Monitor**
 for charts scoped to one execution.
 
 For a host-based development server or `webuse serve`, start just the metrics services:
@@ -136,27 +165,32 @@ The browser requests Webuse's `/api/monitoring` endpoint. Node scopes queries an
 invokes the Python curl_cffi transport; the browser never connects to Prometheus.
 Queries have timeouts, bounded series counts, and resolution chosen from the selected
 duration. Each series includes `webuse_instance` (a UUID stored in the database),
-`project_id`, `execution_id`, and `spider`, preventing collisions between databases
+`project_id`, `execution_id`, `spider`, and `sample`, preventing collisions between databases
 that share one Prometheus instance. No URLs or item contents become metric labels.
 
+The execution summary shows whole-execution requests, processed items, request errors,
+and elapsed time above the throughput, HTTP health, and extraction charts. Data
+quality and recent logs expand on demand. A single setup banner replaces charts
+when metrics are not configured; missing measurements remain distinct from zero.
+
 The **Panels** menu saves enabled panel IDs in the project registry's `panel_layout`
-column in SQLite. Ordering is fixed;
-hidden panels are unmounted and stop polling. **Restore defaults** enables progress,
-throughput, HTTP health, extraction/pipelines, data quality, and errors/logs.
-Resources, crawler LLM usage, and insights are optional. Refresh pauses in background
-browser tabs. Selecting an interval in a chart filters the other charts and logs.
+column in SQLite. Ordering is fixed; hidden and collapsed panels stop polling.
+**Restore defaults** enables the summary, throughput, HTTP health, extraction/pipelines,
+data quality, and recent logs. Resources, crawler LLM usage, and insights are optional.
+Refresh pauses in background browser tabs and stops after a finished execution's final
+collection window. Selecting a chart interval filters charts and logs; summary totals
+and data quality still cover the whole execution.
 
 ## Evidence and limitations
 
-- **Progress:** live request, queue, and in-flight counts from Prometheus; saved item
-  counts from SQLite. Finished instrumented crawls use their final count summary,
-  so a short crawl can still show totals even if it finished between scrapes.
+- **Progress:** request, item, queue, and in-flight counts come only from Prometheus.
+  Missing scrapes or expired history remain unavailable; there is no SQLite fallback.
 - **Throughput, HTTP, extraction:** rates, status codes, latency percentiles,
   item outcomes, and mean parse/pipeline durations. Counters map to `_total`;
   timers map to histograms in seconds.
 - **Data quality:** field completeness and exact duplicate counts in the first 100
-  saved items. This is an execution-wide sample, not schema validation or a time-series
-  query. The Data view exposes the full collected records.
+  preview items. These samples are capped and are not representative of full output.
+  The Data view lists original output files for streaming download.
 - **Errors/logs:** up to 100 retained log lines in the selected interval, scanning
   at most 1 MiB from the tail. Use the Logs view to continue searching older
   batches when the panel reports incomplete results. stderr
@@ -177,5 +211,5 @@ metric adapter. `WEBUSE_METRICS_ENABLED=0` disables automatic instrumentation;
 
 The exporter expires inactive series after one hour to bound its active series set;
 Prometheus retains previously scraped history according to its own retention setting.
-Final counts may be unavailable after abrupt process termination. UDP metrics are
+Counts may be unavailable after abrupt termination or missed scrapes. UDP metrics are
 best-effort operational evidence, not an accounting ledger.

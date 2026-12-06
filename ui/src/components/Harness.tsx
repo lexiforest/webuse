@@ -208,7 +208,7 @@ export default function Harness(props: HarnessProps) {
               <div class="llm-empty">
                 <h2>{props.emptyTitle}</h2>
                 <p>{props.emptyDescription}</p>
-                <Show when={props.starter}>{starter => <Button class="mt-4" type="button" variant="outline" disabled={props.disabled || props.loading} onClick={() => { props.onValueChange(starter().prompt); composer.focus(); }}> {starter().label}</Button>}</Show>
+                <Show when={props.starter}>{starter => <Button class="mt-4" type="button" variant="secondary" disabled={props.disabled || props.loading} onClick={() => { props.onValueChange(starter().prompt); composer.focus(); }}> {starter().label}</Button>}</Show>
               </div>
             }
           >
@@ -310,10 +310,10 @@ export default function Harness(props: HarnessProps) {
               <ThinkingLevelButton value={props.thinkingLevel ?? "medium"} disabled={props.disabled || props.loading || props.thinkingSaving} onChange={value => props.onThinkingLevelChange?.(value)} />
             </Show>
             <Show when={(props.pending || props.waiting) && props.onCancel}>
-              <Button variant="ghost" size="sm" type="button" onClick={() => props.onCancel?.()} aria-label="Stop this thread and cancel its queued messages" title="Stop this thread and cancel its queued messages"><FiSquare size={12} aria-hidden="true" />Stop</Button>
+              <Button variant="secondary" type="button" onClick={() => props.onCancel?.()} aria-label="Stop this thread and cancel its queued messages" title="Stop this thread and cancel its queued messages"><FiSquare size={12} aria-hidden="true" />Stop</Button>
             </Show>
             <Button
-              class="llm-send-button"
+              class="llm-send-button h-auto border-0 py-2 text-sm"
               aria-label="Send message"
               disabled={props.disabled || !props.value.trim() || props.submitting || props.thinkingSaving || props.loading}
               type="button"

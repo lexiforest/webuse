@@ -46,7 +46,7 @@ def query(base, spec):
             for key, value in spec.items()
             if key in {"query", "start", "end", "step", "time"}
         }
-        params.update(timeout="5s", limit=50)
+        params.update(timeout="5s", limit=max(1, min(100, int(spec.get("limit", 50)))))
         response = requests.get(
             f"{base.rstrip('/')}/api/v1/{endpoint}",
             params=params,

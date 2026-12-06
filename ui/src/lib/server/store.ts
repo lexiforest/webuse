@@ -9,6 +9,7 @@ import { runtime } from "./runtime";
 import { watchedWorkspace } from "./workspace-watch";
 import { statSync } from "node:fs";
 import { ExecutionLogWriter, logDirectory, readLogs, lastLogActivity, deleteLogs, type LogOptions } from "./execution-logs";
+import { defaultExplorerLayout, type ExplorerLayout } from "../explorer-layout";
 import { defaultPanels, panelSelection } from "../monitoring";
 import { assertWorkspaceIdle, initializeWorkspace, initializeConversionWorkspace, projectDirectory, readWorkspace, workspaceDisplayPath, writeWorkspace, WorkspaceConflict, type ProjectFile } from "./workspace";
 export type { ProjectFile } from "./workspace";
@@ -83,7 +84,7 @@ function jobRow(row: Row) {
     startedAtMs: Number(row.started_at || row.created_at),
     finishedAtMs: row.finished_at ? Number(row.finished_at) : null,
     duration: displayDuration(row.started_at, row.finished_at),
-    items: Number(row.items || 0),
+    sampleCount: Number(row.sampleCount || 0),
     metadata,
   };
 }
@@ -114,6 +115,17 @@ export const store = {
     sqlite.prepare("UPDATE projects SET panel_layout = ? WHERE id = ?").run(JSON.stringify(value), projectId);
     return value;
   },
+  explorerLayout(projectId: number): ExplorerLayout {
+    const row = sqlite.prepare("SELECT expanded_folders, sidebar_open FROM project_explorer_layout WHERE project_id=?").get(projectId);
+    return row ? { expandedFolders: parseJson(row.expanded_folders, []), sidebarOpen: !!row.sidebar_open } : defaultExplorerLayout();
+  },
+  saveExplorerLayout(projectId: number, input: unknown): ExplorerLayout {
+    const value = input as ExplorerLayout | undefined;
+    if (!value || typeof value.sidebarOpen !== "boolean" || !Array.isArray(value.expandedFolders) || value.expandedFolders.length > 1000 || value.expandedFolders.some(path => typeof path !== "string" || !path || path.length > 1024 || path.includes("\\") || path.includes("\0") || path.split("/").some(part => !part || part === "." || part === ".."))) throw new Error("Invalid file explorer layout.");
+    const expandedFolders = [...new Set(value.expandedFolders)].sort();
+    sqlite.prepare("INSERT INTO project_explorer_layout(project_id, expanded_folders, sidebar_open) VALUES(?,?,?) ON CONFLICT(project_id) DO UPDATE SET expanded_folders=excluded.expanded_folders, sidebar_open=excluded.sidebar_open").run(projectId, JSON.stringify(expandedFolders), Number(value.sidebarOpen));
+    return { expandedFolders, sidebarOpen: value.sidebarOpen };
+  },
   countProjects() { return Number(sqlite.prepare("SELECT COUNT(*) total FROM projects").get()!.total); },
   listProjects(limit = -1, offset = 0) {
     return (sqlite.prepare(`SELECT p.*, COALESCE((SELECT status FROM jobs WHERE project_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1), 'Ready') status FROM projects p ORDER BY id DESC LIMIT ? OFFSET ?`).all(limit, offset) as Row[]).map(projectRow);
@@ -127,7 +139,7 @@ export const store = {
     if (!row) return undefined;
     const project = projectRow(row);
     const workspace = editor ? watchedWorkspace(project.workspacePath, editor.force) : readWorkspace(project.workspacePath);
-    return { ...project, ...workspace };
+    return { ...project, ...workspace, explorerLayout: this.explorerLayout(id) };
   },
   createProject(value: ProjectInput, source?: { directory: string; revision: string }) {
     const workspacePath = projectFolderName(value.name);
@@ -187,7 +199,7 @@ export const store = {
       for (const row of sqlite.prepare("SELECT id FROM jobs WHERE project_id = ?").all(id) as { id: number }[]) {
         this.closeLog(row.id);
         deleteLogs(jobLogDirectory(row.id));
-        sqlite.prepare("DELETE FROM data_items WHERE job_id = ?").run(row.id);
+        sqlite.prepare("DELETE FROM execution_samples WHERE job_id = ?").run(row.id);
       }
       sqlite.prepare("DELETE FROM jobs WHERE project_id = ?").run(id);
       sqlite.prepare("DELETE FROM projects WHERE id = ?").run(id);
@@ -200,15 +212,15 @@ export const store = {
   },
   listJobs(projectId?: number, limit = -1, offset = 0) {
     const condition = projectId ? "WHERE j.project_id = ?" : "";
-    return (sqlite.prepare(`SELECT j.*, p.project_name project, (SELECT COUNT(*) FROM data_items d WHERE d.job_id = j.id) items FROM jobs j JOIN projects p ON p.id = j.project_id ${condition} ORDER BY j.created_at DESC, j.id DESC LIMIT ? OFFSET ?`).all(...(projectId ? [projectId] : []), limit, offset) as Row[]).map(jobRow);
+    return (sqlite.prepare(`SELECT j.*, p.project_name project, (SELECT COUNT(*) FROM execution_samples d WHERE d.job_id = j.id) sampleCount FROM jobs j JOIN projects p ON p.id = j.project_id ${condition} ORDER BY j.created_at DESC, j.id DESC LIMIT ? OFFSET ?`).all(...(projectId ? [projectId] : []), limit, offset) as Row[]).map(jobRow);
   },
   getJob(id: number) {
-    const row = sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) items FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN data_items d ON d.job_id = j.id WHERE j.id = ? GROUP BY j.id`).get(id) as Row | undefined;
+    const row = sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) sampleCount FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN execution_samples d ON d.job_id = j.id WHERE j.id = ? GROUP BY j.id`).get(id) as Row | undefined;
     return row ? jobRow(row) : undefined;
   },
   firstSampleRecordsAge(projectId: number, jobId: number) {
     try {
-      const previous = sqlite.prepare("SELECT 1 FROM jobs j WHERE j.project_id = ? AND j.id != ? AND j.status = 'succeeded' AND json_extract(j.metadata, '$.assistantSample') IS NOT NULL AND EXISTS (SELECT 1 FROM data_items d WHERE d.job_id = j.id) LIMIT 1").get(projectId, jobId);
+      const previous = sqlite.prepare("SELECT 1 FROM jobs j WHERE j.project_id = ? AND j.id != ? AND j.status = 'succeeded' AND json_extract(j.metadata, '$.assistantSample') IS NOT NULL AND EXISTS (SELECT 1 FROM execution_samples d WHERE d.job_id = j.id) LIMIT 1").get(projectId, jobId);
       const project = sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(projectId) as { workspace_path: string } | undefined;
       return !previous && project ? Date.now() - statSync(projectDirectory(project.workspace_path)).birthtimeMs : undefined;
     } catch { return undefined; }
@@ -267,14 +279,12 @@ export const store = {
   readLogs(jobId: number, options: LogOptions = {}) { return readLogs(jobLogDirectory(jobId), jobId, options); },
   listLogs(jobId: number, limit = 100) { return this.readLogs(jobId, { direction: "forward", limit }).logs; },
   lastLogActivity(jobId: number) { return lastLogActivity(jobLogDirectory(jobId)); },
-  insertDataItem(jobId: number, item: Record<string, unknown>) { sqlite.prepare("INSERT INTO data_items (job_id, url, item, created_at) VALUES (?, ?, ?, ?)").run(jobId, typeof item.url === "string" ? item.url : null, JSON.stringify(item), Date.now()); },
-  clearDataItems(jobId: number) { sqlite.prepare("DELETE FROM data_items WHERE job_id = ?").run(jobId); },
-  countDataItems(jobId?: number) {
-    return Number(sqlite.prepare(`SELECT COUNT(*) total FROM data_items ${jobId ? "WHERE job_id = ?" : ""}`).get(...(jobId ? [jobId] : []))!.total);
+  countSamples(jobId: number) {
+    return Number(sqlite.prepare("SELECT COUNT(*) total FROM execution_samples WHERE job_id=?").get(jobId)!.total);
   },
-  listDataItems(jobId?: number, limit = -1, offset = 0) {
-    const rows = (jobId ? sqlite.prepare("SELECT * FROM data_items WHERE job_id = ? ORDER BY id LIMIT ? OFFSET ?").all(jobId, limit, offset) : sqlite.prepare("SELECT * FROM data_items ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?").all(limit < 0 ? 500 : limit, offset)) as Row[];
-    return rows.map(row => ({ id: row.id, jobId: row.job_id, url: row.url || "", item: parseJson(row.item, {}), createdAt: displayDate(row.created_at) }));
+  listSamples(jobId: number, limit = 100, offset = 0) {
+    const rows = sqlite.prepare("SELECT id,job_id,spider,item,created_at FROM execution_samples WHERE job_id=? ORDER BY id LIMIT ? OFFSET ?").all(jobId, Math.min(100, Math.max(0, limit)), offset) as Row[];
+    return rows.map(row => ({ id: row.id, jobId: row.job_id, spider: row.spider, item: parseJson<Record<string, unknown>>(row.item, {}), createdAt: displayDate(row.created_at) }));
   },
   enqueueDueJobs(now = Date.now()) {
     for (const row of sqlite.prepare("SELECT * FROM projects ORDER BY id").all() as Row[]) {

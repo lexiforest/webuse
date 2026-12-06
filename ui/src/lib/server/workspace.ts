@@ -35,6 +35,8 @@ export function workspaceDisplayPath(path: string) {
 export function includedPath(path: string) {
   return !path.split("/").some(part => omittedNames.has(part))
     && path !== "logs" && !path.startsWith("logs/")
+    && path !== "data" && !path.startsWith("data/")
+    && path !== ".webuse/executions" && !path.startsWith(".webuse/executions/")
     && path !== ".webuse/selectors.json";
 }
 export function validFilePath(path: string) {

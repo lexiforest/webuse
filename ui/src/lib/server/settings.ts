@@ -1,21 +1,21 @@
 import { getSettings } from "./global-config";
-import { resolve } from "node:path";
 import { store } from "./store";
 import { optionalTokens, type LimitOverrides } from "./model-limits";
 import { prometheusUrl } from "../monitoring";
 
 export type SettingsValue = {
-  runtime: { databasePath: string; workDirectory: string; concurrency: string };
+  runtime: { databasePath: string; concurrency: string };
   llm: { apiKey: string; baseUrl: string; model: string } & LimitOverrides;
   harness: { maxToolCalls: string; turnTimeoutSeconds: string; globalAgentsMd: string };
   monitoring: { prometheusUrl: string };
 };
 
+export const DEFAULT_EXECUTION_CONCURRENCY = 4;
+
 export const defaults: SettingsValue = {
   runtime: {
     databasePath: store.databasePath,
-    workDirectory: resolve(process.env.WEBUSE_WORK_DIR || "./executions"),
-    concurrency: process.env.WEBUSE_CONCURRENCY || "1",
+    concurrency: process.env.WEBUSE_CONCURRENCY || String(DEFAULT_EXECUTION_CONCURRENCY),
   },
   llm: {
     apiKey: process.env.WEBUSE_LLM_API_KEY || process.env.OPENAI_API_KEY || "",
@@ -38,7 +38,7 @@ function optionalLimit(value: unknown, label: string, maximum = Number.MAX_SAFE_
 export function normalizedSettings(value: unknown): SettingsValue {
   const root = section(value); const runtime = section(root.runtime); const llm = section(root.llm); const harness = section(root.harness);
   return {
-    runtime: { databasePath: text(runtime.databasePath), workDirectory: text(runtime.workDirectory), concurrency: text(runtime.concurrency) },
+    runtime: { databasePath: text(runtime.databasePath), concurrency: text(runtime.concurrency) },
     llm: { apiKey: text(llm.apiKey), baseUrl: text(llm.baseUrl), model: text(llm.model), contextWindow: optionalTokens(llm.contextWindow, "Context window"), maxOutputTokens: optionalTokens(llm.maxOutputTokens, "Maximum output tokens") },
     harness: { maxToolCalls: optionalLimit(harness.maxToolCalls, "Tool limit"), turnTimeoutSeconds: optionalLimit(harness.turnTimeoutSeconds, "Turn time limit", 2_147_483), globalAgentsMd: text(harness.globalAgentsMd) },
     monitoring: { prometheusUrl: prometheusUrl(section(root.monitoring).prometheusUrl) },
@@ -56,7 +56,7 @@ export function validatedSettings(value: unknown) {
       if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
     } catch { throw new Error("Model base URL must be an HTTP(S) URL without embedded credentials."); }
   }
-  const concurrency = Number(settings.runtime.concurrency || 1);
+  const concurrency = Number(settings.runtime.concurrency || DEFAULT_EXECUTION_CONCURRENCY);
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new Error("Concurrency must be a positive integer.");
   return settings;
 }
@@ -84,7 +84,6 @@ export function effectiveSettings() {
   return {
     runtime: {
       databasePath: defaults.runtime.databasePath,
-      workDirectory: saved.runtime.workDirectory || defaults.runtime.workDirectory,
       concurrency: saved.runtime.concurrency || defaults.runtime.concurrency,
     },
     llm: modelDefaults(llm),

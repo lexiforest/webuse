@@ -1,3 +1,6 @@
+import { addStatsMetrics } from "../src/lib/server/stats-metrics";
+import { statsOverview } from "../src/lib/server/stats";
+import { sample } from "./sample-fixture";
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -20,7 +23,7 @@ const project = store.createProject({ name: "Monitoring fixture", files: [] });
 const other = store.createProject({ name: "Independent panels", files: [] });
 const job = store.createJob(project.id)!;
 store.finishJob(job.id, "succeeded");
-const directory = join(process.env.WEBUSE_WORK_DIR!, "monitoring-fixture");
+const directory = join(process.env.WEBUSE_TEST_DIR!, "monitoring-fixture");
 mkdirSync(directory, { recursive: true });
 try {
   assert.deepEqual(store.monitoringPanels(project.id), defaultPanels);
@@ -52,7 +55,7 @@ try {
   assert.throws(() => executionRange(execution, undefined, undefined, NaN));
   const normalized = normalizeSeries({ data: { resultType: "matrix", result: [{ metric: { status: "200" }, values: [[1, "NaN"], [2, "+Inf"], [3, "4.5"]] }] } }, "Responses", "/s");
   assert.deepEqual(normalized[0].values, [[1000, null], [2000, null], [3000, 4.5]]);
-  for (let i = 0; i < 110; i++) store.insertDataItem(job.id, { title: i % 2 ? null : "Book", value: 1 });
+  for (let i = 0; i < 110; i++) sample(job.id, { title: i % 2 ? null : "Book", value: 1 });
   const quality = await executionPanel(store.getJob(job.id)!, "quality", range);
   assert.equal(quality.stats![0].value, 100);
   assert.deepEqual(quality.rows!.find(row => row[0] === "title"), ["title", 50, 50]);
@@ -99,7 +102,7 @@ try {
 
     const calls = join(directory, "queries.jsonl");
     const probe = join(directory, "prometheus-probe");
-    writeFileSync(probe, `#!${process.execPath}\nconst fs = require('node:fs'); let input=''; process.stdin.on('data', c => input += c); process.stdin.on('end', () => { const value=JSON.parse(input); fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(value)+'\\n'); console.log(JSON.stringify(value.queries.map(q => ({ data: { resultType: q.start === undefined ? 'vector' : 'matrix', result: [{metric:{}, ...(q.start === undefined ? {value:[q.time || 1,'7']} : {values:[[q.start,'1'],[q.end,'NaN']]})}] } })))); });\n`, { mode: 0o755 });
+    writeFileSync(probe, `#!${process.execPath}\nconst fs = require('node:fs'); let input=''; process.stdin.on('data', c => input += c); process.stdin.on('end', () => { const value=JSON.parse(input); fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(value)+'\\n'); console.log(JSON.stringify(value.queries.map(q => ({ data: { resultType: q.start === undefined ? 'vector' : 'matrix', result: [{metric:{project_id:${project.id}}, ...(q.start === undefined ? {value:[q.time || 1,'7']} : {values:[[q.start,'1'],[q.end,'NaN']]})}] } })))); });\n`, { mode: 0o755 });
     process.env.WEBUSE_PYTHON_COMMAND = probe;
     saveSettings({ monitoring: { prometheusUrl: "http://fixture.invalid:9090" } });
     assert.equal((await testMonitoringConnection()).connected, true);
@@ -108,11 +111,20 @@ try {
     assert.equal(throughput.series[0].values.at(-1)![1], null);
     const queries = JSON.parse(readFileSync(calls, "utf8").trim().split("\n").at(-1)!).queries;
     assert.ok(queries.every((q: { query: string }) => q.query.includes(`execution_id="${job.id}"`) && q.query.includes(`project_id="${project.id}"`) && q.query.includes(store.monitoringInstance())));
-    const before = readFileSync(calls, "utf8");
-    store.updateJobMetadata(job.id, { monitoring: { totals: { request_finished: 13, request_error: 0 }, spiders: ["books"] } });
+    const liveProgress = await executionPanel(execution, "progress", range);
+    assert.equal(liveProgress.stats!.find(stat => stat.label === "Request errors")?.value, 7);
+    const progressQueries = JSON.parse(readFileSync(calls, "utf8").trim().split("\n").at(-1)!).queries;
+    assert.ok(progressQueries.some((query: { query: string }) => query.query.includes("webuse_request_error_total")));
+    const snapshot = statsOverview({range:"30d",includeSamples:false});
+    await addStatsMetrics(snapshot,{range:"30d",includeSamples:false});
+    assert.equal(snapshot.summary.records,7);
+    assert.equal(snapshot.projects.find(row=>row.id===project.id)?.records,7);
+    const statsQueries=JSON.parse(readFileSync(calls,"utf8").trim().split("\n").at(-1)!).queries;
+    assert.ok(statsQueries.length <= 5,"All 30 days fit within the adapter query budget");
+    assert.ok(statsQueries.some((q:{query:string;step?:number})=>q.step===86400 && q.query.includes('sample!="true"')));
     const final = await executionPanel(store.getJob(job.id)!, "progress", range);
-    assert.equal(final.stats![0].value, 13);
-    assert.equal(readFileSync(calls, "utf8"), before, "Final counts must not require Prometheus");
+    assert.equal(final.stats!.find(stat => stat.label === "Items processed")?.value, 7);
+    assert.ok(readFileSync(calls, "utf8").includes("webuse_item_processed_total"), "Finished counts also come from Prometheus");
   }
   console.log("Monitoring passed: connection precedence, execution isolation, panel persistence, range filtering, missing data, and final counts.");
 } finally {

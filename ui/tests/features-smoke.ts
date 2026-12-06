@@ -1,6 +1,8 @@
+import { sample as addSample } from "./sample-fixture";
+import { GET as dataFiles } from "../src/routes/api/data-files";
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
-import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { modelStatus, resolvedLlm, clearModelCache } from "../src/lib/server/models";
 import { store } from "../src/lib/server/store";
@@ -28,7 +30,7 @@ if (process.platform !== "win32") {
   const originalPython = process.env.WEBUSE_PYTHON_COMMAND;
   const originalEnvironment = { ...process.env };
   const originalSettings = getSettings();
-  const probe = join(process.env.WEBUSE_WORK_DIR!, "model-probe");
+  const probe = join(process.env.WEBUSE_TEST_DIR!, "model-probe");
   const probes = probe + "-calls";
   writeFileSync(probe, `#!${process.execPath}
 const fs = require('node:fs');
@@ -80,7 +82,7 @@ process.stdin.on('end', () => {
   const command = `${JSON.stringify(process.execPath)} crawler.cjs`;
   const project = store.createProject({ name: "Custom command", crawlCommand: command, files: [{ path: "crawler.cjs", content: `
 const fs = require('node:fs');
-const output = process.env.WEBUSE_OUTPUT_PATH;
+const output = require("node:path").join(process.env.WEBUSE_DATA_DIR, "custom.jsonl");
 fs.writeFileSync(output, JSON.stringify({cwd:process.cwd(), max:process.env.WEBUSE_MAX_REQUESTS, executionId:process.env.WEBUSE_EXECUTION_ID}) + '\\n');
 const bytes = Buffer.from(JSON.stringify({title:'書籍'}) + '\\n');
 fs.appendFileSync(output, bytes.subarray(0, 12));
@@ -91,15 +93,15 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   const createdBody = await created.json();
   assert.deepEqual(Object.keys(createdBody), ["execution"]);
   const execution = createdBody.execution;
-  await waitFor(() => store.getJob(execution.id)!.items === 1);
+  await waitFor(() => existsSync(join(project.workspacePath, "data", String(execution.id), "custom.jsonl")));
   assert.equal(store.getJob(execution.id)!.status, "running", "Records should appear while the command runs");
   await waitFor(() => store.getJob(execution.id)!.status === "failed");
   assert.equal(store.getJob(execution.id)!.command, command);
-  assert.deepEqual(store.listDataItems(execution.id).map(row => row.item), [{ cwd: realpathSync(project.workspacePath), max: "", executionId: String(execution.id) }, { title: "書籍" }, { last: true }]);
-  assert.equal(store.listLogs(execution.id).filter(row => String(row.message).includes("malformed JSONL")).length, 1);
-  const exported = exportData({ request: new Request(`http://localhost/api/data?execution_id=${execution.id}&format=jsonl`) } as APIEvent);
-  assert.equal(exported.headers.get("content-disposition"), `attachment; filename="execution-${execution.id}.jsonl"`);
-  assert.equal((await exported.text()).trim().split("\n").length, 3);
+  assert.equal(store.getJob(execution.id)!.sampleCount, 0, "Output files are never imported, including malformed JSONL");
+  assert.equal(store.listLogs(execution.id).filter(row => String(row.message).includes("malformed JSONL")).length, 0);
+  const exported = dataFiles(apiEvent(`data-files?execution_id=${execution.id}&path=custom.jsonl`));
+  assert.ok(exported.headers.get("content-disposition")?.includes("custom.jsonl"));
+  assert.equal(await exported.text(), readFileSync(join(project.workspacePath, "data", String(execution.id), "custom.jsonl"), "utf8"));
   const listed = await getExecutions(apiEvent(`executions?project_id=${project.id}`)).json();
   assert.deepEqual(Object.keys(listed), ["executions"]);
   assert.deepEqual(listed.executions.map((item: { id: number }) => item.id), [execution.id]);
@@ -113,19 +115,19 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   assert.equal(getLogs(apiEvent(`logs?execution_id=${execution.id}&cursor=../bad`)).status, 400);
   assert.equal(getLogs(apiEvent(`logs?execution_id=${execution.id}&limit=NaN`)).status, 400);
   const searched = await getLogs(apiEvent(`logs?execution_id=${execution.id}&q=malformed&stream=stderr`)).json();
-  assert.equal(searched.logs.length, 1);
+  assert.equal(searched.logs.length, 0);
 
   const data = await exportData(apiEvent(`data?execution_id=${execution.id}`)).json();
-  assert.deepEqual(data.dataItems, store.listDataItems(execution.id));
-  for (let index = 0; index < 23; index++) store.insertDataItem(execution.id, { index });
-  const allItems = store.listDataItems(execution.id);
+  assert.deepEqual(data.samples, store.listSamples(execution.id));
+  for (let index = 0; index < 23; index++) addSample(execution.id, { index });
+  const allItems = store.listSamples(execution.id);
   const middle = await exportData(apiEvent(`data?execution_id=${execution.id}&page=2&page_size=10`)).json();
-  assert.deepEqual(middle.dataItems, allItems.slice(10, 20));
-  assert.deepEqual(middle.pagination, { page: 2, pageSize: 10, totalItems: 26, totalPages: 3 });
+  assert.deepEqual(middle.samples, allItems.slice(10, 20));
+  assert.deepEqual(middle.pagination, { page: 2, pageSize: 10, totalItems: 23, totalPages: 3 });
   const last = await exportData(apiEvent(`data?execution_id=${execution.id}&page=999&page_size=10`)).json();
   assert.equal(last.pagination.page, 3);
-  assert.deepEqual(last.dataItems, allItems.slice(20));
-  assert.equal((await exportData(apiEvent(`data?execution_id=${execution.id}&format=jsonl&page=2&page_size=10`)).text()).trim().split("\n").length, 26, "Export includes every record, independent of the selected page");
+  assert.deepEqual(last.samples, allItems.slice(20));
+  assert.equal(exportData(apiEvent(`data?execution_id=${execution.id}&format=jsonl`)).status, 400);
   for (let index = 0; index < 22; index++) sqlite.prepare("INSERT INTO jobs(project_id,status,command,created_at,updated_at,finished_at) VALUES(?,'succeeded','fixture',1,1,1)").run(project.id);
   const jobs = store.listJobs(project.id);
   const jobPage = await getExecutions(apiEvent(`executions?project_id=${project.id}&page=2&page_size=10`)).json();
@@ -140,20 +142,20 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   assert.equal(projectPage.pagination.totalItems, projects.length);
   for (const [name, get] of [["projects", getProjects], ["executions", getExecutions], ["data", exportData]] as const) {
     for (const query of ["page=0", "page=-1", "page=1.5", "page=NaN", "page=9007199254740992", "page_size=0", "page_size=101", "page_size=", "page_size=2.5"]) {
-      assert.equal(get(apiEvent(`${name}?${query}`)).status, 400, `${name}: ${query}`);
+      assert.equal(get(apiEvent(`${name}?${query}${name === "data" ? `&execution_id=${execution.id}` : ""}`)).status, 400, `${name}: ${query}`);
     }
   }
   const emptyPage = await getExecutions(apiEvent("executions?project_id=999999&page=99&page_size=20")).json();
   assert.deepEqual(emptyPage.pagination, { page: 1, pageSize: 20, totalItems: 0, totalPages: 1 });
 
   const current = store.getProject(project.id)!;
-  store.updateProject(project.id, { ...current, files: [{ path: "crawler.cjs", content: `const fs = require('node:fs'); fs.writeFileSync(process.env.WEBUSE_OUTPUT_PATH, JSON.stringify({max:process.env.WEBUSE_MAX_REQUESTS})+'\\n'); setInterval(()=>{},1000);` }] });
+  store.updateProject(project.id, { ...current, files: [{ path: "crawler.cjs", content: `const fs = require('node:fs'); fs.writeFileSync(require('node:path').join(process.env.WEBUSE_DATA_DIR, 'custom.jsonl'), JSON.stringify({max:process.env.WEBUSE_MAX_REQUESTS})+'\\n'); setInterval(()=>{},1000);` }] });
   const sample = store.createJob(project.id, { assistantSample: { maxRequests: 2, deadline: Date.now() + 60_000 } })!;
   ensureOrchestrator();
-  await waitFor(() => store.getJob(sample.id)!.items === 1);
+  await waitFor(() => existsSync(join(project.workspacePath, "data", String(sample.id), "custom.jsonl")));
   assert.equal(cancelExecution(apiEvent(`executions?id=${sample.id}`, { method: "DELETE" })).status, 200);
   await waitFor(() => store.getJob(sample.id)!.status === "cancelled");
-  assert.deepEqual(store.listDataItems(sample.id)[0].item, { max: "2" });
+  assert.deepEqual(JSON.parse(readFileSync(join(project.workspacePath, "data", String(sample.id), "custom.jsonl"), "utf8")), { max: "2" });
 
   const broken = store.createProject({ name: "Log write failure", crawlCommand: "exit 0", files: [] });
   writeFileSync(join(broken.workspacePath, "logs"), "Not a directory");
@@ -179,4 +181,4 @@ const visual = visualSpiders({ spiders: { books: { path: "spiders/books.py" }, d
 assert.equal(visual.spiders.length, 2);
 assert.deepEqual(visual.spiders[0].config.start_urls, ["https://example.com"]);
 assert.ok(visual.notes.some(note => note.includes("missing.yaml")));
-console.log("Features passed: model discovery/precedence/status, custom commands, live and partial records, JSONL export, and referenced YAML visualization.");
+console.log("Features passed: model discovery/precedence/status, custom commands, original file downloads, bounded previews, and referenced YAML visualization.");

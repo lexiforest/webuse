@@ -12,7 +12,6 @@ services:
       HOST: 0.0.0.0
       PORT: 2951
       WEBUSE_DB_PATH: /data/webuse.db
-      WEBUSE_WORK_DIR: /data/executions
       WEBUSE_PYTHON_COMMAND: /app/.venv/bin/python
       WEBUSE_LOCAL_MODEL_HOST: host.docker.internal
       WEBUSE_PROMETHEUS_URL: http://prometheus:9090

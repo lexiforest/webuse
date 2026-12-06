@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import type { EChartsType } from "echarts/core";
 import type { MetricSeries } from "~/lib/monitoring";
+import { metricColor, metricLabel, metricUnit, metricValue } from "~/lib/metric-display";
 
 export default function MetricChart(props: { series: MetricSeries[]; group: string; onRange: (start: number, end: number) => void }) {
   let element!: HTMLDivElement;
@@ -35,15 +36,14 @@ export default function MetricChart(props: { series: MetricSeries[]; group: stri
     const series = props.series;
     instance?.setOption({
       animation: false, backgroundColor: "transparent", aria: { enabled: true },
-      color: ["#38bdf8", "#34d399", "#a78bfa", "#fb923c", "#fb7185", "#facc15"],
       textStyle: { color: "#9ca3af", fontFamily: "inherit" },
-      tooltip: { trigger: "axis", renderMode: "richText", axisPointer: { type: "line" } },
+      tooltip: { trigger: "axis", renderMode: "richText", axisPointer: { type: "line" }, valueFormatter: (value: number) => `${metricValue(value, series[0]?.unit || "")} ${metricUnit(series[0]?.unit || "")}` },
       legend: { type: "scroll", textStyle: { color: "#cbd5e1" }, top: 0 },
       grid: { left: 60, right: 15, top: 50, bottom: 65 },
       xAxis: { type: "time", axisLine: { lineStyle: { color: "#374151" } } },
-      yAxis: { type: "value", name: series[0]?.unit || "", splitLine: { lineStyle: { color: "#1f2937" } } },
+      yAxis: { type: "value", min: 0, name: metricUnit(series[0]?.unit || ""), axisLabel: { formatter: (value: number) => metricValue(value, series[0]?.unit || "") }, splitLine: { lineStyle: { color: "#1f2937" } } },
       dataZoom: [{ type: "slider", bottom: 5, height: 20, start: 0, end: 100, brushSelect: false, realtime: false, textStyle: { color: "#9ca3af" } }],
-      series: series.map(item => ({ name: item.name, type: "line", showSymbol: false, connectNulls: false, data: item.values })),
+      series: series.map(item => ({ name: metricLabel(item.name), type: "line", showSymbol: false, connectNulls: false, itemStyle: { color: metricColor(item.name) }, data: item.values })),
     }, { notMerge: true, silent: true });
   });
   return <div><div ref={element} class="h-64 w-full" role="img" aria-label={`Time series: ${props.series.map(item => item.name).join(", ")}`} /><span class="text-sm text-red-300">{error()}</span></div>;

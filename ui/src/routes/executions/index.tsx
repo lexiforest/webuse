@@ -13,7 +13,7 @@ type Execution = {
   status: "queued" | "running" | "pausing" | "paused" | "succeeded" | "failed" | "cancelled";
   startedAt: string;
   duration: string;
-  items: number;
+  sampleCount: number;
   metadata?: Record<string, unknown>;
 };
 
@@ -79,7 +79,7 @@ export default function Executions() {
         <TableView
           items={executions()}
           pagination={list.pagination()} onPageChange={list.setPage} onPageSizeChange={list.setPageSize}
-          columns={["ID", "Project", "Status", "Started", "Duration", "Items", "Actions"]}
+          columns={["ID", "Project", "Status", "Started", "Duration", "Preview samples", "Actions"]}
           loading={loading()}
           loadingText="Loading executions..."
           emptyText="No executions yet."
@@ -91,28 +91,28 @@ export default function Executions() {
               <td>{execution.status}</td>
               <td>{execution.startedAt}</td>
               <td>{execution.duration}</td>
-              <td>{execution.items}</td>
+              <td>{execution.sampleCount}</td>
               <td class="flex gap-2">
-                <Button variant="outline" as={A} class="gap-1.5" href={`/executions/${execution.id}/monitor`} size="sm">
+                <Button variant="secondary" as={A} href={`/executions/${execution.id}/monitor`}>
                   <FiActivity size={13} stroke-width={2} aria-hidden="true" />
                   Monitor
                 </Button>
-                <Button variant="outline" as={A} class="gap-1.5" href={`/executions/${execution.id}/logs`} size="sm">
+                <Button variant="secondary" as={A} href={`/executions/${execution.id}/logs`}>
                   <FiFileText size={13} stroke-width={2} aria-hidden="true" />
                   Logs
                 </Button>
-                <Button variant="outline" as={A} class="gap-1.5" href={`/executions/${execution.id}/data`} size="sm">
+                <Button variant="secondary" as={A} href={`/executions/${execution.id}/data`}>
                   <FiDatabase size={13} stroke-width={2} aria-hidden="true" />
                   Data
                 </Button>
                 <Show when={execution.status === "running" && execution.metadata?.checkpointCapable === true}>
-                  <Button size="sm" variant="outline" type="button" onClick={() => void controlExecution(execution.id, "pause")}>Pause</Button>
+                  <Button variant="secondary" type="button" onClick={() => void controlExecution(execution.id, "pause")}>Pause</Button>
                 </Show>
                 <Show when={execution.status === "paused"}>
-                  <Button size="sm" variant="outline" type="button" onClick={() => void controlExecution(execution.id, "resume")}>Resume</Button>
+                  <Button variant="secondary" type="button" onClick={() => void controlExecution(execution.id, "resume")}>Resume</Button>
                 </Show>
                 <Show when={["queued", "running", "pausing", "paused"].includes(execution.status)}>
-                  <Button size="sm" variant="destructive" type="button" onClick={() => cancelExecution(execution.id)}>
+                  <Button variant="destructive" type="button" onClick={() => cancelExecution(execution.id)}>
                     Cancel
                   </Button>
                 </Show>

@@ -132,9 +132,13 @@ def serve_command(args: argparse.Namespace) -> int:
         env["WEBUSE_CONFIG_PATH"] = str(
             Path(env["WEBUSE_CONFIG_PATH"]).expanduser().resolve()
         )
+    # Resolve an old override only for the server's one-time state migration.
+    if env.get("WEBUSE_WORK_DIR"):
+        env["WEBUSE_WORK_DIR"] = str(
+            Path(env["WEBUSE_WORK_DIR"]).expanduser().resolve()
+        )
     for name, default in (
         ("WEBUSE_DB_PATH", directory / "webuse.db"),
-        ("WEBUSE_WORK_DIR", directory / "executions"),
         ("WEBUSE_WORKSPACE_DIR", Path.home() / "webuse-projects"),
     ):
         env[name] = str(Path(env.get(name) or default).expanduser().resolve())

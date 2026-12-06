@@ -12,7 +12,7 @@ export async function testShutdown(entrypoint) {
     const executions = join(directory, "executions");
     await mkdir(executions);
     const manager = spawn(process.execPath, [entrypoint], {
-      env: { ...process.env, WEBUSE_DB_PATH: join(directory, "db.sqlite"), WEBUSE_WORK_DIR: executions, WEBUSE_WORKSPACE_DIR: join(directory, "workspaces"), WEBUSE_CONCURRENCY: "1" },
+      env: { ...process.env, WEBUSE_DB_PATH: join(directory, "db.sqlite"), WEBUSE_TEST_DIR: executions, WEBUSE_WORKSPACE_DIR: join(directory, "workspaces"), WEBUSE_CONCURRENCY: "1" },
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     });
     let output = "", pids;

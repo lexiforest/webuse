@@ -22,7 +22,7 @@ export default function StatsChart(props: { buckets: StatsSnapshot["buckets"]; k
     const buckets = props.buckets;
     const fields = props.kind === "outcomes" ? ["succeeded", "failed", "cancelled"] as const : ["records"] as const;
     chart()?.setOption({
-      useUTC: true, animation: false, backgroundColor: "transparent", aria: { enabled: true, label: { description: `${props.kind === "outcomes" ? "Completed executions by outcome" : "Records saved"}, in ${props.bucketMs === 3600000 ? "hourly" : "daily"} UTC buckets. Exact values are available in View chart data below.` } },
+      useUTC: true, animation: false, backgroundColor: "transparent", aria: { enabled: true, label: { description: `${props.kind === "outcomes" ? "Completed executions by outcome" : "Items processed"}, in ${props.bucketMs === 3600000 ? "hourly" : "daily"} UTC buckets. Exact values are available in View chart data below.` } },
       color: props.kind === "outcomes" ? ["#34d399", "#fb7185", "#94a3b8"] : ["#38bdf8"],
       textStyle: { color: "#9ca3af", fontFamily: "inherit" },
       tooltip: { trigger: "axis", renderMode: "richText", axisPointer: { type: "shadow" } },
@@ -31,8 +31,8 @@ export default function StatsChart(props: { buckets: StatsSnapshot["buckets"]; k
       xAxis: { type: "time", min: buckets[0]?.at, max: buckets.at(-1)?.at, axisLine: { lineStyle: { color: "#374151" } },
         axisLabel: { hideOverlap: true, formatter: (value: number) => new Date(value).toISOString().slice(props.bucketMs < 86400000 ? 11 : 5, props.bucketMs < 86400000 ? 16 : 10) } },
       yAxis: { type: "value", min: 0, minInterval: 1, splitLine: { lineStyle: { color: "#1f2937" } } },
-      series: fields.map(field => ({ name: field[0].toUpperCase() + field.slice(1), type: "bar", stack: "total", barMaxWidth: 28, data: buckets.map(bucket => [bucket.at, bucket[field]]) })),
+      series: fields.map(field => ({ name: field === "records" ? "Processed" : field[0].toUpperCase() + field.slice(1), type: "bar", stack: "total", barMaxWidth: 28, data: buckets.map(bucket => [bucket.at, bucket[field]]) })),
     }, { notMerge: true });
   });
-  return <div><div ref={element} class="h-64 w-full" role="img" aria-label={props.kind === "outcomes" ? "Completed executions by outcome over time, UTC" : "Records saved over time, UTC"} /><p role="status" class="text-sm text-amber-300">{error()}</p></div>;
+  return <div><div ref={element} class="h-64 w-full" role="img" aria-label={props.kind === "outcomes" ? "Completed executions by outcome over time, UTC" : "Items processed over time, UTC"} /><p role="status" class="text-sm text-amber-300">{error()}</p></div>;
 }

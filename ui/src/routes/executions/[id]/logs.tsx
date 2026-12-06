@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/button";
 import { useNavigate, useParams } from "@solidjs/router";
 import { For, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import ExecutionViewerLayout, { type ExecutionSummary } from "~/components/ExecutionViewerLayout";
@@ -82,12 +83,12 @@ export default function Logs() {
       <div class="space-y-2">
         <form class="flex gap-2" onSubmit={event => { event.preventDefault(); setQuery(search()); }}>
           <input aria-label="Search logs" class="min-w-0 flex-1 rounded bg-gray-900 px-3 py-2 text-sm" placeholder="Search retained logs" maxLength={200} value={search()} onInput={event => setSearch(event.currentTarget.value)} />
-          <button class="rounded bg-gray-800 px-3 text-sm" type="submit">Search</button>
-          <button class="rounded bg-gray-800 px-3 text-sm" type="button" onClick={() => void loadLogs("latest")}>Latest / follow</button>
+          <Button variant="primary" type="submit">Search</Button>
+          <Button variant="secondary" type="button" onClick={() => void loadLogs("latest")}>Latest / follow</Button>
         </form>
         {notice() && <div class="text-sm text-amber-400">{notice()}</div>}
         {error() && <div role="alert" class="text-sm text-red-400">{error()}</div>}
-        {hasOlder() && <button disabled={loading()} class="text-sm text-sky-400" onClick={() => { setFollowing(false); void loadLogs("older"); }}>Load older logs / continue search</button>}
+        {hasOlder() && <Button variant="secondary" disabled={loading()} onClick={() => { setFollowing(false); void loadLogs("older"); }}>Load older logs / continue search</Button>}
         <div class="text-xs text-gray-500">{following() ? "Following new output." : "Viewing history. Select Latest / follow to resume."} Up to 1,000 lines displayed.</div>
         <For each={logs()} fallback={<div class="text-sm text-gray-500">No matching logs in this batch.</div>}>
           {line => (

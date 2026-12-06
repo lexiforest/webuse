@@ -13,7 +13,7 @@ const result = (value: unknown) => ({ content: [{ type: "text" as const, text: J
 const optionalNumber = (minimum: number, maximum = Number.MAX_SAFE_INTEGER) => Type.Optional(Type.Union([Type.Integer({ minimum, maximum }), Type.Literal("")]));
 const objectOptions = { additionalProperties: false, minProperties: 1 };
 const updateSchema = Type.Object({
-  runtime: Type.Optional(Type.Object({ workDirectory: Type.Optional(Type.String()), concurrency: optionalNumber(1) }, objectOptions)),
+  runtime: Type.Optional(Type.Object({ concurrency: optionalNumber(1) }, objectOptions)),
   llm: Type.Optional(Type.Object({
     automatic: Type.Optional(Type.Literal(true)), baseUrl: Type.Optional(Type.String()), model: Type.Optional(Type.String()),
     contextWindow: optionalNumber(1), maxOutputTokens: optionalNumber(1),

@@ -1,7 +1,6 @@
 import argparse
 import asyncio
 import importlib
-import sys
 import time
 
 from ..llm import configure_openai_defaults
@@ -34,23 +33,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command not in ("serve", "telemetry"):
         configure_openai_defaults()
-    if (
-        args.command != "telemetry"
-        and sys.stdin.isatty()
-        and sys.stderr.isatty()
-        and telemetry.status()["consent"] is None
-        and not telemetry.status()["forcedOff"]
-    ):
-        print(
-            "Share anonymous usage counts and failure categories? No prompts, code, URLs, or identifiers. [y/N] ",
-            end="",
-            file=sys.stderr,
-            flush=True,
-        )
-        try:
-            telemetry.set_consent(input().strip().lower() in ("y", "yes"))
-        except (EOFError, OSError):
-            pass
     started = time.monotonic()
     if args.command == "crawl":
         telemetry.record("crawl_started", {"workflow": "cli", "kind": "manual"})

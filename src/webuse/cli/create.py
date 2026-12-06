@@ -60,7 +60,7 @@ Python `pipelines` attribute.
         ".gitignore": """.webuse/
 state/
 selectors.json
-output.jsonl
+data/
 *.sqlite
 *.sqlite-*
 """,

@@ -9,7 +9,7 @@ export type ExecutionSummary = {
   status: "queued" | "running" | "pausing" | "paused" | "succeeded" | "failed" | "cancelled";
   startedAt: string;
   duration: string;
-  items: number;
+  sampleCount: number;
   metadata?: Record<string, unknown>;
 };
 
@@ -63,16 +63,15 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
                       {execution => {
                         const active = () => String(execution.id) === props.selectedExecutionId();
                         return (
-                          <Button variant="outline"
+                          <Button variant="secondary"
                             class={`w-full justify-start text-left ${active() ? "border-sky-500 bg-sky-500/15 text-white" : ""}`}
-                            size="sm"
                             type="button"
                             onClick={() => props.onSelectExecution(execution)}
                           >
                             <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                               <span class="flex w-full items-center gap-2"><span class="truncate">Execution #{execution.id}</span><ValidationBadge metadata={execution.metadata} /></span>
                               <span class="text-[0.7rem] font-normal text-gray-400">
-                                {execution.status} - {execution.items} items
+                                {execution.status} - {execution.sampleCount} preview samples
                               </span>
                             </span>
                           </Button>

@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/button";
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 
 type Config = { enabled: boolean; pollSeconds: number; debounceSeconds: number; staleMinutes: number; timeoutSeconds: number; maxToolCalls: number; maxTokens: number };
@@ -33,7 +34,6 @@ export default function MonitorControls() {
     finally { setBusy(false); }
   }
   const action = (value: Record<string, unknown>) => void update("POST", { projectId: Number(projectId()), ...value });
-  const button = "rounded border border-gray-600 px-2 py-1 text-xs hover:bg-gray-700 disabled:opacity-40";
   onMount(() => { void refresh(); const timer = setInterval(() => void refresh(), 5000); onCleanup(() => { clearInterval(timer); controller.abort(); }); });
   return <section aria-labelledby="webie-monitoring" class="mb-4 rounded-lg border border-gray-700 p-4 text-sm text-gray-300">
     <h2 id="webie-monitoring" class="font-semibold text-white">Webie monitoring</h2>
@@ -41,17 +41,17 @@ export default function MonitorControls() {
     <Show when={status()}>{data => <div class="mt-3 space-y-3">
       <p class="text-xs text-gray-400">Webie checks changed runs and schedules, and posts useful advice in Webie. Checks use your configured model. Monitoring settings apply immediately.</p>
       <div class="flex flex-wrap items-center gap-2">
-        <button class={button} disabled={busy()} onClick={() => void update("PATCH", { enabled: !data().config.enabled })}>{data().config.enabled ? "Pause monitoring" : "Resume monitoring"}</button>
+        <Button variant="secondary" disabled={busy()} onClick={() => void update("PATCH", { enabled: !data().config.enabled })}>{data().config.enabled ? "Pause monitoring" : "Resume monitoring"}</Button>
         <select aria-label="Project to monitor" class="min-w-0 rounded border border-gray-600 bg-gray-900 px-2 py-1 text-xs" value={projectId()} onChange={event => setProjectId(event.currentTarget.value)}>
           <option value="">Choose a project</option><For each={data().projects}>{project => <option value={project.id}>{project.name}</option>}</For>
         </select>
-        <button class={button} disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "now" })}>Check now</button>
-        <button class={button} disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "follow_up", minutes: 1440, afterNextRun: true, reason: "Review the next execution and whether previous findings recovered." })}>Check after next run</button>
+        <Button variant="primary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "now" })}>Check now</Button>
+        <Button variant="secondary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "follow_up", minutes: 1440, afterNextRun: true, reason: "Review the next execution and whether previous findings recovered." })}>Check after next run</Button>
       </div>
       <Show when={selected()}>{project => <div class="space-y-1 text-xs">
         <p>{project().running ? "Investigating…" : project().due_at !== null ? "Check queued" : project().last_checked ? `Last checked ${new Date(project().last_checked!).toLocaleString()}` : "No completed check yet"}</p>
         <Show when={project().last_error}><p class="text-amber-300">{project().last_error} {project().retry_at ? `Next attempt after ${new Date(project().retry_at!).toLocaleTimeString()}.` : ""}</p></Show>
-        <Show when={project().follow_up_at}><p>{project().follow_up_after !== null ? "Follow-up after the next new run finishes, or by " : "Follow-up at "}{new Date(project().follow_up_at!).toLocaleString()}. <button class="underline" disabled={busy()} onClick={() => action({ action: "cancel_follow_up" })}>Cancel follow-up</button></p></Show>
+        <Show when={project().follow_up_at}><p>{project().follow_up_after !== null ? "Follow-up after the next new run finishes, or by " : "Follow-up at "}{new Date(project().follow_up_at!).toLocaleString()}. <Button variant="secondary" disabled={busy()} onClick={() => action({ action: "cancel_follow_up" })}>Cancel follow-up</Button></p></Show>
       </div>}</Show>
       <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
         <For each={[
