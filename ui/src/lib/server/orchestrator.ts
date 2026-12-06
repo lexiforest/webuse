@@ -2,7 +2,7 @@ import { getSettings } from "./global-config";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, delimiter, isAbsolute, join, resolve } from "node:path";
-import { createInterface } from "node:readline";
+import { LogLines } from "./execution-logs";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { store } from "./store";
@@ -51,6 +51,17 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
   let records: ReturnType<typeof recordCollector> | undefined;
   let diagnosticsTimer: ReturnType<typeof setInterval> | undefined;
   let lastDiagnostics = "";
+  let logError: unknown;
+  const appendLog = (stream: "stdout" | "stderr", message: string) => {
+    if (logError) return;
+    try { store.appendLog(job.id, stream, message); }
+    catch (error) {
+      logError = error;
+      console.error(`Execution ${job.id} log write failed`, error);
+      store.updateJobMetadata(job.id, { logError: String(error) });
+      if (child) void terminateProcess(child).catch(error => console.error("Log failure cleanup failed", error));
+    }
+  };
   const collectDiagnostics = () => {
     const diagnostics = readDiagnostics(join(jobDirectory, "diagnostics.json"));
     const serialized = JSON.stringify(diagnostics);
@@ -81,7 +92,8 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     if (!custom && sample.assistantSample) args.push("--max-requests", String(sample.assistantSample.maxRequests));
     const commandText = custom || [command, ...args].join(" ");
     store.updateJobCommand(job.id, commandText);
-    store.appendLog(job.id, "stdout", commandText);
+    appendLog("stdout", commandText);
+    if (logError) throw logError;
     const env = {
       ...crawlEnvironment(),
       PATH: [isAbsolute(python) ? dirname(python) : "", process.env.PATH].filter(Boolean).join(delimiter),
@@ -109,8 +121,9 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     active.set(job.id, child);
     if (sample.assistantSample) sampleTimeout = setTimeout(() => cancelExecution(job.id), Math.max(1, sample.assistantSample.deadline - Date.now()));
     const pipe = (stream: NodeJS.ReadableStream, name: "stdout" | "stderr") => {
-      const lines = createInterface({ input: stream, crlfDelay: Infinity });
-      lines.on("line", line => store.appendLog(job.id, name, line));
+      const lines = new LogLines(line => appendLog(name, line));
+      stream.on("data", chunk => lines.write(chunk));
+      stream.on("end", () => lines.end());
     };
     pipe(child.stdout!, "stdout"); pipe(child.stderr!, "stderr");
     const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolvePromise, reject) => {
@@ -122,6 +135,9 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     await closed;
     await records.stop(); records = undefined;
     collectDiagnostics();
+    if (logError) throw logError;
+    const outputLogError = store.getJob(job.id)?.metadata.logError;
+    if (outputLogError) throw new Error(String(outputLogError));
     try { store.updateJobMetadata(job.id, { monitoring: JSON.parse(readFileSync(join(jobDirectory, "metrics.json"), "utf8")) }); } catch { /* Custom commands may not emit telemetry. */ }
     const itemCount = store.getJob(job.id)!.items;
     active.delete(job.id);
@@ -132,12 +148,13 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
     const wasCancelled = cancelling.delete(job.id);
     if (wasCancelled || result.signal) { store.finishJob(job.id, "cancelled", { reason: wasCancelled ? "cancelled" : "signal", signal: result.signal, outputPath: output }); return; }
     if (result.code !== 0) { store.finishJob(job.id, "failed", { reason: "exit_code", code: result.code, outputPath: output }); return; }
-    store.appendLog(job.id, "stdout", `imported ${itemCount} item${itemCount === 1 ? "" : "s"}`);
+    appendLog("stdout", `imported ${itemCount} item${itemCount === 1 ? "" : "s"}`);
+    if (logError) throw logError;
     store.finishJob(job.id, "succeeded", { outputPath: output, itemCount });
   } catch (error) {
     active.delete(job.id);
     const message = error instanceof Error ? error.message : String(error);
-    store.appendLog(job.id, "stderr", message);
+    appendLog("stderr", message);
     store.finishJob(job.id, cancelling.delete(job.id) ? "cancelled" : "failed", { reason: "orchestrator_error" });
   } finally {
     if (diagnosticsTimer) clearInterval(diagnosticsTimer);
@@ -146,10 +163,10 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       if (child) await terminateProcess(child);
       await closed;
     } catch (error) {
-      store.appendLog(job.id, "stderr", `Subprocess cleanup failed: ${String(error)}`);
+      appendLog("stderr", `Subprocess cleanup failed: ${String(error)}`);
       child?.stdout?.destroy(); child?.stderr?.destroy(); child?.unref();
     }
-    await records?.stop();
+    try { await records?.stop(); } finally { store.closeLog(job.id); }
     collectDiagnostics();
     active.delete(job.id);
     cancelling.delete(job.id);

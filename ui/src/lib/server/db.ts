@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import { runtime } from "./runtime";
+import { migrateLogs } from "./migrate-logs";
+import { projectDirectory } from "./workspace";
 
 export const databasePath = resolve(process.env.WEBUSE_DB_PATH || resolve(homedir(), ".webuse", "webuse.db"));
 mkdirSync(dirname(databasePath), { recursive: true });
@@ -46,16 +48,6 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS jobs_project_id_idx ON jobs (project_id);
   CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs (status);
   CREATE INDEX IF NOT EXISTS jobs_created_at_idx ON jobs (created_at);
-
-  CREATE TABLE IF NOT EXISTS logs (
-    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-    job_id integer NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-    stream text NOT NULL,
-    message text NOT NULL,
-    created_at integer NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS logs_job_id_idx ON logs (job_id);
-  CREATE INDEX IF NOT EXISTS logs_created_at_idx ON logs (created_at);
 
   CREATE TABLE IF NOT EXISTS data_items (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -112,3 +104,7 @@ sqlite.exec(`
     entries text NOT NULL
   );
 `);
+
+// Migrate before workers or API readers start. During a development reload,
+// active writers must finish before their files can be replaced.
+if (!runtime.logWriters.size && !runtime.orchestrator.running.size) migrateLogs(sqlite, projectDirectory);

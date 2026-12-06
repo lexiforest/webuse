@@ -1,8 +1,9 @@
-import { useNavigate, useSearchParams } from "@solidjs/router";
-import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { useNavigate, useParams } from "@solidjs/router";
+import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 
 import { Button } from "~/components/ui/button";
 import Pagination from "~/components/Pagination";
+import { createPaginatedList } from "~/lib/paginated-list";
 import ExecutionViewerLayout, { type ExecutionSummary } from "~/components/ExecutionViewerLayout";
 
 type DataItem = {
@@ -58,19 +59,11 @@ function highlightJson(value: Record<string, unknown>): JSX.Element[] {
 
 export default function Data() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const params = useParams();
   const [executions, setExecutions] = createSignal<Execution[]>([]);
-  const [dataItems, setDataItems] = createSignal<DataItem[]>([]);
-  const pageSize = 20;
-  const [page, setPage] = createSignal(1);
-  const selectedExecutionId = () => String(searchParams.execution_id ?? "");
+  const selectedExecutionId = () => params.id ?? "";
   const selectedExecution = () => executions().find(execution => String(execution.id) === selectedExecutionId());
-  const totalPages = () => Math.max(1, Math.ceil(dataItems().length / pageSize));
-  const currentPage = () => Math.min(page(), totalPages());
-  const pageDataItems = createMemo(() => {
-    const start = (currentPage() - 1) * pageSize;
-    return dataItems().slice(start, start + pageSize);
-  });
+  const list = createPaginatedList<DataItem>(() => `/api/data?execution_id=${encodeURIComponent(selectedExecutionId())}`, "dataItems", 20, 2000);
 
   const loadExecutions = async () => {
     const response = await fetch("/api/executions");
@@ -81,24 +74,10 @@ export default function Data() {
     setExecutions(data.executions);
   };
 
-  const loadData = async (executionId = selectedExecutionId()) => {
-    if (!executionId) {
-      setDataItems([]);
-      return;
-    }
-    const response = await fetch(`/api/data?execution_id=${executionId}`);
-    if (!response.ok) {
-      return;
-    }
-    const data = (await response.json()) as { dataItems: DataItem[] };
-    if (executionId === selectedExecutionId()) setDataItems(data.dataItems);
-  };
-
   onMount(() => {
-    void loadExecutions().then(() => loadData());
+    void loadExecutions();
     const timer = window.setInterval(() => {
       void loadExecutions();
-      void loadData();
     }, 2000);
     onCleanup(() => window.clearInterval(timer));
   });
@@ -116,14 +95,11 @@ export default function Data() {
       selectedExecution={selectedExecution}
       emptyContentTitle="Data items"
       emptySelectionText="Select an execution to view data."
-      onSelectExecution={execution => {
-        navigate(`/data?execution_id=${execution.id}`);
-        setPage(1);
-        void loadData(String(execution.id));
-      }}
+      onSelectExecution={execution => navigate(`/executions/${execution.id}/data`)}
     >
-      <div class="grid min-w-0 gap-3">
-        <For each={pageDataItems()} fallback={<div class="text-sm text-gray-500">No data items yet.</div>}>
+      <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-red-300">{message()} <button class="underline" onClick={() => void list.reload()}>Retry</button></p>}</Show>
+      <div class="grid min-w-0 gap-3" aria-busy={list.loading()}>
+        <For each={list.items()} fallback={<div class="text-sm text-gray-500">No data items yet.</div>}>
           {item => (
             <article class="min-w-0 overflow-hidden rounded-lg border border-gray-700 bg-gray-900 p-2">
               <div class="mb-1.5 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
@@ -137,11 +113,11 @@ export default function Data() {
         </For>
       </div>
       <Pagination
-        page={currentPage()}
-        pageSize={pageSize}
-        totalItems={dataItems().length}
+        {...list.pagination()}
+        loading={list.loading()}
         itemLabel="items"
-        onPageChange={setPage}
+        onPageChange={list.setPage}
+        onPageSizeChange={list.setPageSize}
       />
     </ExecutionViewerLayout>
   );

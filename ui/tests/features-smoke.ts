@@ -1,6 +1,6 @@
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { modelStatus, resolvedLlm, clearModelCache } from "../src/lib/server/models";
 import { store } from "../src/lib/server/store";
@@ -9,6 +9,8 @@ import { visualSpiders } from "../src/lib/project-config";
 import { projectInput } from "../src/lib/server/http";
 import { GET as exportData } from "../src/routes/api/data";
 import { GET as getLogs } from "../src/routes/api/logs";
+import { GET as getProjects } from "../src/routes/api/projects";
+import { sqlite } from "../src/lib/server/db";
 import { GET as getExecutions, POST as createExecution, DELETE as cancelExecution } from "../src/routes/api/executions";
 import type { APIEvent } from "@solidjs/start/server";
 
@@ -104,10 +106,45 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   const detail = await getExecutions(apiEvent(`executions?id=${execution.id}`)).json();
   assert.equal(detail.execution.status, "failed");
   const logs = await getLogs(apiEvent(`logs?execution_id=${execution.id}`)).json();
-  assert.equal(logs.total, store.countLogs(execution.id));
-  assert.deepEqual(logs.logs, store.listLogs(execution.id));
+  assert.equal(logs.hasMore, false);
+  assert.deepEqual(logs.logs, store.readLogs(execution.id).logs);
+  assert.equal(getLogs(apiEvent("logs")).status, 400);
+  assert.equal(getLogs(apiEvent("logs?execution_id=9999999")).status, 404);
+  assert.equal(getLogs(apiEvent(`logs?execution_id=${execution.id}&cursor=../bad`)).status, 400);
+  assert.equal(getLogs(apiEvent(`logs?execution_id=${execution.id}&limit=NaN`)).status, 400);
+  const searched = await getLogs(apiEvent(`logs?execution_id=${execution.id}&q=malformed&stream=stderr`)).json();
+  assert.equal(searched.logs.length, 1);
+
   const data = await exportData(apiEvent(`data?execution_id=${execution.id}`)).json();
   assert.deepEqual(data.dataItems, store.listDataItems(execution.id));
+  for (let index = 0; index < 23; index++) store.insertDataItem(execution.id, { index });
+  const allItems = store.listDataItems(execution.id);
+  const middle = await exportData(apiEvent(`data?execution_id=${execution.id}&page=2&page_size=10`)).json();
+  assert.deepEqual(middle.dataItems, allItems.slice(10, 20));
+  assert.deepEqual(middle.pagination, { page: 2, pageSize: 10, totalItems: 26, totalPages: 3 });
+  const last = await exportData(apiEvent(`data?execution_id=${execution.id}&page=999&page_size=10`)).json();
+  assert.equal(last.pagination.page, 3);
+  assert.deepEqual(last.dataItems, allItems.slice(20));
+  assert.equal((await exportData(apiEvent(`data?execution_id=${execution.id}&format=jsonl&page=2&page_size=10`)).text()).trim().split("\n").length, 26, "Export includes every record, independent of the selected page");
+  for (let index = 0; index < 22; index++) sqlite.prepare("INSERT INTO jobs(project_id,status,command,created_at,updated_at,finished_at) VALUES(?,'succeeded','fixture',1,1,1)").run(project.id);
+  const jobs = store.listJobs(project.id);
+  const jobPage = await getExecutions(apiEvent(`executions?project_id=${project.id}&page=2&page_size=10`)).json();
+  assert.deepEqual(jobPage.executions.map((row: { id: number }) => row.id), jobs.slice(10, 20).map(row => row.id));
+  assert.equal(jobPage.pagination.totalItems, 23, "Execution totals respect the project filter");
+  const finalJobs = await getExecutions(apiEvent(`executions?project_id=${project.id}&page=999&page_size=20`)).json();
+  assert.equal(finalJobs.pagination.page, 2);
+  assert.equal(finalJobs.executions.length, 3);
+  const projects = store.listProjects();
+  const projectPage = await getProjects(apiEvent("projects?page=2&page_size=1")).json();
+  assert.deepEqual(projectPage.projects.map((row: { id: number }) => row.id), projects.slice(1, 2).map(row => row.id));
+  assert.equal(projectPage.pagination.totalItems, projects.length);
+  for (const [name, get] of [["projects", getProjects], ["executions", getExecutions], ["data", exportData]] as const) {
+    for (const query of ["page=0", "page=-1", "page=1.5", "page=NaN", "page=9007199254740992", "page_size=0", "page_size=101", "page_size=", "page_size=2.5"]) {
+      assert.equal(get(apiEvent(`${name}?${query}`)).status, 400, `${name}: ${query}`);
+    }
+  }
+  const emptyPage = await getExecutions(apiEvent("executions?project_id=999999&page=99&page_size=20")).json();
+  assert.deepEqual(emptyPage.pagination, { page: 1, pageSize: 20, totalItems: 0, totalPages: 1 });
 
   const current = store.getProject(project.id)!;
   store.updateProject(project.id, { ...current, files: [{ path: "crawler.cjs", content: `const fs = require('node:fs'); fs.writeFileSync(process.env.WEBUSE_OUTPUT_PATH, JSON.stringify({max:process.env.WEBUSE_MAX_REQUESTS})+'\\n'); setInterval(()=>{},1000);` }] });
@@ -117,6 +154,20 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   assert.equal(cancelExecution(apiEvent(`executions?id=${sample.id}`, { method: "DELETE" })).status, 200);
   await waitFor(() => store.getJob(sample.id)!.status === "cancelled");
   assert.deepEqual(store.listDataItems(sample.id)[0].item, { max: "2" });
+
+  const broken = store.createProject({ name: "Log write failure", crawlCommand: "exit 0", files: [] });
+  writeFileSync(join(broken.workspacePath, "logs"), "Not a directory");
+  try {
+    const failed = store.createJob(broken.id)!;
+    ensureOrchestrator();
+    await waitFor(() => store.getJob(failed.id)!.status === "failed");
+    assert.match(String(store.getJob(failed.id)!.metadata.logError), /directory|EEXIST/);
+    assert.equal(store.getJob(failed.id)!.metadata.reason, "orchestrator_error");
+  } finally {
+    rmSync(join(broken.workspacePath, "logs"));
+    store.deleteProject(broken.id);
+  }
+
 }
 
 assert.ok(projectInput({ name: "Bad", files: [], crawlCommand: 42 }).error);

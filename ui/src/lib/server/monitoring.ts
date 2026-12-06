@@ -1,7 +1,6 @@
 import { pythonJson } from "./python-json";
 import { savedSettings } from "./settings";
 import { store } from "./store";
-import { sqlite } from "./db";
 import { parseDiagnostics } from "./diagnostics";
 import { prometheusUrl, type MonitoringConnection, type PanelData, type PanelId, type MetricSeries } from "../monitoring";
 
@@ -64,8 +63,8 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
     }), message: samples.length ? "Completeness of the first 100 saved items. Missing values are not necessarily schema violations." : "No saved items to inspect yet." };
   }
   if (panel === "errors") {
-    const rows = sqlite.prepare("SELECT stream, message, created_at FROM logs WHERE job_id = ? AND created_at >= ? AND created_at <= ? ORDER BY id DESC LIMIT 100").all(job.id, range.start * 1000, range.end * 1000) as { stream: string; message: string; created_at: number }[];
-    return { ...base, columns: ["Time", "Stream", "Message"], rows: rows.map(row => [new Date(row.created_at).toISOString(), row.stream, row.message]), message: "Latest 100 log lines in the selected interval. stderr is a stream, not an error classification." };
+    const page = store.readLogs(job.id, { start: range.start * 1000, end: range.end * 1000 });
+    return { ...base, columns: ["Time", "Stream", "Message"], rows: [...page.logs].reverse().map(row => [new Date(row.createdAt).toISOString(), row.stream, row.message]), message: `Up to 100 recent retained log lines in the selected interval.${page.hasMore ? " Older matches may exist beyond this batch (up to 100 lines / 1 MiB scanned). Use the Logs view to continue searching." : ""} stderr is a stream, not an error classification.` };
   }
   if (panel === "llm") return { ...base, message: "Crawler LLM usage is not instrumented yet. Harness conversation usage is separate from this execution." };
   if (panel === "insights") {

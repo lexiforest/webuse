@@ -6,7 +6,7 @@ export default function TelemetryConsent() {
   const location = useLocation();
   const feature = () => {
     const path = location.pathname;
-    return path === "/" ? "home" : /\/files$/.test(path) ? "files" : /\/visual$/.test(path) ? "visual" : /\/threads\/\d+$/.test(path) ? "harness" : ["/executions", "/data", "/stats", "/monitoring"].includes(path) ? "dashboard" : undefined;
+    return path === "/" ? "home" : /\/files$/.test(path) ? "files" : /\/visual$/.test(path) ? "visual" : /\/threads\/\d+$/.test(path) ? "harness" : path === "/stats" || /^\/executions(?:\/|$)/.test(path) ? "dashboard" : undefined;
   };
   const report = () => { const value = feature(); if (value) void fetch("/api/telemetry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ feature: value }) }).catch(() => {}); };
   createEffect(on(feature, report));

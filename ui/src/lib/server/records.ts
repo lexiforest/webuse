@@ -46,7 +46,11 @@ export function recordCollector(jobId: number, path: string, initialOffset = 0) 
     if (busy && !final) return pending;
     busy = true;
     pending = pending.then(() => read(final)).catch(error => {
-      store.appendLog(jobId, "stderr", `Could not read execution output: ${(error as Error).message}`);
+      try { store.appendLog(jobId, "stderr", `Could not read execution output: ${(error as Error).message}`); }
+      catch (logError) {
+        console.error("Could not write execution log", logError);
+        store.updateJobMetadata(jobId, { logError: String(logError) });
+      }
     }).finally(() => { busy = false; });
     return pending;
   };

@@ -61,7 +61,7 @@ try {
   let status = homeOverview({ projectId: project.id });
   assert.equal(status.counts.attention, 1);
   assert.equal(status.projects[0].href, `/projects/${project.id}/threads/${thread.id}`);
-  assert.match(status.attention[0].href, new RegExp(`execution_id=${failed.id}$`));
+  assert.equal(status.attention[0].href, `/executions/${failed.id}/logs`);
   const succeeded = store.createJob(project.id)!; store.finishJob(succeeded.id, "succeeded");
   assert.equal(homeOverview({ projectId: project.id }).counts.attention, 0, "A new successful execution clears the older failure");
   assert.equal(inspectStatusExecution(succeeded.id).diagnostics, null, "Missing diagnostics remain unknown");

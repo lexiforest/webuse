@@ -1,9 +1,10 @@
-import { Show, createSignal, onMount } from "solid-js";
+import { Show } from "solid-js";
 import { A, useNavigate } from "@solidjs/router";
 import { FiBarChart2, FiCloud, FiEdit3, FiPlay } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
 import TableView from "~/components/TableView";
+import { createPaginatedList } from "~/lib/paginated-list";
 
 type ProjectRow = {
   id: number;
@@ -15,27 +16,8 @@ type ProjectRow = {
 
 export default function Projects() {
   const navigate = useNavigate();
-  const [projects, setProjects] = createSignal<ProjectRow[]>([]);
-  const [loading, setLoading] = createSignal(true);
-  const [error, setError] = createSignal<string>();
-
-  const loadProjects = async () => {
-    setError(undefined);
-
-    try {
-      const response = await fetch("/api/projects");
-      if (!response.ok) {
-        throw new Error(`Failed to load projects (${response.status})`);
-      }
-
-      const data = (await response.json()) as { projects: ProjectRow[] };
-      setProjects(data.projects);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load projects");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const list = createPaginatedList<ProjectRow>(() => "/api/projects", "projects");
+  const { items: projects, loading, error, setError } = list;
 
   const deleteProject = (id: number) => {
     if (!window.confirm("Delete this project? This cannot be undone.")) {
@@ -51,7 +33,7 @@ export default function Projects() {
           throw new Error(`Failed to delete project (${response.status})`);
         }
 
-        setProjects(current => current.filter(project => project.id !== id));
+        await list.reload();
         window.dispatchEvent(new Event("webuse:projects-changed"));
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to delete project");
@@ -81,10 +63,6 @@ export default function Projects() {
     })();
   };
 
-  onMount(() => {
-    void loadProjects();
-  });
-
   return (
     <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -105,6 +83,7 @@ export default function Projects() {
         </Show>
         <TableView
           items={projects()}
+          pagination={list.pagination()} onPageChange={list.setPage} onPageSizeChange={list.setPageSize}
           columns={["ID", "Name", "Schedule", "Status", "Updated", "Actions"]}
           loading={loading()}
           loadingText="Loading projects..."

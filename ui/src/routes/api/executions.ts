@@ -2,11 +2,17 @@ import type { APIEvent } from "@solidjs/start/server";
 import { body, json, queryInt } from "~/lib/server/http";
 import { cancelExecution, pauseExecution, resumeExecution, ensureOrchestrator } from "~/lib/server/orchestrator";
 import { store } from "~/lib/server/store";
+import { pageInfo, pageRequest } from "~/lib/pagination";
 
 export function GET(event: APIEvent) {
   ensureOrchestrator(); const id = queryInt(event, "id");
   if (id) { const execution = store.getJob(id); return execution ? json({ execution }) : json({ error: "Execution not found." }, 404); }
-  return json({ executions: store.listJobs(queryInt(event, "project_id")) });
+  const query = new URL(event.request.url).searchParams, projectId = queryInt(event, "project_id");
+  try {
+    if (!query.has("page") && !query.has("page_size")) return json({ executions: store.listJobs(projectId) });
+    const pagination = pageInfo(pageRequest(query), store.countJobs(projectId));
+    return json({ executions: store.listJobs(projectId, pagination.pageSize, (pagination.page - 1) * pagination.pageSize), pagination });
+  } catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
 }
 export async function POST(event: APIEvent) {
   ensureOrchestrator(); const value = await body(event); const projectId = Number(value?.projectId);

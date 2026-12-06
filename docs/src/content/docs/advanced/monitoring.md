@@ -6,7 +6,8 @@ description: "Execution dashboards, Prometheus metrics, logs, and stored crawl e
 Monitoring connects crawler execution evidence to the project and execution shown in
 the dashboard. Each execution has a fixed monitoring dashboard with optional built-in
 panels. Prometheus supplies time series; SQLite supplies execution metadata, final
-counts, logs, and saved records. Automatic LLM monitoring/advice remains planned.
+counts and saved records. Execution logs live in rotating project-local text files.
+The Stats overview also displays saved, unresolved monitor findings.
 
 ## Source Map
 
@@ -21,17 +22,49 @@ counts, logs, and saved records. Automatic LLM monitoring/advice remains planned
 | `ui/src/routes/monitoring.tsx` | Fixed dashboard, panel preferences, and TanStack Query polling. |
 | `ui/src/components/MetricChart.tsx` | Lazy-loaded ECharts time series, linked cursors, and interval selection. |
 | `ui/src/lib/server/orchestrator.ts` | Crawler subprocess lifecycle and collection of execution output. |
-| `ui/src/routes/api/logs.ts` | Stored log access for the UI. |
+| `ui/src/lib/server/execution-logs.ts` | Size-based rotation, byte cursors, bounded tail and search reads. |
+| `ui/src/routes/api/logs.ts` | Execution-scoped file log access for the UI. |
 | `ui/src/routes/logs.tsx` | Log view, currently using polling. |
+| `ui/src/lib/server/stats.ts` | SQL aggregates, time buckets, project summaries, and attention evidence. |
+| `ui/src/routes/api/stats.ts` | Validated time, project, and sample filters for the Stats overview. |
+
+## Stats overview
+
+`/stats` provides 24-hour, 7-day, and 30-day views, with a project filter and an
+optional **Include sample crawls** checkbox. Samples are excluded by default.
+Filters are stored in the URL. The page refreshes every ten seconds while visible.
+
+- Completed executions and outcome charts use finish time, including cancellations.
+- Failure rate is `failed / (succeeded + failed)`; no eligible executions shows `—`.
+- Records use their saved timestamp, including partial output from failed or active runs.
+- Average duration uses completed executions with known start and finish times.
+- Running, queued, pausing, paused, latest execution, and next schedule show current
+  state regardless of the selected time range. Project and sample filters still apply.
+
+Charts use hourly UTC buckets for 24 hours and daily UTC buckets otherwise, filling
+empty buckets with zeros. The first and last buckets can be partial. Each chart has
+an accessible data table. Project summaries link to executions and monitoring.
+
+The attention list combines failures and empty successful runs in the selected
+period, unresolved findings checked in that period, and current schedule/inactivity
+warnings. Possible stalls use the monitor's inactivity threshold and recorded log
+or item activity; quiet output alone does not prove a crawler has stalled. The list
+is capped at 50 issues and current execution details at 100, with truncation notices.
+Totals are aggregated across all matching executions, independent of these limits.
+
+```sh
+curl 'http://127.0.0.1:2951/api/stats?range=7d&project_id=8&include_samples=0'
+```
 
 ## Current Data Flow
 
-<figure>
-  <a href="../../diagrams/monitoring-data-flow.png">
-    <img src="../../diagrams/monitoring-data-flow.png" width="1536" height="1024" loading="lazy" decoding="async" alt="Metrics flow from crawl signals through the metrics adapter and UDP emitter to a configured receiver. Separately, the Node collector stores crawler logs in SQLite for the dashboard to poll through the API." />
-  </a>
-  <figcaption>Metrics use a configured receiver; dashboard log views read stored logs through polling.</figcaption>
-</figure>
+```text
+Crawler signals → metrics adapter → UDP receiver → Prometheus → dashboard
+Crawler stdout/stderr → Node collector → PROJECT/logs/EXECUTION_ID/*.log
+                                            ↓
+                                  seek/search API → UI / Harness
+Crawler records → Node collector → SQLite → UI / Harness
+```
 
 Engines and spider pipeline helpers emit through `SignalBus`. Attaching `Metrics`
 converts these events into metrics and sends them through `webuse.metrics` to a
@@ -44,6 +77,34 @@ The Node control plane collects execution logs and output records. Dashboard vie
 the harness's execution-inspection tool read this stored evidence for the same job.
 Harness's streamed tool activity is separate from crawler log streaming.
 
+### Local log reads
+
+`GET /api/logs` requires `execution_id`. It accepts `direction=backward` (default,
+starting at the tail) or `forward`, a `cursor`, `limit` (1–500), optional literal
+text `q`, `stream`, and `start`/`end` timestamps in Unix milliseconds. The response
+contains chronological `logs`, a continuation `cursor`, `hasMore`, `expired`,
+`retainedFrom`, `endCursor` for following new output, and `scannedBytes`.
+An empty filtered page can still have `hasMore: true`; continue with its cursor.
+Cursors identify a segment and byte offset, so rotation never renumbers them.
+
+```bash
+curl 'http://127.0.0.1:2951/api/logs?execution_id=42&limit=100&q=timeout'
+```
+
+Reads scan at most 1 MiB per request in 64 KiB blocks. Writers make bounded
+synchronous appends, applying backpressure to subprocess pipes without an
+in-memory write queue. A write failure fails the execution and records
+`metadata.logError`; logs are flushed to the OS before completion, without a
+per-line `fsync` guarantee against power loss. Reopening a writer truncates an
+incomplete final record. Paused executions append to the same log sequence.
+See [Dashboard](../../user-guide/dashboard/) for rotation limits and retention.
+
+Startup migrates legacy SQLite logs before workers start. It stages each
+execution's database history followed by any existing file logs, applying the
+configured retention limit. Files are synced and verified before the `logs`
+table and its indexes are dropped in a transaction. Per-execution receipts make
+interrupted migrations retryable without duplicating output. Other tables remain
+unchanged; SQLite can reuse the freed pages without requiring a full `VACUUM`.
 
 ## Compose metrics storage
 
@@ -96,7 +157,9 @@ browser tabs. Selecting an interval in a chart filters the other charts and logs
 - **Data quality:** field completeness and exact duplicate counts in the first 100
   saved items. This is an execution-wide sample, not schema validation or a time-series
   query. The Data view exposes the full collected records.
-- **Errors/logs:** the latest 100 stored log lines in the selected interval. stderr
+- **Errors/logs:** up to 100 retained log lines in the selected interval, scanning
+  at most 1 MiB from the tail. Use the Logs view to continue searching older
+  batches when the panel reports incomplete results. stderr
   alone does not identify an error. Use Logs for the full output.
 - **Resources:** crawler-process CPU usage, peak RSS, and downloaded bytes. CPU/RSS
   use Python's `resource` module where available and exclude descendant processes.

@@ -6,14 +6,19 @@ import { isThinkingLevel } from "~/lib/thinking";
 import { store } from "~/lib/server/store";
 import { WorkspaceConflict } from "~/lib/server/workspace";
 import { recordTelemetry } from "~/lib/server/telemetry";
+import { pageInfo, pageRequest } from "~/lib/pagination";
 
 function failure(error: unknown) { return json({ error: error instanceof Error ? error.message : String(error) }, error instanceof WorkspaceConflict ? 409 : 400); }
 
 export function GET(event: APIEvent) {
   ensureOrchestrator(); const id = queryInt(event, "id");
-  if (!id) return json({ projects: store.listProjects() });
   try {
     const query = new URL(event.request.url).searchParams;
+    if (!id) {
+      if (!query.has("page") && !query.has("page_size")) return json({ projects: store.listProjects() });
+      const pagination = pageInfo(pageRequest(query), store.countProjects());
+      return json({ projects: store.listProjects(pagination.pageSize, (pagination.page - 1) * pagination.pageSize), pagination });
+    }
     const editor = query.get("watch") === "1";
     const force = query.get("force") === "1";
     const project = store.getProject(id, editor ? { force } : undefined);

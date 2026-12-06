@@ -1,9 +1,10 @@
 import { A, useSearchParams } from "@solidjs/router";
-import { Show, createSignal, onCleanup, onMount } from "solid-js";
-import { FiDatabase, FiFileText } from "solid-icons/fi";
+import { Show } from "solid-js";
+import { FiActivity, FiDatabase, FiFileText } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
 import TableView from "~/components/TableView";
+import { createPaginatedList } from "~/lib/paginated-list";
 import ValidationBadge from "~/components/ValidationBadge";
 
 type Execution = {
@@ -18,9 +19,6 @@ type Execution = {
 
 export default function Executions() {
   const [searchParams] = useSearchParams();
-  const [executions, setExecutions] = createSignal<Execution[]>([]);
-  const [loading, setLoading] = createSignal(true);
-  const [error, setError] = createSignal<string>();
   const projectId = () => String(searchParams.project_id ?? "");
   const executionsUrl = () => {
     const params = new URLSearchParams();
@@ -31,20 +29,8 @@ export default function Executions() {
     return query ? `/api/executions?${query}` : "/api/executions";
   };
 
-  const loadExecutions = async () => {
-    try {
-      const response = await fetch(executionsUrl());
-      if (!response.ok) {
-        throw new Error(`Failed to load executions (${response.status})`);
-      }
-      const data = (await response.json()) as { executions: Execution[] };
-      setExecutions(data.executions);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load executions");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const list = createPaginatedList<Execution>(executionsUrl, "executions", 10, 2000);
+  const { items: executions, loading, error, setError, reload: loadExecutions } = list;
 
   const cancelExecution = (id: number) => {
     void (async () => {
@@ -69,14 +55,6 @@ export default function Executions() {
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
   };
 
-  onMount(() => {
-    void loadExecutions();
-    const timer = window.setInterval(() => {
-      void loadExecutions();
-    }, 2000);
-    onCleanup(() => window.clearInterval(timer));
-  });
-
   return (
     <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -100,6 +78,7 @@ export default function Executions() {
         </Show>
         <TableView
           items={executions()}
+          pagination={list.pagination()} onPageChange={list.setPage} onPageSizeChange={list.setPageSize}
           columns={["ID", "Project", "Status", "Started", "Duration", "Items", "Actions"]}
           loading={loading()}
           loadingText="Loading executions..."
@@ -114,12 +93,15 @@ export default function Executions() {
               <td>{execution.duration}</td>
               <td>{execution.items}</td>
               <td class="flex gap-2">
-                <Button variant="outline" as={A} href={`/monitoring?execution_id=${execution.id}`} size="sm">Monitor</Button>
-                <Button variant="outline" as={A} class="gap-1.5" href={`/logs?execution_id=${execution.id}`} size="sm">
+                <Button variant="outline" as={A} class="gap-1.5" href={`/executions/${execution.id}/monitor`} size="sm">
+                  <FiActivity size={13} stroke-width={2} aria-hidden="true" />
+                  Monitor
+                </Button>
+                <Button variant="outline" as={A} class="gap-1.5" href={`/executions/${execution.id}/logs`} size="sm">
                   <FiFileText size={13} stroke-width={2} aria-hidden="true" />
                   Logs
                 </Button>
-                <Button variant="outline" as={A} class="gap-1.5" href={`/data?execution_id=${execution.id}`} size="sm">
+                <Button variant="outline" as={A} class="gap-1.5" href={`/executions/${execution.id}/data`} size="sm">
                   <FiDatabase size={13} stroke-width={2} aria-hidden="true" />
                   Data
                 </Button>

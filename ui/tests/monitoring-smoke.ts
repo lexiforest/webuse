@@ -56,8 +56,7 @@ try {
   const quality = await executionPanel(store.getJob(job.id)!, "quality", range);
   assert.equal(quality.stats![0].value, 100);
   assert.deepEqual(quality.rows!.find(row => row[0] === "title"), ["title", 50, 50]);
-  store.appendLog(job.id, "stderr", "fixture error");
-  sqlite.prepare("UPDATE logs SET created_at = ? WHERE job_id = ?").run(start + 50000, job.id);
+  store.appendLog(job.id, "stderr", "fixture error", start + 50000);
   const full = await executionPanel(execution, "errors", executionRange(execution));
   assert.ok(full.rows!.length);
   const filtered = await executionPanel(execution, "errors", executionRange(execution, range.start, range.start + 1));

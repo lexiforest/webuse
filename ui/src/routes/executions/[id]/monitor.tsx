@@ -1,4 +1,4 @@
-import { A, useSearchParams } from "@solidjs/router";
+import { A, useParams } from "@solidjs/router";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { For, Show, Suspense, createEffect, createMemo, createSignal, on, onMount } from "solid-js";
 import { Button } from "~/components/ui/button";
@@ -44,8 +44,8 @@ function Panel(props: { id: PanelId; execution: number; range: string; refresh: 
 }
 
 export default function Monitoring() {
-  const [params] = useSearchParams();
-  const id = () => Number(params.execution_id);
+  const params = useParams();
+  const id = () => Number(params.id);
   const [ready, setReady] = createSignal(false);
   const [refresh, setRefresh] = createSignal(15000);
   const [period, setPeriod] = createSignal(0);
@@ -94,7 +94,7 @@ export default function Monitoring() {
               <TimeSelect label="Range" value={period()} options={[{ value: 0, label: "Full execution" }, { value: 300, label: "Last 5 minutes" }, { value: 900, label: "Last 15 minutes" }, { value: 3600, label: "Last hour" }]} onChange={value => { setPeriod(value); setSelection(undefined); }} />
               <TimeSelect label="Refresh" value={refresh()} options={[{ value: 0, label: "Off" }, { value: 5000, label: "5 seconds" }, { value: 15000, label: "15 seconds" }, { value: 30000, label: "30 seconds" }]} onChange={setRefresh} />
               <Button variant="outline" size="sm" onClick={() => { void client.invalidateQueries({ queryKey: ["monitoring", id()] }); void client.invalidateQueries({ queryKey: ["monitoring-panel", id()] }); }}>Refresh now</Button>
-              <Button as={A} href={`/logs?execution_id=${id()}`} variant="outline" size="sm">Logs</Button><Button as={A} href={`/data?execution_id=${id()}`} variant="outline" size="sm">Data</Button>
+              <Button as={A} href={`/executions/${id()}/logs`} variant="outline" size="sm">Logs</Button><Button as={A} href={`/executions/${id()}/data`} variant="outline" size="sm">Data</Button>
               <details class="relative"><summary class={`${selectClass} cursor-pointer`}>Panels</summary><div class="absolute right-0 z-20 mt-2 w-60 rounded-lg border border-gray-700 bg-gray-950 p-3 shadow-xl"><For each={panels}>{panel => <label class="flex cursor-pointer items-center gap-2 py-2 text-sm"><input type="checkbox" checked={data().enabledPanels.includes(panel.id)} disabled={saving()} onChange={event => void savePanels(event.currentTarget.checked ? panels.filter(item => item.id === panel.id || data().enabledPanels.includes(item.id)).map(item => item.id) : data().enabledPanels.filter(id => id !== panel.id))} />{panel.title}</label>}</For><Button size="sm" variant="outline" disabled={saving()} onClick={() => void savePanels(defaultPanels)}>Restore defaults</Button><p class="mt-2 text-xs text-gray-500">Saved for this project.</p></div></details>
               <Show when={selection()}><Button variant="outline" size="sm" onClick={() => setSelection(undefined)}>Reset zoom</Button><span class="text-xs text-gray-400">{new Date(selection()![0] * 1000).toLocaleTimeString()} – {new Date(selection()![1] * 1000).toLocaleTimeString()}</span></Show>
             </div>

@@ -29,7 +29,7 @@ webuse-ui.sqlite
 webuse-ui.sqlite-*
 workspaces/
 runs/
-executions/
+/executions/
 
 # System Files
 .DS_Store

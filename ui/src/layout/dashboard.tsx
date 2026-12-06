@@ -13,8 +13,6 @@ import {
   FiChevronsLeft,
   FiChevronsRight,
   FiClipboard,
-  FiDatabase,
-  FiFileText,
   FiFolder,
   FiHome,
   FiPlus,
@@ -26,22 +24,17 @@ const tabs = [
   { href: "/projects", label: "Projects", icon: FiFolder },
   { href: "/stats", label: "Stats", icon: FiActivity },
   { href: "/executions", label: "Executions", icon: FiClipboard },
-  { href: "/logs", label: "Logs", icon: FiFileText },
-  { href: "/data", label: "Data", icon: FiDatabase },
   { href: "/settings", label: "Settings", icon: FiSettings },
 ];
 
 export default function Dashboard(props: ParentProps) {
   const location = useLocation();
-  const currentTab = () => {
-    const section = location.pathname.split("/")[1] || "home";
-    return section === "monitoring" ? "executions" : section;
-  };
+  const currentTab = () => location.pathname.split("/")[1] || "home";
   const { collapsed, projectsExpanded, projects, projectsLoading, projectsError, refreshProjects, toggleCollapsed, toggleProjects } = useSidebar();
   const activeProjectId = () => Number(location.pathname.match(/^\/projects\/(\d+)(?:\/|$)/)?.[1]);
 
-  const projectList = (id: string) => (
-    <ul id={id} class="mt-1 max-h-[40vh] space-y-1 overflow-y-auto border-l border-gray-700 pl-2 text-sm">
+  const projectList = (id: string, fill = false) => (
+    <ul id={id} class={`mt-1 space-y-1 overflow-y-auto border-l border-gray-700 pl-2 text-sm ${fill ? "min-h-0 flex-1" : "max-h-[40vh]"}`}>
       <Show when={projectsLoading()}><li class="px-3 py-2 text-gray-500">Loading projects…</li></Show>
       <Show when={projectsError()}>
         <li><button type="button" class="px-3 py-2 text-left text-amber-300" onClick={() => refreshProjects()}>Could not load projects. Retry</button></li>
@@ -77,18 +70,19 @@ export default function Dashboard(props: ParentProps) {
           collapsed() ? "w-18 px-3 py-6" : "w-64 p-6"
         }`}
       >
-        <div class={`mb-6 flex h-8 items-center ${collapsed() ? "justify-center" : ""}`}>
+        <div class={`mb-6 flex h-8 shrink-0 items-center ${collapsed() ? "justify-center" : ""}`}>
           <A href="/" class={`min-w-0 font-bold text-sky-400 ${collapsed() ? "text-xs" : "text-xl"}`}>
             webuse
           </A>
         </div>
-        <nav class="min-h-0 flex-1 overflow-y-auto">
-          <ul class="space-y-2">
+        <nav class="min-h-0 flex-1">
+          <ul class="flex h-full min-h-0 flex-col gap-2">
             <For each={tabs}>
               {tab => tab.href === "/projects" ? (
                 <ProjectsNavigation active={currentTab() === "projects"} compact={collapsed()}
+                  fill={!collapsed() && projectsExpanded()}
                   open={!collapsed() && projectsExpanded()} controls="desktop-projects" onToggle={() => toggleProjects(collapsed())}>
-                  <Show when={!collapsed() && projectsExpanded()}>{projectList("desktop-projects")}</Show>
+                  <Show when={!collapsed() && projectsExpanded()}>{projectList("desktop-projects", true)}</Show>
                 </ProjectsNavigation>
               ) : (
                 <Tab
@@ -100,7 +94,7 @@ export default function Dashboard(props: ParentProps) {
             </For>
           </ul>
         </nav>
-        <div class={`mt-auto flex pb-4 pt-4 ${collapsed() ? "justify-center" : ""}`}>
+        <div class={`mt-auto flex shrink-0 pb-4 pt-4 ${collapsed() ? "justify-center" : ""}`}>
           <button
             aria-label={collapsed() ? "Expand navigation" : "Collapse navigation"}
             class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded border border-gray-700 bg-gray-900 text-gray-300 transition-colors hover:bg-gray-700 hover:text-white"
@@ -114,7 +108,7 @@ export default function Dashboard(props: ParentProps) {
             )}
           </button>
         </div>
-        <div class={`flex flex-col gap-2 border-t border-gray-700 pt-4 text-sm text-gray-500 ${collapsed() ? "items-center" : ""}`}>
+        <div class={`flex shrink-0 flex-col gap-2 border-t border-gray-700 pt-4 text-sm text-gray-500 ${collapsed() ? "items-center" : ""}`}>
           <div class="flex items-center gap-2">
             <AiFillGithub size={16} aria-hidden="true" />
             <Show when={!collapsed()}>
@@ -147,10 +141,10 @@ export default function Dashboard(props: ParentProps) {
   );
 }
 
-function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boolean; open: boolean; controls: string; onToggle: () => void }>) {
+function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boolean; open: boolean; controls: string; fill?: boolean; onToggle: () => void }>) {
   return (
-    <li>
-      <div class="projects-navigation-row relative">
+    <li class={props.fill ? "flex min-h-0 flex-1 flex-col" : "shrink-0"}>
+      <div class="projects-navigation-row relative shrink-0">
       <A href="/projects" aria-label="Projects" aria-current={props.active ? "page" : undefined}
         title={props.compact ? "Projects" : undefined}
         class={`relative flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-sky-600 text-white" : "text-gray-300 hover:bg-gray-700"} ${props.compact ? "justify-center px-2" : "pl-4 pr-10"}`}>
@@ -182,7 +176,7 @@ function Tab(props: { href: string; label: string; icon: IconTypes; active: bool
   const Icon = props.icon;
 
   return (
-    <li>
+    <li class="shrink-0">
       <A
         href={props.href}
         aria-current={props.active ? "page" : undefined}

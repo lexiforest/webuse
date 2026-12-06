@@ -75,8 +75,8 @@ export function createWebuseTools(projectId: number, directory: string, limits =
   function inspectExecution(id: number) {
     const job = store.getJob(id);
     if (!job || job.projectId !== projectId) throw new Error("Execution not found in this project.");
-    const offset = Math.max(0, store.countLogs(id) - 30);
-    const result = { id, status: job.status, workspacePath: job.metadata.workspacePath, items: job.items, diagnostics: parseDiagnostics(job.metadata.diagnostics), truncated: false, logs: store.listLogs(id, 30, offset).map(log => ({ stream: log.stream, message: String(log.message).slice(0, 1000) })), records: store.listDataItems(id, 5).map(row => row.item) };
+    const page = store.readLogs(id, { limit: 30 });
+    const result = { id, status: job.status, workspacePath: job.metadata.workspacePath, items: job.items, diagnostics: parseDiagnostics(job.metadata.diagnostics), truncated: page.hasMore || (page.retainedFrom ?? 1) > 1 || page.logs.some(log => log.message.length > 1000), logs: page.logs.map(log => ({ stream: log.stream, message: String(log.message).slice(0, 1000) })), records: store.listDataItems(id, 5).map(row => row.item) };
     // Preserve valid JSON and diagnostic evidence when logs or records are large.
     while (JSON.stringify(result).length > MAX_OUTPUT) {
       result.truncated = true;

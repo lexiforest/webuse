@@ -25,12 +25,12 @@ export function homeOverview(filter: { projectId?: number; query?: string } = {}
   const projects: HomeProject[] = selected.map(row => {
     const diagnostics = parseDiagnostics(metadata(row.metadata).diagnostics);
     const findings = Object.entries(diagnostics?.counts || {}).filter(([, count]) => count > 0).map(([category]) => category.replaceAll("_", " "));
-    if (row.status === "failed" || findings.length) attention.push({ id: `execution-${row.job_id}`, projectId: row.id, project: row.name, title: `Execution #${row.job_id}`, detail: row.status === "failed" ? "Latest execution failed" : `Access findings: ${findings.join(", ")}`, state: "attention", href: `/logs?execution_id=${row.job_id}`, at: row.job_at });
+    if (row.status === "failed" || findings.length) attention.push({ id: `execution-${row.job_id}`, projectId: row.id, project: row.name, title: `Execution #${row.job_id}`, detail: row.status === "failed" ? "Latest execution failed" : `Access findings: ${findings.join(", ")}`, state: "attention", href: `/executions/${row.job_id}/logs`, at: row.job_at });
     return { id: row.id, name: row.name, href: row.session_id ? `/projects/${row.id}/threads/${row.session_id}` : `/projects/${row.id}`, updatedAt: row.updated_at, nextRunAt: row.next_run_at ?? null, latestExecution: row.job_id ? { id: row.job_id, status: row.status, at: row.job_at, items: row.items } : null };
   });
   for (const row of sqlite.prepare("SELECT id, project_id, status, COALESCE(started_at, created_at) at FROM jobs WHERE status IN ('running', 'queued') ORDER BY id DESC").all() as Row[]) {
     const project = byId.get(row.project_id); if (!project) continue;
-    active.push({ id: `execution-${row.id}`, projectId: project.id, project: project.name, title: `Execution #${row.id}`, detail: "Crawler execution", state: row.status, href: `/logs?execution_id=${row.id}`, at: row.at });
+    active.push({ id: `execution-${row.id}`, projectId: project.id, project: project.name, title: `Execution #${row.id}`, detail: "Crawler execution", state: row.status, href: `/executions/${row.id}/logs`, at: row.at });
   }
   const threads = sqlite.prepare(`SELECT s.id, s.project_id, s.title, s.updated_at,
     (SELECT metadata FROM assistant_messages m WHERE m.session_id = s.id AND m.role = 'assistant' ORDER BY m.id DESC LIMIT 1) metadata,
@@ -62,16 +62,16 @@ export function listStatusExecutions(args: { projectId?: number; status?: string
   const rows = sqlite.prepare(`SELECT j.id, j.project_id projectId, p.project_name project, j.status, j.created_at createdAt, j.started_at startedAt, j.finished_at finishedAt,
     (SELECT COUNT(*) FROM data_items d WHERE d.job_id = j.id) items
     FROM jobs j JOIN projects p ON p.id = j.project_id ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""} ORDER BY j.id DESC LIMIT 51`).all(...values) as ExecutionRow[];
-  return { executions: rows.slice(0, 50).map(row => ({ ...row, href: `/logs?execution_id=${row.id}` })), nextBeforeId: rows.length > 50 ? rows[49].id : null };
+  return { executions: rows.slice(0, 50).map(row => ({ ...row, href: `/executions/${row.id}/logs` })), nextBeforeId: rows.length > 50 ? rows[49].id : null };
 }
 
 export function inspectStatusExecution(executionId: number) {
   const job = store.getJob(executionId); if (!job) throw new Error("Execution not found.");
-  const totalLogs = store.countLogs(executionId);
-  const logs = store.listLogs(executionId, 20, Math.max(0, totalLogs - 20));
+  const page = store.readLogs(executionId, { limit: 20 });
+  const logs = page.logs;
   return { id: job.id, projectId: job.projectId, project: job.project, status: job.status, items: job.items, startedAt: job.startedAtMs, finishedAt: job.finishedAtMs,
     diagnostics: parseDiagnostics(job.metadata.diagnostics), logs: logs.map(log => ({ stream: log.stream, message: String(log.message).slice(0, 1000) })),
-    truncated: totalLogs > 20 || logs.some(log => String(log.message).length > 1000), totalLogs, href: `/logs?execution_id=${job.id}`, projectHref: `/projects/${job.projectId}` };
+    truncated: page.hasMore || (page.retainedFrom ?? 1) > 1 || logs.some(log => String(log.message).length > 1000), href: `/executions/${job.id}/logs`, projectHref: `/projects/${job.projectId}` };
 }
 
 const result = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }], details: {} });

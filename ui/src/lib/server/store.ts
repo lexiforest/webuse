@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { runtime } from "./runtime";
 import { watchedWorkspace } from "./workspace-watch";
 import { statSync } from "node:fs";
+import { ExecutionLogWriter, logDirectory, readLogs, lastLogActivity, deleteLogs, type LogOptions } from "./execution-logs";
 import { defaultPanels, panelSelection } from "../monitoring";
 import { assertWorkspaceIdle, initializeWorkspace, initializeConversionWorkspace, projectDirectory, readWorkspace, workspaceDisplayPath, writeWorkspace, WorkspaceConflict, type ProjectFile } from "./workspace";
 export type { ProjectFile } from "./workspace";
@@ -92,6 +93,12 @@ function storedJobMetadata(id: number, metadata: Record<string, unknown>) {
   return JSON.stringify({ ...parseJson(row?.metadata, {}), ...metadata, workspacePath: row?.workspace_path });
 }
 
+function jobLogDirectory(id: number, create = false) {
+  const row = sqlite.prepare("SELECT p.workspace_path FROM jobs j JOIN projects p ON p.id = j.project_id WHERE j.id = ?").get(id) as { workspace_path: string } | undefined;
+  if (!row) throw new Error("Execution not found.");
+  return logDirectory(projectDirectory(row.workspace_path), id, create);
+}
+
 export const store = {
   databasePath,
   monitoringInstance() {
@@ -107,8 +114,9 @@ export const store = {
     sqlite.prepare("UPDATE projects SET panel_layout = ? WHERE id = ?").run(JSON.stringify(value), projectId);
     return value;
   },
-  listProjects() {
-    return (sqlite.prepare(`SELECT p.*, COALESCE((SELECT status FROM jobs WHERE project_id = p.id ORDER BY created_at DESC LIMIT 1), 'Ready') status FROM projects p ORDER BY id DESC`).all() as Row[]).map(projectRow);
+  countProjects() { return Number(sqlite.prepare("SELECT COUNT(*) total FROM projects").get()!.total); },
+  listProjects(limit = -1, offset = 0) {
+    return (sqlite.prepare(`SELECT p.*, COALESCE((SELECT status FROM jobs WHERE project_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1), 'Ready') status FROM projects p ORDER BY id DESC LIMIT ? OFFSET ?`).all(limit, offset) as Row[]).map(projectRow);
   },
   projectMetadata(id: number) {
     const row = sqlite.prepare("SELECT * FROM projects WHERE id = ?").get(id) as Row | undefined;
@@ -177,7 +185,8 @@ export const store = {
     const project = sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(id) as Row | undefined;
     transaction(() => {
       for (const row of sqlite.prepare("SELECT id FROM jobs WHERE project_id = ?").all(id) as { id: number }[]) {
-        sqlite.prepare("DELETE FROM logs WHERE job_id = ?").run(row.id);
+        this.closeLog(row.id);
+        deleteLogs(jobLogDirectory(row.id));
         sqlite.prepare("DELETE FROM data_items WHERE job_id = ?").run(row.id);
       }
       sqlite.prepare("DELETE FROM jobs WHERE project_id = ?").run(id);
@@ -186,9 +195,12 @@ export const store = {
     runtime.projectSchedules.delete(id);
     if (project) runtime.workspaceWatches?.close(projectDirectory(project.workspace_path as string));
   },
-  listJobs(projectId?: number, limit = -1) {
+  countJobs(projectId?: number) {
+    return Number(sqlite.prepare(`SELECT COUNT(*) total FROM jobs ${projectId ? "WHERE project_id = ?" : ""}`).get(...(projectId ? [projectId] : []))!.total);
+  },
+  listJobs(projectId?: number, limit = -1, offset = 0) {
     const condition = projectId ? "WHERE j.project_id = ?" : "";
-    return (sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) items FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN data_items d ON d.job_id = j.id ${condition} GROUP BY j.id ORDER BY j.created_at DESC, j.id DESC LIMIT ?`).all(...(projectId ? [projectId] : []), limit) as Row[]).map(jobRow);
+    return (sqlite.prepare(`SELECT j.*, p.project_name project, (SELECT COUNT(*) FROM data_items d WHERE d.job_id = j.id) items FROM jobs j JOIN projects p ON p.id = j.project_id ${condition} ORDER BY j.created_at DESC, j.id DESC LIMIT ? OFFSET ?`).all(...(projectId ? [projectId] : []), limit, offset) as Row[]).map(jobRow);
   },
   getJob(id: number) {
     const row = sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) items FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN data_items d ON d.job_id = j.id WHERE j.id = ? GROUP BY j.id`).get(id) as Row | undefined;
@@ -238,20 +250,30 @@ export const store = {
       return changed;
     })();
   },
-  appendLog(jobId: number, stream: "stdout" | "stderr", message: string) { sqlite.prepare("INSERT INTO logs (job_id, stream, message, created_at) VALUES (?, ?, ?, ?)").run(jobId, stream, message, Date.now()); },
-  listLogs(jobId?: number, limit = 100, offset = 0) {
-    const safeLimit = Math.max(1, Math.min(limit, 500));
-    const rows = (jobId ? sqlite.prepare("SELECT * FROM logs WHERE job_id = ? ORDER BY created_at, id LIMIT ? OFFSET ?").all(jobId, safeLimit, Math.max(offset, 0)) : sqlite.prepare("SELECT * FROM logs ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?").all(safeLimit, Math.max(offset, 0))) as Row[];
-    return rows.map(row => ({ id: row.id, jobId: row.job_id, stream: row.stream, message: row.message, time: new Date(row.created_at as number).toLocaleTimeString("en-GB") }));
+  appendLog(jobId: number, stream: "stdout" | "stderr", message: string, timestamp = Date.now()) {
+    let writer = runtime.logWriters.get(jobId);
+    if (!writer) {
+      writer = new ExecutionLogWriter(jobLogDirectory(jobId, true));
+      runtime.logWriters.set(jobId, writer);
+    }
+    try { writer.append(stream, message, timestamp); }
+    catch (error) { this.closeLog(jobId); throw error; }
   },
-  countLogs(jobId?: number) {
-    const row = (jobId ? sqlite.prepare("SELECT COUNT(*) total FROM logs WHERE job_id = ?").get(jobId) : sqlite.prepare("SELECT COUNT(*) total FROM logs").get()) as Row;
-    return Number(row.total || 0);
+  closeLog(jobId: number) {
+    const writer = runtime.logWriters.get(jobId);
+    runtime.logWriters.delete(jobId);
+    writer?.close();
   },
+  readLogs(jobId: number, options: LogOptions = {}) { return readLogs(jobLogDirectory(jobId), jobId, options); },
+  listLogs(jobId: number, limit = 100) { return this.readLogs(jobId, { direction: "forward", limit }).logs; },
+  lastLogActivity(jobId: number) { return lastLogActivity(jobLogDirectory(jobId)); },
   insertDataItem(jobId: number, item: Record<string, unknown>) { sqlite.prepare("INSERT INTO data_items (job_id, url, item, created_at) VALUES (?, ?, ?, ?)").run(jobId, typeof item.url === "string" ? item.url : null, JSON.stringify(item), Date.now()); },
   clearDataItems(jobId: number) { sqlite.prepare("DELETE FROM data_items WHERE job_id = ?").run(jobId); },
-  listDataItems(jobId?: number, limit = -1) {
-    const rows = (jobId ? sqlite.prepare("SELECT * FROM data_items WHERE job_id = ? ORDER BY id LIMIT ?").all(jobId, limit) : sqlite.prepare("SELECT * FROM data_items ORDER BY created_at DESC, id DESC LIMIT 500").all()) as Row[];
+  countDataItems(jobId?: number) {
+    return Number(sqlite.prepare(`SELECT COUNT(*) total FROM data_items ${jobId ? "WHERE job_id = ?" : ""}`).get(...(jobId ? [jobId] : []))!.total);
+  },
+  listDataItems(jobId?: number, limit = -1, offset = 0) {
+    const rows = (jobId ? sqlite.prepare("SELECT * FROM data_items WHERE job_id = ? ORDER BY id LIMIT ? OFFSET ?").all(jobId, limit, offset) : sqlite.prepare("SELECT * FROM data_items ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?").all(limit < 0 ? 500 : limit, offset)) as Row[];
     return rows.map(row => ({ id: row.id, jobId: row.job_id, url: row.url || "", item: parseJson(row.item, {}), createdAt: displayDate(row.created_at) }));
   },
   enqueueDueJobs(now = Date.now()) {
@@ -269,7 +291,11 @@ export const store = {
     }
   },
   reconcileRunningJobs() {
-    for (const row of sqlite.prepare("SELECT id FROM jobs WHERE status IN ('running', 'pausing')").all() as { id: number }[]) this.appendLog(row.id, "stderr", "Node orchestrator restarted while this crawl was running");
+    for (const row of sqlite.prepare("SELECT id FROM jobs WHERE status IN ('running', 'pausing')").all() as { id: number }[]) {
+      try { this.appendLog(row.id, "stderr", "Node orchestrator restarted while this crawl was running"); }
+      catch (error) { console.error("Could not write restart log", error); }
+      finally { this.closeLog(row.id); }
+    }
     const now = Date.now();
     sqlite.prepare("UPDATE jobs SET status = 'failed', finished_at = ?, updated_at = ? WHERE status IN ('running', 'pausing')").run(now, now);
   },

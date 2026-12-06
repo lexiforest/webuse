@@ -78,7 +78,7 @@ try {
   writeFileSync(join(project.workspacePath, "release"), "resume");
   await control("resume", id);
   await waitFor(() => !["queued", "running"].includes(store.getJob(id!)!.status));
-  assert.equal(store.getJob(id!)!.status, "succeeded", JSON.stringify(store.listLogs(id)));
+  assert.equal(store.getJob(id!)!.status, "succeeded", JSON.stringify(store.listLogs(id!)));
   assert.match(store.getJob(id!)!.command, /--resume/);
   assert.equal(store.getJob(id!)!.items, 5, "Resume skips completed spiders, preserves records, and starts later spiders");
   assert.deepEqual(store.listDataItems(id).map(row => (row.item as { url: string }).url), ["https://example.com/0", "https://example.com/0", "https://example.com/1", "https://example.com/2", "https://example.com/0"]);

@@ -1,11 +1,14 @@
-import { For, createMemo, createSignal, type JSX } from "solid-js";
+import { For, type JSX } from "solid-js";
+import type { PageInfo } from "~/lib/pagination";
 
 import Pagination from "~/components/Pagination";
 
 type TableViewProps<T> = {
   items: T[];
   columns: JSX.Element[];
-  pageSize?: number;
+  pagination: PageInfo;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
   itemLabel?: string;
   loading?: boolean;
   loadingText?: string;
@@ -14,15 +17,6 @@ type TableViewProps<T> = {
 };
 
 export default function TableView<T>(props: TableViewProps<T>) {
-  const [page, setPage] = createSignal(1);
-  const pageSize = () => props.pageSize ?? 10;
-  const totalPages = () => Math.max(1, Math.ceil(props.items.length / pageSize()));
-  const currentPage = () => Math.min(page(), totalPages());
-  const pageItems = createMemo(() => {
-    const start = (currentPage() - 1) * pageSize();
-    return props.items.slice(start, start + pageSize());
-  });
-
   return (
     <>
       <div class="overflow-x-auto">
@@ -34,7 +28,7 @@ export default function TableView<T>(props: TableViewProps<T>) {
           </thead>
           <tbody>
             <For
-              each={pageItems()}
+              each={props.items}
               fallback={
                 <tr>
                   <td class="py-10 text-center text-gray-500" colspan={props.columns.length}>
@@ -51,11 +45,11 @@ export default function TableView<T>(props: TableViewProps<T>) {
         </table>
       </div>
       <Pagination
-        page={currentPage()}
-        pageSize={pageSize()}
-        totalItems={props.items.length}
+        {...props.pagination}
         itemLabel={props.itemLabel}
-        onPageChange={setPage}
+        onPageChange={props.onPageChange}
+        onPageSizeChange={props.onPageSizeChange}
+        loading={props.loading}
       />
     </>
   );

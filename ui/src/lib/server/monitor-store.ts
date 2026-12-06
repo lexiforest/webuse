@@ -66,14 +66,13 @@ export function monitorEvidence(id: number, now = Date.now()) {
   if (!project) return undefined;
   const executions = sqlite.prepare(`SELECT j.id, j.status, j.started_at, j.finished_at, j.created_at, j.metadata,
     (SELECT COUNT(*) FROM data_items WHERE job_id = j.id) items,
-    MAX(COALESCE(j.started_at, j.created_at), COALESCE((SELECT created_at FROM logs WHERE job_id = j.id ORDER BY id DESC LIMIT 1), 0),
-      COALESCE((SELECT created_at FROM data_items WHERE job_id = j.id ORDER BY id DESC LIMIT 1), 0)) activity_at
+    MAX(COALESCE(j.started_at, j.created_at), COALESCE((SELECT created_at FROM data_items WHERE job_id = j.id ORDER BY id DESC LIMIT 1), 0)) activity_at
     FROM jobs j WHERE project_id = ? ORDER BY id DESC LIMIT 12`).all(id) as Execution[];
   const runs = executions.map(run => {
     const metadata = JSON.parse(run.metadata || "{}");
     return { id: run.id, status: run.status, items: run.items, sample: !!metadata.assistantSample,
       finishedAt: run.finished_at, diagnostics: parseDiagnostics(metadata.diagnostics),
-      stalled: run.status === "running" && now - run.activity_at >= monitorConfig().staleMinutes * 60_000 };
+      stalled: run.status === "running" && now - Math.max(run.activity_at, store.lastLogActivity(run.id)) >= monitorConfig().staleMinutes * 60_000 };
   });
   const latest = runs.find(run => ["failed", "succeeded"].includes(run.status));
   const previous = runs.filter(run => run.id !== latest?.id && !run.sample && run.status === "succeeded" && run.items > 0).slice(0, 5).map(run => run.items).sort((a, b) => a - b);
@@ -202,7 +201,7 @@ export function finishMonitorCheck(check: MonitorCheck, report: MonitorReport, n
       findings.set(finding.key, { ...finding, severity: !finding.resolved && previous && !previous.resolved ? Math.max(previous.severity, finding.severity) : finding.severity });
     }
     if (notifications.length) {
-      const content = notifications.map(finding => `${finding.resolved ? "Recovered: " : ""}${finding.message}\n\n[Project](/projects/${row.project_id})${finding.executionId ? ` · [Execution #${finding.executionId}](/logs?execution_id=${finding.executionId})` : ""}`).join("\n\n---\n\n");
+      const content = notifications.map(finding => `${finding.resolved ? "Recovered: " : ""}${finding.message}\n\n[Project](/projects/${row.project_id})${finding.executionId ? ` · [Execution #${finding.executionId}](/executions/${finding.executionId}/logs)` : ""}`).join("\n\n---\n\n");
       sqlite.prepare("INSERT INTO home_messages(role, content, metadata, created_at) VALUES ('assistant', ?, ?, ?)")
         .run(content, JSON.stringify({ monitor: true, projectId: row.project_id }), now);
     }
