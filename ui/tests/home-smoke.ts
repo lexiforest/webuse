@@ -48,7 +48,7 @@ globalThis.fetch = async (input, init) => {
 
 try {
   runtime.orchestrator.stopping = false;
-  sqlite.exec("DELETE FROM home_messages; UPDATE home_state SET entries = '[]', thinking_level = 'medium'");
+  sqlite.exec("DELETE FROM home_messages; UPDATE settings SET value = json_object('entries', json('[]'), 'thinkingLevel', 'medium') WHERE key = 'home-state'");
   saveSettings({ llm: { model: "home", baseUrl: "http://home.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
   assert.equal((await overview().json()).counts.projects, store.listProjects().length);
   assert.equal(requests.length, 0, "Dashboard and loading chat must not invoke a model");
@@ -77,7 +77,7 @@ try {
   assert.ok(!("command" in details)); assert.ok(!("metadata" in details));
   const queued = store.createJob(project.id)!;
   const running = store.createJob(project.id)!;
-  sqlite.prepare("UPDATE jobs SET status = 'running', started_at = ? WHERE id = ?").run(Date.now(), running.id);
+  sqlite.prepare("UPDATE executions SET status = 'running', started_at = ? WHERE id = ?").run(Date.now(), running.id);
   store.appendMessage(thread.id, "assistant", "Model failed", { error: "Model failed" });
   assert.equal(homeOverview({ projectId: project.id }).counts.attention, 1);
   runtime.assistantTurns.set(project.id, { sessionId: thread.id, text: "", thinking: "", tools: [], status: "", listeners: new Set() });
@@ -103,7 +103,7 @@ try {
   assert.equal(homeSnapshot().messages.at(-1)?.content, "Review the latest execution in [your project](/projects/1).");
   assert.equal(homeSnapshot().messages.at(-1)?.metadata.thinking, "Let me check project statuses first.");
   assert.equal(homeSnapshot().thinkingLevel, "high");
-  assert.match((sqlite.prepare("SELECT entries FROM home_state").get() as { entries: string }).entries, /HOME_FIRST/);
+  assert.match((sqlite.prepare("SELECT json_extract(value, '$.entries') AS entries FROM settings WHERE key = 'home-state'").get() as { entries: string }).entries, /HOME_FIRST/);
   mode = "chat"; queueHomeMessage("HOME_SECOND: create a crawler"); await waitFor(() => !runtime.homeAssistant);
   assert.ok(JSON.stringify(requests.at(-1).input).includes("HOME_FIRST"), "Home restores its own Pi session");
   assert.deepEqual(store.listProjects(), before.projects, "Home conversation does not create projects");
@@ -147,5 +147,5 @@ try {
 } finally {
   DELETE(); await waitFor(() => !runtime.homeAssistant);
   globalThis.fetch = originalFetch; saveSettings(originalSettings); runtime.orchestrator.stopping = wasStopping;
-  sqlite.exec("DELETE FROM home_messages; UPDATE home_state SET entries = '[]', thinking_level = 'medium'");
+  sqlite.exec("DELETE FROM home_messages; UPDATE settings SET value = json_object('entries', json('[]'), 'thinkingLevel', 'medium') WHERE key = 'home-state'");
 }

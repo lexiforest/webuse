@@ -75,7 +75,7 @@ CMD ["webuse", "crawl", ".", "--spider", "books", "-o", "/data/books.jsonl"]
 
 ## Docker Compose
 
-The repository's `ui/Dockerfile` builds the Debian Trixie control-plane image.
+The repository's `ops/Dockerfile` builds the Debian Trixie control-plane image.
 It includes Bash, Git, ripgrep (`rg`), and fd (`fd`, also available as `fdfind`)
 for Harness tools, along with the browser runtime dependencies. Pi can use these
 installed commands without downloading them on first use.
@@ -84,7 +84,7 @@ The locked `brimp-webkit` dependency currently requires Linux AMD64. Build from
 the repository root (Docker Desktop can emulate AMD64 on an ARM64 host):
 
 ```bash
-docker build --platform linux/amd64 -f ui/Dockerfile -t webuse-ui .
+docker build --platform linux/amd64 -f ops/Dockerfile -t webuse-ui .
 docker run --rm --platform linux/amd64 --network none --entrypoint bash webuse-ui -lc 'rg --version && fd --version && git --version'
 ```
 
@@ -161,18 +161,19 @@ See [Harness Internals](../../advanced/harness-internals/#source-development)
 for the source development workflow.
 
 The UI defaults to port 2951 for development, preview, and production. Docker
-Compose publishes `2951:2951` and PM2 uses the same port. Set `PORT` to
+Compose publishes `2951:2951`. Set `PORT` to
 override a direct `npm run start`, or use Vite's `--port` option for
 development and preview.
 
-For a persistent local setup without Docker, use the PM2 entrypoint:
+To run the compiled server from a source checkout:
 
 ```bash
 cd ui
-pm2 start ecosystem.config.cjs
+npm run build
+HOST=127.0.0.1 npm run start
 ```
 
-This PM2 setup manages the single SolidStart control-plane process. Python
+This starts the single SolidStart control-plane process in the foreground. Python
 crawler children are started and stopped with each execution. On SIGINT or SIGTERM,
 the manager stops scheduling, forwards the signal to crawler process groups, and
 waits for cleanup, escalating to SIGKILL after 1.5 seconds if needed. The bundled

@@ -61,9 +61,9 @@ export function migrateExecutionData(db: DatabaseSync, projectDirectory: (name: 
   db.exec("BEGIN IMMEDIATE");
   try {
     db.exec("CREATE TABLE data_migration_cleanup(source TEXT PRIMARY KEY, destination TEXT NOT NULL, digest TEXT NOT NULL)");
-    const orphan = db.prepare("SELECT 1 FROM data_items d LEFT JOIN jobs j ON j.id=d.job_id LEFT JOIN projects p ON p.id=j.project_id WHERE p.id IS NULL LIMIT 1").get();
+    const orphan = db.prepare("SELECT 1 FROM data_items d LEFT JOIN executions j ON j.id=d.job_id LEFT JOIN projects p ON p.id=j.project_id WHERE p.id IS NULL LIMIT 1").get();
     if (orphan) throw new Error("Cannot migrate orphaned execution records.");
-    const jobs = db.prepare("SELECT j.id,p.workspace_path,j.metadata FROM jobs j JOIN projects p ON p.id=j.project_id ORDER BY j.id");
+    const jobs = db.prepare("SELECT j.id,p.workspace_path,j.metadata FROM executions j JOIN projects p ON p.id=j.project_id ORDER BY j.id");
     for (const job of jobs.iterate() as Iterable<Job>) {
       const metadata = JSON.parse(job.metadata || "{}");
       const hasRecords = db.prepare("SELECT 1 FROM data_items WHERE job_id=? LIMIT 1").get(job.id);
@@ -78,7 +78,7 @@ export function migrateExecutionData(db: DatabaseSync, projectDirectory: (name: 
         if (existsSync(directory) && (lstatSync(directory).isSymbolicLink() || !lstatSync(directory).isDirectory())) throw new Error("Unsafe migration directory.");
         mkdirSync(directory, { recursive: true });
         if (hasRecords) {
-          const existing = db.prepare("SELECT COUNT(*) count, COALESCE(SUM(length(CAST(item AS BLOB))),0) bytes FROM execution_samples WHERE job_id=?").get(job.id)!;
+          const existing = db.prepare("SELECT COUNT(*) count, COALESCE(SUM(length(CAST(item AS BLOB))),0) bytes FROM execution_samples WHERE execution_id=?").get(job.id)!;
           let count = Number(existing.count), bytes = Number(existing.bytes);
           publish(join(directory, "records.jsonl"), fd => {
             for (const row of db.prepare("SELECT id,item,created_at FROM data_items WHERE job_id=? ORDER BY id").iterate(job.id)) {
@@ -87,7 +87,7 @@ export function migrateExecutionData(db: DatabaseSync, projectDirectory: (name: 
               writeAll(fd, item + "\n");
               const size = Buffer.byteLength(item);
               if (value && typeof value === "object" && !Array.isArray(value) && count < 100 && size <= 65536 && bytes + size <= 1048576) {
-                db.prepare("INSERT OR IGNORE INTO execution_samples(job_id,sample_id,spider,item,created_at) VALUES(?,?,'',?,?)").run(job.id, `legacy-${row.id}`, item, row.created_at as number);
+                db.prepare("INSERT OR IGNORE INTO execution_samples(execution_id,sample_id,spider,item,created_at) VALUES(?,?,'',?,?)").run(job.id, `legacy-${row.id}`, item, row.created_at as number);
                 count++; bytes += size;
               }
             }
@@ -112,7 +112,7 @@ export function migrateExecutionData(db: DatabaseSync, projectDirectory: (name: 
       delete metadata.monitoring;
       delete metadata.itemCount;
       delete metadata.outputPath;
-      db.prepare("UPDATE jobs SET metadata=? WHERE id=?").run(JSON.stringify(metadata), job.id);
+      db.prepare("UPDATE executions SET metadata=? WHERE id=?").run(JSON.stringify(metadata), job.id);
     }
     db.exec("DROP TABLE data_items; COMMIT;");
   } catch (error) { if (db.isTransaction) db.exec("ROLLBACK"); throw error; }

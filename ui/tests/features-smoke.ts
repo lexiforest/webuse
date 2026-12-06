@@ -128,7 +128,7 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   assert.equal(last.pagination.page, 3);
   assert.deepEqual(last.samples, allItems.slice(20));
   assert.equal(exportData(apiEvent(`data?execution_id=${execution.id}&format=jsonl`)).status, 400);
-  for (let index = 0; index < 22; index++) sqlite.prepare("INSERT INTO jobs(project_id,status,command,created_at,updated_at,finished_at) VALUES(?,'succeeded','fixture',1,1,1)").run(project.id);
+  for (let index = 0; index < 22; index++) sqlite.prepare("INSERT INTO executions(project_id,status,command,created_at,updated_at,finished_at) VALUES(?,'succeeded','fixture',1,1,1)").run(project.id);
   const jobs = store.listJobs(project.id);
   const jobPage = await getExecutions(apiEvent(`executions?project_id=${project.id}&page=2&page_size=10`)).json();
   assert.deepEqual(jobPage.executions.map((row: { id: number }) => row.id), jobs.slice(10, 20).map(row => row.id));

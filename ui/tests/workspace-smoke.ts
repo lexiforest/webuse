@@ -97,7 +97,7 @@ assert.equal(readFileSync(join(root, "fixtures", "image.bin")).length, 4);
 assert.ok(existsSync(join(root, "large.txt")));
 const queued = store.createJob(project.id)!;
 assert.equal(queued.metadata.workspacePath, root);
-assert.equal(JSON.parse(sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(queued.id)?.metadata as string).workspacePath, "workspace");
+assert.equal(JSON.parse(sqlite.prepare("SELECT metadata FROM executions WHERE id = ?").get(queued.id)?.metadata as string).workspacePath, "workspace");
 assert.equal(existsSync(join(root, "..", "versions")), false);
 store.cancelQueuedJob(queued.id);
 
@@ -161,7 +161,7 @@ store.appendMessage(session.id, "user", "Keep my conversation");
 store.saveAssistantState(session.id, [{ type: "session", cwd: renameProject.workspacePath }, { type: "message", text: "keep" }]);
 const renameJob = store.createJob(renameProject.id)!;
 const storedState = sqlite.prepare("SELECT entries FROM assistant_state WHERE session_id = ?").get(session.id)?.entries;
-const storedMetadata = sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(renameJob.id)?.metadata;
+const storedMetadata = sqlite.prepare("SELECT metadata FROM executions WHERE id = ?").get(renameJob.id)?.metadata;
 assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: project.name }), /already exists/);
 assert.throws(() => store.updateProject(renameProject.id, { ...renameProject, name: "bad\0name" }), /control characters/);
 // A folder with this name already exists, but display-name updates never touch it.
@@ -179,7 +179,7 @@ assert.equal(store.getJob(renameJob.id)?.status, "queued", "Renaming is safe wit
 assert.equal(store.getJob(renameJob.id)?.metadata.workspacePath, renameProject.workspacePath);
 assert.equal(sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(renamed.id)?.workspace_path, "before_rename");
 assert.equal(sqlite.prepare("SELECT entries FROM assistant_state WHERE session_id = ?").get(session.id)?.entries, storedState);
-assert.equal(sqlite.prepare("SELECT metadata FROM jobs WHERE id = ?").get(renameJob.id)?.metadata, storedMetadata);
+assert.equal(sqlite.prepare("SELECT metadata FROM executions WHERE id = ?").get(renameJob.id)?.metadata, storedMetadata);
 store.finishJob(renameJob.id, "succeeded");
 // A failed display-name update leaves the name and workspace intact.
 sqlite.exec(`CREATE TRIGGER reject_test_rename BEFORE UPDATE OF project_name ON projects WHEN NEW.project_name = 'rollback-rename' BEGIN SELECT RAISE(ABORT, 'test rollback'); END`);

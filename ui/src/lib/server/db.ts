@@ -8,6 +8,7 @@ import { migrateExecutionData } from "./migrate-data";
 import { migrateExecutionState } from "./migrate-executions";
 import { migrateLogs } from "./migrate-logs";
 import { projectDirectory } from "./workspace";
+import { migrateSchema } from "./migrate-schema";
 
 export const databasePath = resolve(process.env.WEBUSE_DB_PATH || resolve(homedir(), ".webuse", "webuse.db"));
 mkdirSync(dirname(databasePath), { recursive: true });
@@ -29,21 +30,19 @@ export function transaction<Args extends unknown[], Result>(callback: (...args: 
   };
 }
 
+migrateSchema(sqlite);
+
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS projects (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
     project_name text NOT NULL,
     workspace_path text NOT NULL,
-    panel_layout text
-  );
-
-  CREATE TABLE IF NOT EXISTS project_explorer_layout (
-    project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+    panel_layout text,
     expanded_folders TEXT NOT NULL DEFAULT '[]',
     sidebar_open INTEGER NOT NULL DEFAULT 1
   );
 
-  CREATE TABLE IF NOT EXISTS jobs (
+  CREATE TABLE IF NOT EXISTS executions (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
     project_id integer NOT NULL REFERENCES projects(id),
     status text NOT NULL,
@@ -54,18 +53,18 @@ sqlite.exec(`
     created_at integer NOT NULL,
     updated_at integer NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS jobs_project_id_idx ON jobs (project_id);
-  CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs (status);
-  CREATE INDEX IF NOT EXISTS jobs_created_at_idx ON jobs (created_at);
+  CREATE INDEX IF NOT EXISTS executions_project_id_idx ON executions (project_id);
+  CREATE INDEX IF NOT EXISTS executions_status_idx ON executions (status);
+  CREATE INDEX IF NOT EXISTS executions_created_at_idx ON executions (created_at);
 
   CREATE TABLE IF NOT EXISTS execution_samples (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    execution_id INTEGER NOT NULL REFERENCES executions(id) ON DELETE CASCADE,
     sample_id TEXT NOT NULL,
     spider TEXT NOT NULL,
     item TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    UNIQUE(job_id, sample_id)
+    UNIQUE(execution_id, sample_id)
   );
 
   CREATE TABLE IF NOT EXISTS settings (
@@ -83,12 +82,6 @@ sqlite.exec(`
     pending integer NOT NULL DEFAULT 0,
     created_at integer NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS home_state (
-    id integer PRIMARY KEY CHECK (id = 1),
-    entries text NOT NULL DEFAULT '[]',
-    thinking_level text NOT NULL DEFAULT 'medium'
-  );
-  INSERT OR IGNORE INTO home_state (id) VALUES (1);
 
   CREATE TABLE IF NOT EXISTS assistant_sessions (
     id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -113,6 +106,8 @@ sqlite.exec(`
     entries text NOT NULL
   );
 `);
+sqlite.prepare("INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('home-state', ?, ?)")
+  .run(JSON.stringify({ entries: [], thinkingLevel: "medium" }), Date.now());
 
 // Migrate before workers or API readers start. During a development reload,
 // active writers must finish before their files can be replaced.

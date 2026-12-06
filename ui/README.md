@@ -292,17 +292,11 @@ npm run build
 npm run start
 ```
 
-PM2 runs the same single Node service:
-
-```bash
-pm2 start ecosystem.config.cjs
-```
-
 Docker Compose starts the control plane, StatsD exporter, and Prometheus:
 
 ```bash
 cd ..
-docker compose -f ui/compose.yaml up --build
+docker compose -f ops/compose.yaml up --build
 ```
 
 The Compose command above runs from the repository root after the preceding

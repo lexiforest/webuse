@@ -25,7 +25,7 @@ const waitFor = async (condition: () => boolean) => { const deadline = Date.now(
 try {
   runtime.orchestrator.stopping = false; runtime.monitor.stopping = false;
   runtime.monitor.sweepAt = Infinity;
-  sqlite.exec("DELETE FROM monitor_projects");
+  sqlite.exec("DELETE FROM project_monitoring");
   saveMonitorConfig(monitorDefaults);
   assert.throws(() => saveMonitorConfig({ maxTokens: 0 }));
   assert.throws(() => saveMonitorConfig({ enabled: "true" }));
@@ -112,7 +112,7 @@ try {
   finishMonitorCheck(recovered, silent, now);
 
   const stalledProject = project(); const stalled = store.createJob(stalledProject)!;
-  sqlite.prepare("UPDATE jobs SET status = 'running', started_at = ? WHERE id = ?").run(now - 31 * 60_000, stalled.id);
+  sqlite.prepare("UPDATE executions SET status = 'running', started_at = ? WHERE id = ?").run(now - 31 * 60_000, stalled.id);
   assert.ok(monitorEvidence(stalledProject, now)!.issues.includes("possibly_stalled"));
   store.appendLog(stalled.id, "stdout", "Still working");
   assert.ok(!monitorEvidence(stalledProject, now)!.issues.includes("possibly_stalled"));
@@ -145,10 +145,10 @@ try {
     } }), { headers: { "content-type": "text/event-stream" } });
   };
   requestMonitorCheck(id); const real = claimMonitorCheck()!;
-  const interactiveState = (sqlite.prepare("SELECT entries FROM home_state WHERE id = 1").get() as { entries: string }).entries;
+  const interactiveState = (sqlite.prepare("SELECT json_extract(value, '$.entries') AS entries FROM settings WHERE key = 'home-state'").get() as { entries: string }).entries;
   assert.deepEqual(await investigateMonitor(real, monitorConfig(), new AbortController().signal), silent);
   assert.equal(calls, 2); finishMonitorCheck(real, silent);
-  assert.equal((sqlite.prepare("SELECT entries FROM home_state WHERE id = 1").get() as { entries: string }).entries, interactiveState);
+  assert.equal((sqlite.prepare("SELECT json_extract(value, '$.entries') AS entries FROM settings WHERE key = 'home-state'").get() as { entries: string }).entries, interactiveState);
   mode = "loop"; calls = 0;
   await assert.rejects(() => investigateMonitor(real, { ...monitorConfig(), maxToolCalls: 1 }, new AbortController().signal));
   assert.ok(calls <= 2, "A tool loop is bounded");
@@ -179,6 +179,6 @@ try {
 } finally {
   await stopMonitor(); globalThis.fetch = originalFetch; saveSettings(originalSettings); saveMonitorConfig(originalConfig);
   runtime.monitor.stopping = false; runtime.monitor.sweepAt = Infinity;
-  sqlite.exec("DELETE FROM monitor_projects; DELETE FROM home_messages WHERE json_extract(metadata, '$.monitor') = 1");
-  for (const id of projects) { sqlite.prepare("UPDATE jobs SET status = 'cancelled' WHERE project_id = ? AND status = 'running'").run(id); store.deleteProject(id); }
+  sqlite.exec("DELETE FROM project_monitoring; DELETE FROM home_messages WHERE json_extract(metadata, '$.monitor') = 1");
+  for (const id of projects) { sqlite.prepare("UPDATE executions SET status = 'cancelled' WHERE project_id = ? AND status = 'running'").run(id); store.deleteProject(id); }
 }

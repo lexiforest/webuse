@@ -11,11 +11,18 @@ import type { ThinkingLevel } from "../thinking";
 import { recordTelemetry, durationBucket, countBucket, telemetryTool, telemetryError } from "./telemetry";
 
 type HomeRow = { id: number; role: "user" | "assistant"; content: string; metadata: string; pending: number };
+function homeState(): { entries: FileEntry[]; thinkingLevel: ThinkingLevel } {
+  return JSON.parse(String(sqlite.prepare("SELECT value FROM settings WHERE key = 'home-state'").get()!.value));
+}
+function saveHomeEntries(manager: SessionManager) {
+  sqlite.prepare("UPDATE settings SET value = json_set(value, '$.entries', json(?)), updated_at = ? WHERE key = 'home-state'")
+    .run(JSON.stringify([manager.getHeader()!, ...manager.getEntries()]), Date.now());
+}
 export function homeMessages() {
   return (sqlite.prepare("SELECT id, role, content, metadata, pending FROM home_messages ORDER BY id").all() as HomeRow[]).map(row => ({ id: row.id, role: row.role, content: row.content, metadata: { ...JSON.parse(row.metadata), queued: !!row.pending } }));
 }
 export function homeSnapshot() {
-  const state = sqlite.prepare("SELECT thinking_level FROM home_state WHERE id = 1").get() as { thinking_level: ThinkingLevel };
+  const state = sqlite.prepare("SELECT json_extract(value, '$.thinkingLevel') AS thinking_level FROM settings WHERE key = 'home-state'").get() as { thinking_level: ThinkingLevel };
   const turn = runtime.homeAssistant?.turn;
   return { messages: homeMessages(), thinkingLevel: state.thinking_level, running: !!turn, progress: turn ? { text: turn.text, thinking: turn.thinking, tools: turn.tools, status: turn.status } : undefined };
 }
@@ -23,7 +30,9 @@ export function queueHomeMessage(content: string) {
   sqlite.prepare("INSERT INTO home_messages (role, content, pending, created_at) VALUES ('user', ?, 1, ?)").run(content, Date.now());
   startHomeTurn();
 }
-export function setHomeThinking(level: ThinkingLevel) { sqlite.prepare("UPDATE home_state SET thinking_level = ? WHERE id = 1").run(level); }
+export function setHomeThinking(level: ThinkingLevel) {
+  sqlite.prepare("UPDATE settings SET value = json_set(value, '$.thinkingLevel', ?), updated_at = ? WHERE key = 'home-state'").run(level, Date.now());
+}
 export function stopHomeTurn() {
   sqlite.prepare("UPDATE home_messages SET pending = 0, metadata = json_set(metadata, '$.cancelled', json('true')) WHERE pending = 1").run();
   runtime.homeAssistant?.controller.abort();
@@ -69,11 +78,10 @@ async function runHomeTurn(message: string, signal: AbortSignal, turn: Assistant
     const stopForLimit = (reason: string) => { limitReason = reason; void session?.abort(); };
     const { modelRuntime, model, budgets } = await createAssistantModel();
     signal.throwIfAborted();
-    const saved = sqlite.prepare("SELECT entries, thinking_level FROM home_state WHERE id = 1").get() as { entries: string; thinking_level: ThinkingLevel };
-    const entries = JSON.parse(saved.entries) as FileEntry[];
+    const saved = homeState(), entries = saved.entries;
     manager = SessionManager.inMemory(process.cwd(), undefined, entries.length ? entries : undefined);
     const tools = [...createStatusTools(), ...createMonitorTools(), ...createGlobalSettingsTools()];
-    ({ session } = await createAgentSession({ cwd: process.cwd(), modelRuntime, model, thinkingLevel: saved.thinking_level,
+    ({ session } = await createAgentSession({ cwd: process.cwd(), modelRuntime, model, thinkingLevel: saved.thinkingLevel,
       tools: tools.map(tool => tool.name), customTools: tools, resourceLoader: resources(), sessionManager: manager,
       settingsManager: SettingsManager.inMemory({ compaction: budgets.compaction, retry: { enabled: true, maxRetries: 2 }, cacheWarming: "off" }),
     }));
@@ -82,7 +90,7 @@ async function runHomeTurn(message: string, signal: AbortSignal, turn: Assistant
     signal.addEventListener("abort", abort, { once: true }); signal.throwIfAborted();
     if (limits.turnTimeoutSeconds) timer = setTimeout(() => stopForLimit("Reached the configured turn time limit."), limits.turnTimeoutSeconds * 1000);
     unsubscribe = session.subscribe(event => {
-      if (event.type === "entry_appended" || event.type === "turn_end") sqlite.prepare("UPDATE home_state SET entries = ? WHERE id = 1").run(JSON.stringify([manager!.getHeader()!, ...manager!.getEntries()]));
+      if (event.type === "entry_appended" || event.type === "turn_end") saveHomeEntries(manager!);
       if (event.type === "message_start" && event.message.role === "assistant") turn.text = "";
       if (event.type === "message_update") {
         const update = event.assistantMessageEvent;
@@ -118,7 +126,7 @@ async function runHomeTurn(message: string, signal: AbortSignal, turn: Assistant
   } catch (cause) { if (!signal.aborted && !limitReason) error = cause instanceof Error ? cause.message : String(cause); }
   finally {
     clearTimeout(timer); signal.removeEventListener("abort", abort); unsubscribe?.(); session?.dispose();
-    if (manager) sqlite.prepare("UPDATE home_state SET entries = ? WHERE id = 1").run(JSON.stringify([manager.getHeader()!, ...manager.getEntries()]));
+    if (manager) saveHomeEntries(manager);
   }
   let content = turn.text.trim();
   recordTelemetry("turn_completed", { feature: "home", outcome: signal.aborted || limitReason ? "cancelled" : error ? "failed" : "succeeded", duration: durationBucket(Date.now() - started), tools: countBucket(turn.tools.length), retries: countBucket(retries) });

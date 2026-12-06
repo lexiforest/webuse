@@ -32,7 +32,7 @@ function moveDirectory(source: string, destination: string) {
 
 export function migrateExecutionState(db: DatabaseSync, projectDirectory: (name: string) => string, legacyRoot: string) {
   if (!directoryExists(legacyRoot)) return;
-  for (const job of db.prepare("SELECT j.id,p.workspace_path FROM jobs j JOIN projects p ON p.id=j.project_id ORDER BY j.id").iterate()) {
+  for (const job of db.prepare("SELECT j.id,p.workspace_path FROM executions j JOIN projects p ON p.id=j.project_id ORDER BY j.id").iterate()) {
     const id = Number(job.id), source = join(legacyRoot, String(id));
     const project = projectDirectory(String(job.workspace_path));
     const destination = executionStateDirectory(project, id);

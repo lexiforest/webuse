@@ -46,10 +46,10 @@ export function migrateLogs(db: DatabaseSync, projectDirectory: (workspace: stri
   db.exec("BEGIN IMMEDIATE");
   let executions = 0, rows = 0;
   try {
-    if (db.prepare("SELECT 1 FROM logs l LEFT JOIN jobs j ON j.id = l.job_id LEFT JOIN projects p ON p.id = j.project_id WHERE p.id IS NULL LIMIT 1").get()) {
+    if (db.prepare("SELECT 1 FROM logs l LEFT JOIN executions j ON j.id = l.job_id LEFT JOIN projects p ON p.id = j.project_id WHERE p.id IS NULL LIMIT 1").get()) {
       throw new Error("Cannot migrate orphaned logs without their project. Database logs were retained.");
     }
-    const jobs = db.prepare("SELECT DISTINCT j.id, p.workspace_path FROM logs l JOIN jobs j ON j.id = l.job_id JOIN projects p ON p.id = j.project_id ORDER BY j.id");
+    const jobs = db.prepare("SELECT DISTINCT j.id, p.workspace_path FROM logs l JOIN executions j ON j.id = l.job_id JOIN projects p ON p.id = j.project_id ORDER BY j.id");
     const entries = db.prepare("SELECT id, stream, message, created_at FROM logs WHERE job_id = ? ORDER BY id");
     for (const job of jobs.iterate() as Iterable<{ id: number; workspace_path: string }>) {
       const digest = createHash("sha256");

@@ -13,9 +13,9 @@ const projectPath = (name: string) => join(root, name);
 const legacy = join(root, "executions");
 try {
   db.exec(`CREATE TABLE projects(id INTEGER PRIMARY KEY, workspace_path TEXT);
-    CREATE TABLE jobs(id INTEGER PRIMARY KEY, project_id INTEGER, status TEXT);
+    CREATE TABLE executions(id INTEGER PRIMARY KEY, project_id INTEGER, status TEXT);
     INSERT INTO projects VALUES(1,'one'),(2,'two');
-    INSERT INTO jobs VALUES(1,1,'paused'),(2,2,'succeeded');`);
+    INSERT INTO executions VALUES(1,1,'paused'),(2,2,'succeeded');`);
   mkdirSync(projectPath("one")); mkdirSync(projectPath("two"));
   mkdirSync(join(legacy, "1", "nested"), { recursive: true });
   mkdirSync(join(legacy, "2"));
@@ -39,7 +39,7 @@ try {
   migrateExecutionState(db, projectPath, legacy);
   migrateExecutionState(db, projectPath, legacy);
   assert.equal(existsSync(legacy), false);
-  assert.equal(db.prepare("SELECT status FROM jobs WHERE id=1").get()!.status, "paused");
+  assert.equal(db.prepare("SELECT status FROM executions WHERE id=1").get()!.status, "paused");
   assert.equal(readFileSync(join(second, "diagnostics.json"), "utf8"), '{"original":true}');
   assert.equal(includedPath(".webuse/executions/1/checkpoint.json"), false);
   assert.equal(includedPath(".webuse/executions"), false);

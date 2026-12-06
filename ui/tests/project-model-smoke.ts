@@ -10,7 +10,7 @@ import { GET, POST, PUT } from "../src/routes/api/projects";
 
 const event = (method: string, value?: unknown, id?: number) => ({ request: new Request(`http://localhost/api/projects${id ? `?id=${id}` : ""}`, { method, ...(value ? { headers: { "content-type": "application/json" }, body: JSON.stringify(value) } : {}) }) }) as APIEvent;
 const columns = (sqlite.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map(column => column.name);
-assert.deepEqual(columns, ["id", "project_name", "workspace_path", "panel_layout"]);
+assert.deepEqual(columns, ["id", "project_name", "workspace_path", "panel_layout", "expanded_folders", "sidebar_open"]);
 const files = [{ path: "webuse.yaml", content: "spiders: {}\ncrawl_command: python crawler.py\n" }, { path: "crawler.py", content: "print('crawler')\n" }];
 const response = await POST(event("POST", { name: "Model fixture", files }));
 assert.equal(response.status, 201);
@@ -22,7 +22,7 @@ try {
   assert.equal((await saveExplorer(explorerEvent(layout))).status, 200);
   assert.deepEqual(store.getProject(project.id)!.explorerLayout, layout);
   const reopened = new DatabaseSync(store.databasePath, { readOnly: true });
-  try { assert.equal(reopened.prepare("SELECT expanded_folders FROM project_explorer_layout WHERE project_id=?").get(project.id)!.expanded_folders, JSON.stringify(layout.expandedFolders)); }
+  try { assert.equal(reopened.prepare("SELECT expanded_folders FROM projects WHERE id=?").get(project.id)!.expanded_folders, JSON.stringify(layout.expandedFolders)); }
   finally { reopened.close(); }
   assert.equal((await saveExplorer(explorerEvent({ expandedFolders: ["../invalid"], sidebarOpen: true }))).status, 400);
   assert.equal((await saveExplorer(explorerEvent(layout, 999999))).status, 404);
@@ -51,5 +51,6 @@ try {
   assert.equal((await saveExplorer(explorerEvent({ expandedFolders: [], sidebarOpen: true }))).status, 200);
   assert.deepEqual(store.getProject(project.id)!.explorerLayout, { expandedFolders: [], sidebarOpen: true });
 } finally { store.deleteProject(project.id); }
-assert.equal(sqlite.prepare("SELECT 1 FROM project_explorer_layout WHERE project_id=?").get(project.id), undefined);
-console.log("Project model passed: four-column schema, project API, preserved workspaces/conversations/layout, persisted explorer state, mixed files, and input validation.");
+assert.equal(sqlite.prepare("SELECT 1 FROM projects WHERE id=?").get(project.id), undefined);
+assert.equal(sqlite.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'project_explorer_layout'").get(), undefined);
+console.log("Project model passed: merged explorer schema, project API, preserved workspaces/conversations/layout, persisted explorer state, mixed files, and input validation.");

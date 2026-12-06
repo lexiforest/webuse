@@ -30,25 +30,25 @@ export function statsOverview(filters: StatsFilters, now = Date.now()): StatsSna
   const outcomes = sqlite.prepare(`SELECT j.project_id projectId, SUM(j.status = 'succeeded') succeeded,
     SUM(j.status = 'failed') failed, SUM(j.status = 'cancelled') cancelled,
     AVG(CASE WHEN j.started_at IS NOT NULL AND j.finished_at >= j.started_at THEN j.finished_at - j.started_at END) avgDurationMs
-    FROM jobs j WHERE ${period} GROUP BY j.project_id`).all(...periodParams) as Outcomes[];
+    FROM executions j WHERE ${period} GROUP BY j.project_id`).all(...periodParams) as Outcomes[];
   const byProject = new Map(outcomes.map(row => [row.projectId, row]));
   const summary = { succeeded: 0, failed: 0, cancelled: 0, completed: 0, failureRate: null as number | null, records: null as number | null };
   for (const row of outcomes) { summary.succeeded += row.succeeded; summary.failed += row.failed; summary.cancelled += row.cancelled; }
   summary.completed = summary.succeeded + summary.failed + summary.cancelled;
   summary.failureRate = failureRate(summary.succeeded, summary.failed);
   for (const row of sqlite.prepare(`SELECT CAST((j.finished_at - ?) / ? AS INTEGER) bucket, j.status, COUNT(*) count
-    FROM jobs j WHERE ${period} GROUP BY bucket, j.status`).all(bucketStart, bucketMs, ...periodParams) as { bucket: number; status: "succeeded" | "failed" | "cancelled"; count: number }[]) {
+    FROM executions j WHERE ${period} GROUP BY bucket, j.status`).all(bucketStart, bucketMs, ...periodParams) as { bucket: number; status: "succeeded" | "failed" | "cancelled"; count: number }[]) {
     buckets[row.bucket][row.status] = row.count;
   }
   const activity = { running: 0, queued: 0, pausing: 0, paused: 0 };
-  for (const row of sqlite.prepare(`SELECT j.status, COUNT(*) count FROM jobs j WHERE ${scope}
+  for (const row of sqlite.prepare(`SELECT j.status, COUNT(*) count FROM executions j WHERE ${scope}
     AND j.status IN ('running','queued','pausing','paused') GROUP BY j.status`).all(...params) as { status: keyof typeof activity; count: number }[]) activity[row.status] = row.count;
   type Active = Omit<StatsSnapshot["activeExecutions"][number], "sample"> & { sample: number; lastActivity: number };
   const activePagination = pageInfo(filters.activePage ?? { page: 1, pageSize: 10 }, Object.values(activity).reduce((sum, count) => sum + count, 0));
   const activeQuery = sqlite.prepare(`SELECT j.id, j.project_id projectId, p.project_name project, j.status,
     COALESCE(j.started_at, j.created_at) since, json_extract(COALESCE(j.metadata, '{}'), '$.assistantSample') IS NOT NULL sample,
-    MAX(COALESCE(j.started_at, j.created_at), COALESCE((SELECT MAX(d.created_at) FROM execution_samples d WHERE d.job_id = j.id), 0)) lastActivity
-    FROM jobs j JOIN projects p ON p.id = j.project_id WHERE ${scope} AND j.status IN ('running','queued','pausing','paused')
+    MAX(COALESCE(j.started_at, j.created_at), COALESCE((SELECT MAX(d.created_at) FROM execution_samples d WHERE d.execution_id = j.id), 0)) lastActivity
+    FROM executions j JOIN projects p ON p.id = j.project_id WHERE ${scope} AND j.status IN ('running','queued','pausing','paused')
     ORDER BY CASE j.status WHEN 'running' THEN 0 WHEN 'pausing' THEN 1 WHEN 'queued' THEN 2 ELSE 3 END, j.created_at, j.id LIMIT ? OFFSET ?`);
   const active = activeQuery.all(...params, 100, 0) as Active[];
   const activePage = activeQuery.all(...params, activePagination.pageSize, (activePagination.page - 1) * activePagination.pageSize) as Active[];
@@ -64,7 +64,7 @@ export function statsOverview(filters: StatsFilters, now = Date.now()): StatsSna
   }
   const latest = sqlite.prepare(`SELECT j.id, j.status, COALESCE(j.finished_at, j.started_at, j.created_at) at,
     json_extract(COALESCE(j.metadata, '{}'), '$.assistantSample') IS NOT NULL sample
-    FROM jobs j WHERE j.project_id = ? AND (? = 1 OR json_extract(COALESCE(j.metadata, '{}'), '$.assistantSample') IS NULL)
+    FROM executions j WHERE j.project_id = ? AND (? = 1 OR json_extract(COALESCE(j.metadata, '{}'), '$.assistantSample') IS NULL)
     ORDER BY j.created_at DESC, j.id DESC LIMIT 1`);
   const projects: StatsSnapshot["projects"] = selected.map(project => {
     const row = byProject.get(project.id);
@@ -79,7 +79,7 @@ export function statsOverview(filters: StatsFilters, now = Date.now()): StatsSna
   });
   const problems = sqlite.prepare(`SELECT j.id, p.project_name project, j.status, j.finished_at at,
     json_extract(COALESCE(j.metadata, '{}'), '$.assistantSample') IS NOT NULL sample
-    FROM jobs j JOIN projects p ON p.id = j.project_id WHERE ${period}
+    FROM executions j JOIN projects p ON p.id = j.project_id WHERE ${period}
     AND j.status = 'failed'
     ORDER BY j.finished_at DESC, j.id DESC LIMIT 51`).all(...periodParams) as { id: number; project: string; status: string; at: number; sample: number }[];
   if (problems.length > 50) moreAttention = true;
@@ -92,7 +92,7 @@ export function statsOverview(filters: StatsFilters, now = Date.now()): StatsSna
     catch { continue; }
     for (const finding of findings) {
       if (finding.resolved) continue;
-      const execution = finding.executionId ? sqlite.prepare("SELECT project_id, json_extract(COALESCE(metadata, '{}'), '$.assistantSample') IS NOT NULL sample FROM jobs WHERE id = ?").get(finding.executionId) : undefined;
+      const execution = finding.executionId ? sqlite.prepare("SELECT project_id, json_extract(COALESCE(metadata, '{}'), '$.assistantSample') IS NOT NULL sample FROM executions WHERE id = ?").get(finding.executionId) : undefined;
       if (finding.executionId && (!execution || execution.project_id !== row.id)) continue;
       if (!filters.includeSamples && execution?.sample) continue;
       attention.push({ id: `monitor-${row.id}-${finding.key}`, project: String(row.name), title: "Monitor finding", detail: finding.message, at: checked, href: finding.executionId ? `/executions/${finding.executionId}/monitor` : `/projects/${row.id}`, executionId: finding.executionId, sample: !!execution?.sample, kind: "monitor" });

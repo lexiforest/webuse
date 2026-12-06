@@ -2,7 +2,7 @@ services:
   webuse:
     build:
       context: ..
-      dockerfile: ui/Dockerfile
+      dockerfile: ops/Dockerfile
     init: true
     stop_grace_period: 15s
     working_dir: /app/ui

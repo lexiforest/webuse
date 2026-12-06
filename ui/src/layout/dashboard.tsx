@@ -67,7 +67,7 @@ export default function Dashboard(props: ParentProps) {
       </header>
 
       <aside
-        class={`hidden shrink-0 flex-col border-r border-gray-700 bg-gray-800 transition-[width,padding] duration-200 md:flex ${
+        class={`group/sidebar relative hidden shrink-0 flex-col border-r border-gray-700 bg-gray-800 transition-[width,padding] duration-200 md:flex ${
           collapsed() ? "w-18 px-3 py-6" : "w-64 p-6"
         }`}
       >
@@ -95,20 +95,22 @@ export default function Dashboard(props: ParentProps) {
             </For>
           </ul>
         </nav>
-        <div class={`mt-auto flex shrink-0 pb-4 pt-4 ${collapsed() ? "justify-center" : ""}`}>
-          <Button size="icon" variant="secondary"
-            aria-label={collapsed() ? "Expand navigation" : "Collapse navigation"}
-            type="button"
-            onClick={toggleCollapsed}
-          >
-            {collapsed() ? (
-              <FiChevronsRight size={15} stroke-width={2} aria-hidden="true" />
-            ) : (
-              <FiChevronsLeft size={15} stroke-width={2} aria-hidden="true" />
-            )}
-          </Button>
-        </div>
-        <div class={`flex shrink-0 flex-col gap-2 border-t border-gray-700 pt-4 text-sm text-gray-500 ${collapsed() ? "items-center" : ""}`}>
+        <Button size="icon" variant="secondary"
+          class="absolute -right-4 top-6 z-20 border-0 bg-gray-800 opacity-0 transition-opacity hover:bg-gray-700 group-hover/sidebar:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+          aria-label={collapsed() ? "Expand navigation" : "Collapse navigation"}
+          aria-expanded={!collapsed()}
+          title={collapsed() ? "Expand navigation" : "Collapse navigation"}
+          type="button"
+          onClick={toggleCollapsed}
+        >
+          {collapsed() ? (
+            <FiChevronsRight size={15} stroke-width={2} aria-hidden="true" />
+          ) : (
+            <FiChevronsLeft size={15} stroke-width={2} aria-hidden="true" />
+          )}
+        </Button>
+        <hr class="my-4 h-px w-full shrink-0 border-0 bg-gray-700" />
+        <div class={`flex shrink-0 flex-col gap-2 text-sm text-gray-500 ${collapsed() ? "items-center" : ""}`}>
           <div class="flex items-center gap-2">
             <AiFillGithub size={16} aria-hidden="true" />
             <Show when={!collapsed()}>

@@ -15,10 +15,10 @@ function metadata(value: unknown): Record<string, unknown> {
 
 export function homeOverview(filter: { projectId?: number; query?: string } = {}): HomeOverview {
   const rows = sqlite.prepare(`SELECT p.id, p.project_name name,
-    j.id job_id, j.status, j.metadata, COALESCE(j.finished_at, j.started_at, j.created_at) job_at,
-    (SELECT COUNT(*) FROM execution_samples d WHERE d.job_id = j.id) sampleCount,
+    j.id execution_id, j.status, j.metadata, COALESCE(j.finished_at, j.started_at, j.created_at) job_at,
+    (SELECT COUNT(*) FROM execution_samples d WHERE d.execution_id = j.id) sampleCount,
     (SELECT id FROM assistant_sessions s WHERE s.project_id = p.id ORDER BY s.updated_at DESC, s.id DESC LIMIT 1) session_id
-    FROM projects p LEFT JOIN jobs j ON j.id = (SELECT id FROM jobs WHERE project_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1)
+    FROM projects p LEFT JOIN executions j ON j.id = (SELECT id FROM executions WHERE project_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1)
     ORDER BY p.id DESC`).all() as Row[];
   const selected = rows.map((row): Row => { const project = store.projectMetadata(row.id); return { ...row, updated_at: project?.updatedAtMs || 0, next_run_at: project?.nextRunAt }; }).filter(row => (!filter.projectId || row.id === filter.projectId) && (!filter.query || String(row.name).toLowerCase().includes(filter.query.toLowerCase())));
   const byId = new Map(selected.map(row => [row.id, row]));
@@ -26,10 +26,10 @@ export function homeOverview(filter: { projectId?: number; query?: string } = {}
   const projects: HomeProject[] = selected.map(row => {
     const diagnostics = parseDiagnostics(metadata(row.metadata).diagnostics);
     const findings = Object.entries(diagnostics?.counts || {}).filter(([, count]) => count > 0).map(([category]) => category.replaceAll("_", " "));
-    if (row.status === "failed" || findings.length) attention.push({ id: `execution-${row.job_id}`, projectId: row.id, project: row.name, title: `Execution #${row.job_id}`, detail: row.status === "failed" ? "Latest execution failed" : `Access findings: ${findings.join(", ")}`, state: "attention", href: `/executions/${row.job_id}/logs`, at: row.job_at });
-    return { id: row.id, name: row.name, href: row.session_id ? `/projects/${row.id}/threads/${row.session_id}` : `/projects/${row.id}`, updatedAt: row.updated_at, nextRunAt: row.next_run_at ?? null, latestExecution: row.job_id ? { id: row.job_id, status: row.status, at: row.job_at, sampleCount: row.sampleCount } : null };
+    if (row.status === "failed" || findings.length) attention.push({ id: `execution-${row.execution_id}`, projectId: row.id, project: row.name, title: `Execution #${row.execution_id}`, detail: row.status === "failed" ? "Latest execution failed" : `Access findings: ${findings.join(", ")}`, state: "attention", href: `/executions/${row.execution_id}/logs`, at: row.job_at });
+    return { id: row.id, name: row.name, href: row.session_id ? `/projects/${row.id}/threads/${row.session_id}` : `/projects/${row.id}`, updatedAt: row.updated_at, nextRunAt: row.next_run_at ?? null, latestExecution: row.execution_id ? { id: row.execution_id, status: row.status, at: row.job_at, sampleCount: row.sampleCount } : null };
   });
-  for (const row of sqlite.prepare("SELECT id, project_id, status, COALESCE(started_at, created_at) at FROM jobs WHERE status IN ('running', 'queued') ORDER BY id DESC").all() as Row[]) {
+  for (const row of sqlite.prepare("SELECT id, project_id, status, COALESCE(started_at, created_at) at FROM executions WHERE status IN ('running', 'queued') ORDER BY id DESC").all() as Row[]) {
     const project = byId.get(row.project_id); if (!project) continue;
     active.push({ id: `execution-${row.id}`, projectId: project.id, project: project.name, title: `Execution #${row.id}`, detail: "Crawler execution", state: row.status, href: `/executions/${row.id}/logs`, at: row.at });
   }
@@ -61,8 +61,8 @@ export function listStatusExecutions(args: { projectId?: number; status?: string
     }
   }
   const rows = sqlite.prepare(`SELECT j.id, j.project_id projectId, p.project_name project, j.status, j.created_at createdAt, j.started_at startedAt, j.finished_at finishedAt,
-    (SELECT COUNT(*) FROM execution_samples d WHERE d.job_id = j.id) sampleCount
-    FROM jobs j JOIN projects p ON p.id = j.project_id ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""} ORDER BY j.id DESC LIMIT 51`).all(...values) as ExecutionRow[];
+    (SELECT COUNT(*) FROM execution_samples d WHERE d.execution_id = j.id) sampleCount
+    FROM executions j JOIN projects p ON p.id = j.project_id ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""} ORDER BY j.id DESC LIMIT 51`).all(...values) as ExecutionRow[];
   return { executions: rows.slice(0, 50).map(row => ({ ...row, href: `/executions/${row.id}/logs` })), nextBeforeId: rows.length > 50 ? rows[49].id : null };
 }
 

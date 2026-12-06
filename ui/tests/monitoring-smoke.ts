@@ -45,7 +45,7 @@ try {
   assert.equal((await GET(event(`monitoring?execution_id=${job.id}&panel=errors&start=NaN`))).status, 400);
 
   const start = Date.now() - 100000;
-  sqlite.prepare("UPDATE jobs SET started_at = ?, finished_at = ? WHERE id = ?").run(start, start + 90000, job.id);
+  sqlite.prepare("UPDATE executions SET started_at = ?, finished_at = ? WHERE id = ?").run(start, start + 90000, job.id);
   const execution = store.getJob(job.id)!;
   const range = executionRange(execution);
   assert.equal(range.start, start / 1000);

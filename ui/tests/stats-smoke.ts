@@ -13,12 +13,12 @@ const second = store.createProject({ name: "Stats second", files: [] });
 const empty = store.createProject({ name: "Stats empty", files: [] });
 const base: StatsFilters = { range: "7d", projectId: first.id, includeSamples: false };
 function job(projectId: number, status: ExecutionStatus, start: number | null, finish: number | null, sample = false) {
-  const result = sqlite.prepare("INSERT INTO jobs(project_id,status,command,created_at,updated_at,started_at,finished_at,metadata) VALUES(?,?,'fixture',?,?,?,?,?)")
+  const result = sqlite.prepare("INSERT INTO executions(project_id,status,command,created_at,updated_at,started_at,finished_at,metadata) VALUES(?,?,'fixture',?,?,?,?,?)")
     .run(projectId, status, start ?? now - day, finish ?? now, start, finish, JSON.stringify(sample ? { assistantSample: { maxRequests: 10 } } : {}));
   return Number(result.lastInsertRowid);
 }
 function records(id: number, total: number, at: number) {
-  for (let i = 0; i < total; i++) sqlite.prepare("INSERT INTO execution_samples(job_id,sample_id,spider,item,created_at) VALUES(?,randomblob(16),'fixture','{}',?)").run(id, at);
+  for (let i = 0; i < total; i++) sqlite.prepare("INSERT INTO execution_samples(execution_id,sample_id,spider,item,created_at) VALUES(?,randomblob(16),'fixture','{}',?)").run(id, at);
 }
 try {
   const succeeded = job(first.id, "succeeded", now - 2 * hour, now - hour); records(succeeded, 2, now - hour);
@@ -36,7 +36,7 @@ try {
   const other = job(second.id, "succeeded", null, now - hour); records(other, 5, now - hour);
   const future = job(first.id, "failed", now - day, now + hour); records(future, 1, now + hour);
   const boundary = job(first.id, "succeeded", now - 7 * day - hour, now - 7 * day); records(boundary, 1, now - 7 * day);
-  sqlite.prepare("INSERT INTO monitor_projects(project_id,last_checked,findings) VALUES(?,?,?)").run(first.id, now - 60000, JSON.stringify([
+  sqlite.prepare("INSERT INTO project_monitoring(project_id,last_checked,findings) VALUES(?,?,?)").run(first.id, now - 60000, JSON.stringify([
     { key: "failed", severity: 2, resolved: false, executionId: failed, message: "Check the failed request." },
     { key: "sample", severity: 2, resolved: false, executionId: sample, message: "Sample-specific finding." },
     { key: "resolved", severity: 2, resolved: true, message: "Resolved finding." },
@@ -109,7 +109,7 @@ try {
   console.log("Stats passed: time/project/sample filters, exact aggregates, bucket boundaries, cancellation semantics, current activity, sparse data, attention and schedule evidence, pagination, and API validation.");
 } finally {
   for (const project of [first, second, empty]) {
-    sqlite.prepare("UPDATE jobs SET status='cancelled' WHERE project_id=? AND status IN ('running','pausing')").run(project.id);
+    sqlite.prepare("UPDATE executions SET status='cancelled' WHERE project_id=? AND status IN ('running','pausing')").run(project.id);
     store.deleteProject(project.id);
   }
 }

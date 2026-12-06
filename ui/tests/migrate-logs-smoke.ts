@@ -20,7 +20,7 @@ const hasLogs = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE name='logs
 try {
   process.env.WEBUSE_LOG_MAX_BYTES = "65536";
   process.env.WEBUSE_LOG_MAX_FILES = "2";
-  db.exec("CREATE TABLE projects(id INTEGER PRIMARY KEY, workspace_path TEXT); CREATE TABLE jobs(id INTEGER PRIMARY KEY, project_id INTEGER); CREATE TABLE data_items(id INTEGER PRIMARY KEY, item TEXT); INSERT INTO data_items VALUES(1, 'untouched'); INSERT INTO projects VALUES(1, 'one'),(2, 'two'); INSERT INTO jobs VALUES(1,1),(2,2);");
+  db.exec("CREATE TABLE projects(id INTEGER PRIMARY KEY, workspace_path TEXT); CREATE TABLE executions(id INTEGER PRIMARY KEY, project_id INTEGER); CREATE TABLE data_items(id INTEGER PRIMARY KEY, item TEXT); INSERT INTO data_items VALUES(1, 'untouched'); INSERT INTO projects VALUES(1, 'one'),(2, 'two'); INSERT INTO executions VALUES(1,1),(2,2);");
   mkdirSync(project("one")); mkdirSync(project("two"));
   seed();
   for (let i = 1; i <= 300; i++) insert(i, 1, `${i}: ${"漢😀".repeat(300)}`);

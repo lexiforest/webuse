@@ -137,7 +137,7 @@ unchanged; SQLite can reuse the freed pages without requiring a full `VACUUM`.
 
 ## Compose metrics storage
 
-`ui/compose.yaml` includes Prometheus and a StatsD exporter, adapted from ustats.
+`ops/compose.yaml` includes Prometheus and a StatsD exporter, adapted from ustats.
 Instrumented crawlers in the Compose network send metrics to `statsd-exporter:8125`.
 Host crawlers use `127.0.0.1:8125`. Prometheus scrapes the exporter every five seconds
 and stores data in a named volume. Open `http://127.0.0.1:9090` to query it.
@@ -147,7 +147,7 @@ for charts scoped to one execution.
 For a host-based development server or `webuse serve`, start just the metrics services:
 
 ```sh
-docker compose -f ui/compose.yaml up -d prometheus statsd-exporter
+docker compose -f ops/compose.yaml up -d prometheus statsd-exporter
 ```
 
 Set `monitoring.prometheus_url: http://127.0.0.1:9090` in `~/.webuse/config.yaml`, or save

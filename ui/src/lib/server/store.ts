@@ -90,12 +90,12 @@ function jobRow(row: Row) {
 }
 
 function storedJobMetadata(id: number, metadata: Record<string, unknown>) {
-  const row = sqlite.prepare("SELECT j.metadata, p.workspace_path FROM jobs j JOIN projects p ON p.id = j.project_id WHERE j.id = ?").get(id) as Row | undefined;
+  const row = sqlite.prepare("SELECT j.metadata, p.workspace_path FROM executions j JOIN projects p ON p.id = j.project_id WHERE j.id = ?").get(id) as Row | undefined;
   return JSON.stringify({ ...parseJson(row?.metadata, {}), ...metadata, workspacePath: row?.workspace_path });
 }
 
 function jobLogDirectory(id: number, create = false) {
-  const row = sqlite.prepare("SELECT p.workspace_path FROM jobs j JOIN projects p ON p.id = j.project_id WHERE j.id = ?").get(id) as { workspace_path: string } | undefined;
+  const row = sqlite.prepare("SELECT p.workspace_path FROM executions j JOIN projects p ON p.id = j.project_id WHERE j.id = ?").get(id) as { workspace_path: string } | undefined;
   if (!row) throw new Error("Execution not found.");
   return logDirectory(projectDirectory(row.workspace_path), id, create);
 }
@@ -116,19 +116,19 @@ export const store = {
     return value;
   },
   explorerLayout(projectId: number): ExplorerLayout {
-    const row = sqlite.prepare("SELECT expanded_folders, sidebar_open FROM project_explorer_layout WHERE project_id=?").get(projectId);
+    const row = sqlite.prepare("SELECT expanded_folders, sidebar_open FROM projects WHERE id=?").get(projectId);
     return row ? { expandedFolders: parseJson(row.expanded_folders, []), sidebarOpen: !!row.sidebar_open } : defaultExplorerLayout();
   },
   saveExplorerLayout(projectId: number, input: unknown): ExplorerLayout {
     const value = input as ExplorerLayout | undefined;
     if (!value || typeof value.sidebarOpen !== "boolean" || !Array.isArray(value.expandedFolders) || value.expandedFolders.length > 1000 || value.expandedFolders.some(path => typeof path !== "string" || !path || path.length > 1024 || path.includes("\\") || path.includes("\0") || path.split("/").some(part => !part || part === "." || part === ".."))) throw new Error("Invalid file explorer layout.");
     const expandedFolders = [...new Set(value.expandedFolders)].sort();
-    sqlite.prepare("INSERT INTO project_explorer_layout(project_id, expanded_folders, sidebar_open) VALUES(?,?,?) ON CONFLICT(project_id) DO UPDATE SET expanded_folders=excluded.expanded_folders, sidebar_open=excluded.sidebar_open").run(projectId, JSON.stringify(expandedFolders), Number(value.sidebarOpen));
+    sqlite.prepare("UPDATE projects SET expanded_folders=?, sidebar_open=? WHERE id=?").run(JSON.stringify(expandedFolders), Number(value.sidebarOpen), projectId);
     return { expandedFolders, sidebarOpen: value.sidebarOpen };
   },
   countProjects() { return Number(sqlite.prepare("SELECT COUNT(*) total FROM projects").get()!.total); },
   listProjects(limit = -1, offset = 0) {
-    return (sqlite.prepare(`SELECT p.*, COALESCE((SELECT status FROM jobs WHERE project_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1), 'Ready') status FROM projects p ORDER BY id DESC LIMIT ? OFFSET ?`).all(limit, offset) as Row[]).map(projectRow);
+    return (sqlite.prepare(`SELECT p.*, COALESCE((SELECT status FROM executions WHERE project_id = p.id ORDER BY created_at DESC, id DESC LIMIT 1), 'Ready') status FROM projects p ORDER BY id DESC LIMIT ? OFFSET ?`).all(limit, offset) as Row[]).map(projectRow);
   },
   projectMetadata(id: number) {
     const row = sqlite.prepare("SELECT * FROM projects WHERE id = ?").get(id) as Row | undefined;
@@ -193,34 +193,34 @@ export const store = {
   },
   deleteProject(id: number) {
     assertWorkspaceIdle(id);
-    if (sqlite.prepare("SELECT 1 FROM jobs WHERE project_id = ? AND status IN ('running', 'pausing')").get(id)) throw new Error("Cancel the running project before deleting it.");
+    if (sqlite.prepare("SELECT 1 FROM executions WHERE project_id = ? AND status IN ('running', 'pausing')").get(id)) throw new Error("Cancel the running project before deleting it.");
     const project = sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(id) as Row | undefined;
     transaction(() => {
-      for (const row of sqlite.prepare("SELECT id FROM jobs WHERE project_id = ?").all(id) as { id: number }[]) {
+      for (const row of sqlite.prepare("SELECT id FROM executions WHERE project_id = ?").all(id) as { id: number }[]) {
         this.closeLog(row.id);
         deleteLogs(jobLogDirectory(row.id));
-        sqlite.prepare("DELETE FROM execution_samples WHERE job_id = ?").run(row.id);
+        sqlite.prepare("DELETE FROM execution_samples WHERE execution_id = ?").run(row.id);
       }
-      sqlite.prepare("DELETE FROM jobs WHERE project_id = ?").run(id);
+      sqlite.prepare("DELETE FROM executions WHERE project_id = ?").run(id);
       sqlite.prepare("DELETE FROM projects WHERE id = ?").run(id);
     })();
     runtime.projectSchedules.delete(id);
     if (project) runtime.workspaceWatches?.close(projectDirectory(project.workspace_path as string));
   },
   countJobs(projectId?: number) {
-    return Number(sqlite.prepare(`SELECT COUNT(*) total FROM jobs ${projectId ? "WHERE project_id = ?" : ""}`).get(...(projectId ? [projectId] : []))!.total);
+    return Number(sqlite.prepare(`SELECT COUNT(*) total FROM executions ${projectId ? "WHERE project_id = ?" : ""}`).get(...(projectId ? [projectId] : []))!.total);
   },
   listJobs(projectId?: number, limit = -1, offset = 0) {
     const condition = projectId ? "WHERE j.project_id = ?" : "";
-    return (sqlite.prepare(`SELECT j.*, p.project_name project, (SELECT COUNT(*) FROM execution_samples d WHERE d.job_id = j.id) sampleCount FROM jobs j JOIN projects p ON p.id = j.project_id ${condition} ORDER BY j.created_at DESC, j.id DESC LIMIT ? OFFSET ?`).all(...(projectId ? [projectId] : []), limit, offset) as Row[]).map(jobRow);
+    return (sqlite.prepare(`SELECT j.*, p.project_name project, (SELECT COUNT(*) FROM execution_samples d WHERE d.execution_id = j.id) sampleCount FROM executions j JOIN projects p ON p.id = j.project_id ${condition} ORDER BY j.created_at DESC, j.id DESC LIMIT ? OFFSET ?`).all(...(projectId ? [projectId] : []), limit, offset) as Row[]).map(jobRow);
   },
   getJob(id: number) {
-    const row = sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) sampleCount FROM jobs j JOIN projects p ON p.id = j.project_id LEFT JOIN execution_samples d ON d.job_id = j.id WHERE j.id = ? GROUP BY j.id`).get(id) as Row | undefined;
+    const row = sqlite.prepare(`SELECT j.*, p.project_name project, COUNT(d.id) sampleCount FROM executions j JOIN projects p ON p.id = j.project_id LEFT JOIN execution_samples d ON d.execution_id = j.id WHERE j.id = ? GROUP BY j.id`).get(id) as Row | undefined;
     return row ? jobRow(row) : undefined;
   },
   firstSampleRecordsAge(projectId: number, jobId: number) {
     try {
-      const previous = sqlite.prepare("SELECT 1 FROM jobs j WHERE j.project_id = ? AND j.id != ? AND j.status = 'succeeded' AND json_extract(j.metadata, '$.assistantSample') IS NOT NULL AND EXISTS (SELECT 1 FROM execution_samples d WHERE d.job_id = j.id) LIMIT 1").get(projectId, jobId);
+      const previous = sqlite.prepare("SELECT 1 FROM executions j WHERE j.project_id = ? AND j.id != ? AND j.status = 'succeeded' AND json_extract(j.metadata, '$.assistantSample') IS NOT NULL AND EXISTS (SELECT 1 FROM execution_samples d WHERE d.execution_id = j.id) LIMIT 1").get(projectId, jobId);
       const project = sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(projectId) as { workspace_path: string } | undefined;
       return !previous && project ? Date.now() - statSync(projectDirectory(project.workspace_path)).birthtimeMs : undefined;
     } catch { return undefined; }
@@ -228,36 +228,36 @@ export const store = {
   createJob(projectId: number, metadata: Record<string, unknown> = {}) {
     const project = sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(projectId) as Row | undefined;
     if (!project) return undefined;
-    if (sqlite.prepare("SELECT 1 FROM jobs WHERE project_id = ? AND status IN ('pausing', 'paused')").get(projectId)) throw new Error("Resume or cancel the paused execution before starting another crawl in this project.");
+    if (sqlite.prepare("SELECT 1 FROM executions WHERE project_id = ? AND status IN ('pausing', 'paused')").get(projectId)) throw new Error("Resume or cancel the paused execution before starting another crawl in this project.");
     const now = Date.now();
-    const result = sqlite.prepare("INSERT INTO jobs (project_id, status, command, metadata, created_at, updated_at) VALUES (?, 'queued', ?, ?, ?, ?)").run(projectId, `python -m webuse.cli crawl project:${projectId}`, JSON.stringify({ ...metadata, workspacePath: project.workspace_path }), now, now);
+    const result = sqlite.prepare("INSERT INTO executions (project_id, status, command, metadata, created_at, updated_at) VALUES (?, 'queued', ?, ?, ?, ?)").run(projectId, `python -m webuse.cli crawl project:${projectId}`, JSON.stringify({ ...metadata, workspacePath: project.workspace_path }), now, now);
     return this.getJob(Number(result.lastInsertRowid));
   },
   claimJob() {
     return transaction(() => {
-      const queued = sqlite.prepare("SELECT j.id FROM jobs j WHERE j.status = 'queued' AND NOT EXISTS (SELECT 1 FROM jobs other WHERE other.project_id = j.project_id AND other.status IN ('running', 'pausing', 'paused')) ORDER BY j.created_at, j.id LIMIT 1").get() as { id: number } | undefined;
+      const queued = sqlite.prepare("SELECT j.id FROM executions j WHERE j.status = 'queued' AND NOT EXISTS (SELECT 1 FROM executions other WHERE other.project_id = j.project_id AND other.status IN ('running', 'pausing', 'paused')) ORDER BY j.created_at, j.id LIMIT 1").get() as { id: number } | undefined;
       if (!queued) return undefined;
       const now = Date.now();
-      sqlite.prepare("UPDATE jobs SET status = 'running', started_at = COALESCE(started_at, ?), updated_at = ? WHERE id = ?").run(now, now, queued.id);
+      sqlite.prepare("UPDATE executions SET status = 'running', started_at = COALESCE(started_at, ?), updated_at = ? WHERE id = ?").run(now, now, queued.id);
       return this.getJob(queued.id);
     })();
   },
-  updateJobCommand(id: number, command: string) { sqlite.prepare("UPDATE jobs SET command = ?, updated_at = ? WHERE id = ?").run(command, Date.now(), id); },
+  updateJobCommand(id: number, command: string) { sqlite.prepare("UPDATE executions SET command = ?, updated_at = ? WHERE id = ?").run(command, Date.now(), id); },
   updateJobMetadata(id: number, metadata: Record<string, unknown>) {
-    sqlite.prepare("UPDATE jobs SET metadata = ? WHERE id = ?").run(storedJobMetadata(id, metadata), id);
-    if (metadata.diagnostics && runtime.monitor.notify) { const job = sqlite.prepare("SELECT project_id FROM jobs WHERE id = ?").get(id); if (job) runtime.monitor.notify(Number(job.project_id)); }
+    sqlite.prepare("UPDATE executions SET metadata = ? WHERE id = ?").run(storedJobMetadata(id, metadata), id);
+    if (metadata.diagnostics && runtime.monitor.notify) { const job = sqlite.prepare("SELECT project_id FROM executions WHERE id = ?").get(id); if (job) runtime.monitor.notify(Number(job.project_id)); }
   },
   finishJob(id: number, status: string, metadata: Record<string, unknown> = {}) {
-    const now = Date.now(); sqlite.prepare("UPDATE jobs SET status = ?, finished_at = ?, metadata = ?, updated_at = ? WHERE id = ?").run(status, now, storedJobMetadata(id, metadata), now, id);
-    if (runtime.monitor.notify) { const job = sqlite.prepare("SELECT project_id FROM jobs WHERE id = ?").get(id); if (job) runtime.monitor.notify(Number(job.project_id)); }
+    const now = Date.now(); sqlite.prepare("UPDATE executions SET status = ?, finished_at = ?, metadata = ?, updated_at = ? WHERE id = ?").run(status, now, storedJobMetadata(id, metadata), now, id);
+    if (runtime.monitor.notify) { const job = sqlite.prepare("SELECT project_id FROM executions WHERE id = ?").get(id); if (job) runtime.monitor.notify(Number(job.project_id)); }
   },
-  cancelQueuedJob(id: number) { const now = Date.now(); return sqlite.prepare("UPDATE jobs SET status = 'cancelled', finished_at = ?, updated_at = ? WHERE id = ? AND status IN ('queued', 'paused')").run(now, now, id).changes > 0; },
+  cancelQueuedJob(id: number) { const now = Date.now(); return sqlite.prepare("UPDATE executions SET status = 'cancelled', finished_at = ?, updated_at = ? WHERE id = ? AND status IN ('queued', 'paused')").run(now, now, id).changes > 0; },
   updateJobStatus(id: number, from: string, to: string) {
-    return sqlite.prepare("UPDATE jobs SET status = ?, finished_at = NULL, updated_at = ? WHERE id = ? AND status = ?").run(to, Date.now(), id, from).changes > 0;
+    return sqlite.prepare("UPDATE executions SET status = ?, finished_at = NULL, updated_at = ? WHERE id = ? AND status = ?").run(to, Date.now(), id, from).changes > 0;
   },
   pauseJob(id: number, metadata: Record<string, unknown> = {}) {
     return transaction(() => {
-      const changed = sqlite.prepare("UPDATE jobs SET status = 'paused', finished_at = NULL, updated_at = ? WHERE id = ? AND status IN ('queued', 'pausing')").run(Date.now(), id).changes > 0;
+      const changed = sqlite.prepare("UPDATE executions SET status = 'paused', finished_at = NULL, updated_at = ? WHERE id = ? AND status IN ('queued', 'pausing')").run(Date.now(), id).changes > 0;
       if (changed) this.updateJobMetadata(id, metadata);
       return changed;
     })();
@@ -280,11 +280,11 @@ export const store = {
   listLogs(jobId: number, limit = 100) { return this.readLogs(jobId, { direction: "forward", limit }).logs; },
   lastLogActivity(jobId: number) { return lastLogActivity(jobLogDirectory(jobId)); },
   countSamples(jobId: number) {
-    return Number(sqlite.prepare("SELECT COUNT(*) total FROM execution_samples WHERE job_id=?").get(jobId)!.total);
+    return Number(sqlite.prepare("SELECT COUNT(*) total FROM execution_samples WHERE execution_id=?").get(jobId)!.total);
   },
   listSamples(jobId: number, limit = 100, offset = 0) {
-    const rows = sqlite.prepare("SELECT id,job_id,spider,item,created_at FROM execution_samples WHERE job_id=? ORDER BY id LIMIT ? OFFSET ?").all(jobId, Math.min(100, Math.max(0, limit)), offset) as Row[];
-    return rows.map(row => ({ id: row.id, jobId: row.job_id, spider: row.spider, item: parseJson<Record<string, unknown>>(row.item, {}), createdAt: displayDate(row.created_at) }));
+    const rows = sqlite.prepare("SELECT id,execution_id,spider,item,created_at FROM execution_samples WHERE execution_id=? ORDER BY id LIMIT ? OFFSET ?").all(jobId, Math.min(100, Math.max(0, limit)), offset) as Row[];
+    return rows.map(row => ({ id: row.id, jobId: row.execution_id, spider: row.spider, item: parseJson<Record<string, unknown>>(row.item, {}), createdAt: displayDate(row.created_at) }));
   },
   enqueueDueJobs(now = Date.now()) {
     for (const row of sqlite.prepare("SELECT * FROM projects ORDER BY id").all() as Row[]) {
@@ -295,19 +295,19 @@ export const store = {
       if (due === null || due > now) continue;
       transaction(() => {
         runtime.projectSchedules.set(id, { cron, nextRunAt: nextCronTime(cron, now) });
-        if (sqlite.prepare("SELECT 1 FROM jobs WHERE project_id = ? AND (status IN ('queued', 'running', 'pausing', 'paused') OR json_extract(metadata, '$.scheduledFor') = ?)").get(id, due)) return;
+        if (sqlite.prepare("SELECT 1 FROM executions WHERE project_id = ? AND (status IN ('queued', 'running', 'pausing', 'paused') OR json_extract(metadata, '$.scheduledFor') = ?)").get(id, due)) return;
         this.createJob(id, { scheduled: true, cron, scheduledAt: now, scheduledFor: due });
       })();
     }
   },
   reconcileRunningJobs() {
-    for (const row of sqlite.prepare("SELECT id FROM jobs WHERE status IN ('running', 'pausing')").all() as { id: number }[]) {
+    for (const row of sqlite.prepare("SELECT id FROM executions WHERE status IN ('running', 'pausing')").all() as { id: number }[]) {
       try { this.appendLog(row.id, "stderr", "Node orchestrator restarted while this crawl was running"); }
       catch (error) { console.error("Could not write restart log", error); }
       finally { this.closeLog(row.id); }
     }
     const now = Date.now();
-    sqlite.prepare("UPDATE jobs SET status = 'failed', finished_at = ?, updated_at = ? WHERE status IN ('running', 'pausing')").run(now, now);
+    sqlite.prepare("UPDATE executions SET status = 'failed', finished_at = ?, updated_at = ? WHERE status IN ('running', 'pausing')").run(now, now);
   },
   getAssistantState(sessionId: number): unknown[] {
     const entries = parseJson<Row[]>((sqlite.prepare("SELECT entries FROM assistant_state WHERE session_id = ?").get(sessionId) as Row | undefined)?.entries, []);

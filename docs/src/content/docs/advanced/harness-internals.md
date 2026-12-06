@@ -96,17 +96,16 @@ The release smoke script supports this mode as well; see
 
 ## Process Management
 
-For a persistent local setup, install PM2 and run these commands from `ui/`
-after completing the source setup:
+To run the compiled server, use these commands from `ui/` after completing
+the source setup:
 
 ```bash
 npm run build
-pm2 start ecosystem.config.cjs
+HOST=127.0.0.1 npm run start
 ```
 
-The configuration starts `.output/server/index.mjs` with Node on loopback port
-2951, uses `../.venv/bin/python` for crawlers, and allows ten seconds for shutdown.
-PM2 manages the Node service; the orchestrator manages individual crawler executions.
+This starts `.output/server/index.mjs` with Node on loopback port 2951.
+The orchestrator manages individual crawler executions in child processes.
 On SIGINT or SIGTERM, the orchestrator stops scheduling, signals worker process
 groups, and waits for cleanup. Remaining workers and descendants receive SIGKILL
 after 1.5 seconds. Docker Compose uses an init process to reap orphaned children.
