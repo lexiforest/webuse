@@ -175,7 +175,7 @@ try {
   for (const useCodemode of [false, true]) {
     nested = useCodemode;
     const deepseek = await begin();
-    await waitFor(() => deepseek.questions().length === 1);
+    await waitFor(() => deepseek.questions().length === 1, () => `${JSON.stringify(store.listMessages(deepseek.session.id))}\n${modelInput.slice(-4000)}`);
     await deepseek.reply(deepseek.questions()[0].id, { status: "answered", option: "jsonl" });
     await deepseek.finish();
     assert.deepEqual(deepseek.questions()[0].answer, { status: "answered", option: "jsonl", text: "" });

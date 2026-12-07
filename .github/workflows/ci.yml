@@ -51,6 +51,7 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=6144
     strategy:
+      fail-fast: false
       matrix:
         node-version: ["22.19.0", "24", "26"]
     defaults:
@@ -66,6 +67,14 @@ jobs:
       - name: Install crawler dependencies for integration tests
         working-directory: .
         run: uv sync --locked --extra dev --python 3.11
+
+      # Pi's find_files tool uses fd (named fdfind on Ubuntu). Install it before
+      # tests mock fetch, so tool execution never needs to download a binary.
+      - name: Install file-search dependency for Harness tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fd-find
+          fdfind --version
 
       - uses: actions/setup-node@v4
         with:

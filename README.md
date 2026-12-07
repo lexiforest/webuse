@@ -1,42 +1,41 @@
 # Webuse
 
-`webuse` is a combination of 3 layers:
+`webuse` is a python crawler framework and a harness for writing crawlers on top of it.
 
-- A Python crawler framework.
-- A harness for writing crawlers on top of the framework.
-- A orchestrator and UI for running the crawlers.
-
-For hosted version with integrated proxies and browser rendering, visit
+For hosted version with integrated proxies, captcha solver and browser rendering, visit
 [impersonate.pro/webuse](https://impersonate.pro/webuse).
 
 ## Why
 
-`curl_cffi` can be a good starting point for writing a crawler or scraper, it's fairly
-easy to use AI to generate a decent script. But keeping it running means
+`curl_cffi` can be a good starting point for writing a crawler or scraper, and it's
+fairly easy to use LLM to generate a decent script. But keeping it running means
 handling blocked requests, sessions, dynamic pages, broken extraction, and changes
 to the target site.
 
-If you're writing a lot crawlers, soon you or your assistant will create a home-made
+"But I can use LLM to generate the code, right?"
+
+If you're writing a lot of crawlers, soon your code will evolve into a home-made
 framework across different projects for these common tasks.
+
 `webuse` is here to be the framework you has been or will be building, along with
 a harness on how to write crawlers on top of the framework, and finally
 the process manager and metrics dashboard.
 
-Besides, you can also bring your existing scripts to the orchestrator, and it can
-also manage the process for you.
+Moreover, you can also convert your existing scripts to webuse, and let webuse manage
+manage the process for you.
 
 
 > [!WARNING]
 > `webuse` is intended for programmers, not non-technical users. At least you should
 > know what the http protocol is.
 >
-> Even the harness part requires you understand what the model generates. Unlike other
+> Even the harness part requires that you understand the generated code. Unlike other
 > AI projects, we don't promise magic. Code is still code, not plain English.
 
 
 ## Install
 
-Requires Python 3.11.4 or newer. Add the Python package to your project:
+Requires Python 3.11.4 and nodejs 22.19 or newer. Add the Python package to your project:
 
 ```bash
 pip install webuse
@@ -47,7 +46,24 @@ Rendered-page inspection requires a [supported browser platform](docs/src/conten
 
 ## Quick start
 
-Inspect a page from the command line:
+Open the local UI:
+
+```bash
+webuse serve
+```
+
+The packaged UI opens at `http://127.0.0.1:2951/`. The interface should be very familiar
+if you ever used any coding agents.
+
+Add an LLM API key, like DeepSeek or GPT, then you are good to go.
+
+### CLI and coding
+
+If you want to know how webuse the framework works, please continue your reading. Webuse
+contains a CLI, the python framework, the framework reads metadata defined in `webuse.yaml`
+and `spider.yaml` to run the spider. The parse and extract logic are defined in python.
+
+To inspect a page from the command line:
 
 ```bash
 webuse fetch https://example.com --css "title"
@@ -134,28 +150,16 @@ webuse crawl --spider books --max-requests 3
 ```
 
 The generated pipeline writes to `data/<execution_id>/books.jsonl`. Each new
-execution has its own directory; `--resume` reuses it. The dashboard lists these
+execution has its own directory. The dashboard lists these
 files for streaming download and stores only bounded preview samples. Execution
 metrics stay in Prometheus.
+
+You can stop the spider at any time and use `--resume` reuses it.
 
 Edit the generated files in `spiders/` to define what to follow and extract.
 You can write them yourself or use a coding agent with the
 [Webuse crawler skill](ui/skills/webuse-crawlers/SKILL.md). See the
 [Writing Code guide](docs/src/content/docs/user-guide/writing-code.md) for examples.
-
-To use the local Harness, code editor, and dashboard:
-
-```bash
-webuse serve
-```
-
-The packaged UI opens at `http://127.0.0.1:2951/` and requires Node.js 22.19+.
-Harness discovers LM Studio and Ollama automatically, or you can configure a
-streaming, tool-capable Responses API endpoint through the global model indicator.
-Direct Google Gemini endpoints use the native Gemini API. Known GPT, Grok,
-Gemini, and DeepSeek model families enable provider-side web search when supported
-by the endpoint. Project files and execution data stay on your machine; no Webuse Cloud account
-is required. The CLI examples above require neither Node.js nor an LLM.
 
 ## Webuse Cloud
 
