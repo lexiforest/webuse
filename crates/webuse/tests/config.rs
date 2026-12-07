@@ -5,13 +5,17 @@ use tempfile::tempdir;
 use webuse::{Crawler, HyperTransport, Project, SpiderConfig};
 
 #[tokio::test]
-async fn yaml_projects_apply_project_spider_and_registration_precedence() -> Result<()> {
+async fn yaml_projects_apply_project_and_spider_precedence() -> Result<()> {
     let directory = tempdir()?;
     tokio::fs::create_dir(directory.path().join("spiders")).await?;
     tokio::fs::write(
         directory.path().join("webuse.yaml"),
         r#"
 name: demo
+cron: ""
+crawl_command: ""
+llm: {}
+log: {level: info, file: stderr, append: true}
 concurrency: 8
 per_domain: 2
 robots_txt: true
@@ -24,6 +28,12 @@ spiders:
     path: spiders/file.yaml
     max_depth: 2
     per_domain: 1
+  configured:
+    config: spiders/file.yaml
+    path: ignored.py
+  inherited:
+    concurrency: null
+    per_domain: null
 "#,
     )
     .await?;
@@ -40,9 +50,23 @@ spiders:
     assert_eq!(inline.user_agent, "example");
     let file = project.spider("file", directory.path()).await?;
     assert_eq!(file.concurrency, 8);
-    assert_eq!(file.per_domain, Some(1));
-    assert_eq!(file.max_depth, 2);
+    assert_eq!(file.per_domain, Some(2));
+    assert_eq!(file.max_depth, 1);
     assert_eq!(file.start_urls.requests().len(), 1);
+    assert_eq!(
+        project
+            .spider("configured", directory.path())
+            .await?
+            .max_depth,
+        1
+    );
+    assert_eq!(
+        project
+            .spider("inherited", directory.path())
+            .await?
+            .concurrency,
+        8
+    );
     assert!(project.spider("missing", directory.path()).await.is_err());
     Ok(())
 }

@@ -1,6 +1,5 @@
 use std::{
     collections::BTreeMap,
-    path::Path,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -62,6 +61,7 @@ fn config(text: &str) -> SpiderConfig {
 
 #[tokio::test]
 async fn page_patterns_route_seeds_and_links_with_explicit_precedence() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[
         ("https://test/", "<a href='/products/2#card'>next</a>"),
         ("https://test/products/1?source=seed", ""),
@@ -89,7 +89,7 @@ pages:
   manual: {}
 "#,
     );
-    let crawler = Crawler::new(settings, Path::new("."), transport)?;
+    let crawler = Crawler::new(settings, directory.path(), transport)?;
     let result = run(&crawler).await?;
     let page_types: BTreeMap<_, _> = result
         .pages
@@ -141,6 +141,7 @@ impl RequestQueue for RecordingQueue {
 
 #[tokio::test]
 async fn explicit_page_types_must_pass_patterns_before_queueing() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[
         (
             "https://test/",
@@ -168,8 +169,8 @@ pages:
 "#,
     );
     let queue = Arc::new(RecordingQueue::default());
-    let mut crawler = Crawler::new(settings, Path::new("."), transport)?;
-    crawler.queue = queue.clone();
+    let mut crawler = Crawler::new(settings, directory.path(), transport)?;
+    crawler.queue = Some(queue.clone());
     let result = run(&crawler).await?;
     assert_eq!(result.stats.skipped_rules, 5);
     assert_eq!(result.stats.fetched, 3);
@@ -186,6 +187,7 @@ pages:
 
 #[tokio::test]
 async fn seen_requests_are_rejected_before_queueing_and_after_dequeueing() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[
         (
             "https://test/",
@@ -207,10 +209,13 @@ pages: {default: {follow: a}}
         .inner
         .put(Request::get("https://test/new#again"))
         .await?;
-    let mut crawler = Crawler::new(settings, Path::new("."), transport)?;
-    crawler.queue = queue.clone();
+    let mut crawler = Crawler::new(settings, directory.path(), transport)?;
+    crawler.queue = Some(queue.clone());
+    crawler.seen = Some(Arc::new(MemorySeen::default()));
     crawler
         .seen
+        .as_ref()
+        .unwrap()
         .add(&DefaultRequestHasher.hash(&Request::get("https://test/old"))?)
         .await?;
     let result = run(&crawler).await?;
@@ -226,8 +231,9 @@ pages: {default: {follow: a}}
 
 #[tokio::test]
 async fn stored_requests_validate_page_patterns_before_claiming_fingerprints() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[("https://test/products/1", "")]));
-    let crawler = Crawler::new(
+    let mut crawler = Crawler::new(
         config(
             r#"
 pages:
@@ -235,17 +241,21 @@ pages:
   detail: {url_patterns: ['/products/'], exclude_patterns: ['/ads']}
 "#,
         ),
-        Path::new("."),
+        directory.path(),
         transport,
     )?;
+    crawler.seen = Some(Arc::new(MemorySeen::default()));
+    crawler.queue = Some(Arc::new(MemoryQueue::default()));
     let mut wrong = Request::get("https://test/products/1");
     wrong.page_type = Some("wrong".into());
-    crawler.queue.put(wrong).await?;
+    crawler.queue.as_ref().unwrap().put(wrong).await?;
     let mut excluded = Request::get("https://test/products/ads");
     excluded.page_type = Some("detail".into());
-    crawler.queue.put(excluded).await?;
+    crawler.queue.as_ref().unwrap().put(excluded).await?;
     crawler
         .queue
+        .as_ref()
+        .unwrap()
         .put(Request::get("https://test/products/1"))
         .await?;
     let result = run(&crawler).await?;
@@ -258,14 +268,18 @@ pages:
 
 #[tokio::test]
 async fn dedupe_false_bypasses_both_queue_checks() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[("https://test/", "")]));
-    let crawler = Crawler::new(
+    let mut crawler = Crawler::new(
         config("start_urls: ['https://test/', 'https://test/#again']\ndedupe: false"),
-        Path::new("."),
+        directory.path(),
         transport,
     )?;
+    crawler.seen = Some(Arc::new(MemorySeen::default()));
     crawler
         .seen
+        .as_ref()
+        .unwrap()
         .add(&DefaultRequestHasher.hash(&Request::get("https://test/"))?)
         .await?;
     let result = run(&crawler).await?;
@@ -276,6 +290,7 @@ async fn dedupe_false_bypasses_both_queue_checks() -> Result<()> {
 
 #[tokio::test]
 async fn follows_page_types_normalizes_dedupes_and_streams_typed_items() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[
         (
             "https://test/",
@@ -312,7 +327,7 @@ pages:
     follow: a
 "#,
     );
-    let crawler = Crawler::new(config, Path::new("."), transport.clone())?;
+    let crawler = Crawler::new(config, directory.path(), transport.clone())?;
     let result = run(&crawler).await?;
     assert_eq!(
         result.items,
@@ -330,12 +345,13 @@ pages:
         result.pages[1].request.parent_url.as_deref(),
         Some("https://test/")
     );
-    assert_eq!(crawler.queue.size().await?, 0);
+    assert!(!result.checkpoint_pending);
     Ok(())
 }
 
 #[tokio::test]
 async fn schema_errors_are_fatal_and_bad_config_fails_before_network() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[("https://test/", "<h1>bad</h1>")]));
     for yaml in [
         "pages: {default: {extract: {x: {fields: {title: '['}}}}}",
@@ -345,7 +361,7 @@ async fn schema_errors_are_fatal_and_bad_config_fails_before_network() -> Result
         "per_domain: 0",
     ] {
         assert!(
-            Crawler::new(config(yaml), Path::new("."), transport.clone()).is_err(),
+            Crawler::new(config(yaml), directory.path(), transport.clone()).is_err(),
             "{yaml}"
         );
     }
@@ -363,7 +379,7 @@ pages:
           properties: {title: {type: number}}
 "#,
     );
-    let crawler = Crawler::new(config, Path::new("."), transport)?;
+    let crawler = Crawler::new(config, directory.path(), transport)?;
     let error = run(&crawler).await.unwrap_err().to_string();
     assert!(error.contains("/title"), "{error}");
     assert!(error.contains("https://test/"));
@@ -372,6 +388,7 @@ pages:
 
 #[tokio::test]
 async fn field_and_follow_cardinality_and_missing_values() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     for all in [false, true] {
         let transport = Arc::new(Fake::new(&[
             ("https://test/", "<a href='/a'>A</a><a href='/b'>B</a>"),
@@ -394,7 +411,7 @@ pages:
   detail: {{}}
 "#
         ));
-        let result = run(&Crawler::new(spec, Path::new("."), transport)?).await?;
+        let result = run(&Crawler::new(spec, directory.path(), transport)?).await?;
         assert_eq!(result.stats.fetched, if all { 3 } else { 2 });
         assert_eq!(
             result.items[0]["links"],
@@ -415,7 +432,7 @@ pages:
         let spec = config(&format!(
             "start_urls: https://test/\npages:\n  default:\n    extract:\n      page:\n        fields:\n          value: {field}\n"
         ));
-        let error = run(&Crawler::new(spec, Path::new("."), transport)?)
+        let error = run(&Crawler::new(spec, directory.path(), transport)?)
             .await
             .unwrap_err();
         assert!(
@@ -516,11 +533,12 @@ impl ResponseParser for IncrementalParser {
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pipeline_overlap_is_bounded_by_crawl_concurrency() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     for concurrency in [1, 2, 3] {
         let transport = Arc::new(Fake::new(&[("https://test/", "")]));
         let settings = SpiderConfig {
             concurrency,
-            dedupe: false,
+            dedupe: webuse::dedupe::Dedupe::Enabled(false),
             start_urls: serde_json::from_value(json!([
                 "https://test/",
                 "https://test/",
@@ -537,7 +555,7 @@ async fn pipeline_overlap_is_bounded_by_crawl_concurrency() -> Result<()> {
             peak: AtomicUsize::new(0),
             processed: AtomicUsize::new(0),
         });
-        let mut crawler = Crawler::new(settings, Path::new("."), transport)?;
+        let mut crawler = Crawler::new(settings, directory.path(), transport)?;
         crawler.pipelines.push(pipeline.clone());
         crawler.parser = Arc::new(IncrementalParser {
             pipeline: pipeline.clone(),
@@ -551,6 +569,7 @@ async fn pipeline_overlap_is_bounded_by_crawl_concurrency() -> Result<()> {
 
 #[tokio::test]
 async fn download_failures_are_collected_and_request_budget_is_exact() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[]));
     let settings = SpiderConfig {
         start_urls: serde_json::from_value(json!([
@@ -562,7 +581,7 @@ async fn download_failures_are_collected_and_request_budget_is_exact() -> Result
         concurrency: 3,
         ..Default::default()
     };
-    let crawler = Crawler::new(settings, Path::new("."), transport.clone())?;
+    let crawler = Crawler::new(settings, directory.path(), transport.clone())?;
     let result = run(&crawler).await?;
     assert_eq!(result.errors.len(), 2);
     assert_eq!(result.stats.queued, 2);
@@ -572,18 +591,31 @@ async fn download_failures_are_collected_and_request_budget_is_exact() -> Result
 
 #[tokio::test]
 async fn stored_frontier_is_drained_and_seen_survives_a_second_run() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[
         ("https://test/", "<a href='/next'>next</a>"),
         ("https://test/next", "done"),
     ]));
-    let crawler = Crawler::new(
+    let mut crawler = Crawler::new(
         config("max_depth: 1\npages: {default: {follow: a}}"),
-        Path::new("."),
+        directory.path(),
         transport,
     )?;
-    crawler.queue.put(Request::get("https://test")).await?;
+    crawler.seen = Some(Arc::new(MemorySeen::default()));
+    crawler.queue = Some(Arc::new(MemoryQueue::default()));
+    crawler
+        .queue
+        .as_ref()
+        .unwrap()
+        .put(Request::get("https://test"))
+        .await?;
     assert_eq!(run(&crawler).await?.stats.fetched, 2);
-    crawler.queue.put(Request::get("https://test")).await?;
+    crawler
+        .queue
+        .as_ref()
+        .unwrap()
+        .put(Request::get("https://test"))
+        .await?;
     let result = run(&crawler).await?;
     assert_eq!(result.stats.fetched, 0);
     assert_eq!(result.stats.skipped_duplicates, 1);
@@ -617,10 +649,11 @@ impl Pipeline for BlockingPipeline {
 }
 #[tokio::test]
 async fn cancellation_drains_workers_before_closing_pipelines() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[("https://test/", "<h1>title</h1>")]));
     let mut crawler = Crawler::new(
         config("start_urls: https://test\npages: {default: {extract: {x: {fields: {title: h1}}}}}"),
-        Path::new("."),
+        directory.path(),
         transport,
     )?;
     let pipeline = Arc::new(BlockingPipeline {
@@ -652,24 +685,27 @@ impl ResponseParser for StopParser {
 }
 #[tokio::test]
 async fn close_spider_clears_frontier() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let mut crawler = Crawler::new(
         SpiderConfig {
             start_urls: serde_json::from_value(json!(["https://test/", "https://test/next"]))?,
             concurrency: 1,
             ..Default::default()
         },
-        Path::new("."),
+        directory.path(),
         Arc::new(Fake::new(&[("https://test/", "")])),
     )?;
+    crawler.queue = Some(Arc::new(MemoryQueue::default()));
     crawler.parser = Arc::new(StopParser);
     let result = run(&crawler).await?;
     assert_eq!(result.close_reason.as_deref(), Some("enough"));
-    assert_eq!(crawler.queue.size().await?, 0);
+    assert_eq!(crawler.queue.as_ref().unwrap().size().await?, 0);
     Ok(())
 }
 
 #[tokio::test]
 async fn robots_are_cached_and_enforced() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(Fake::new(&[
         (
             "https://test/robots.txt",
@@ -688,7 +724,12 @@ async fn robots_are_cached_and_enforced() -> Result<()> {
         concurrency: 3,
         ..Default::default()
     };
-    let result = run(&Crawler::new(settings, Path::new("."), transport.clone())?).await?;
+    let result = run(&Crawler::new(
+        settings,
+        directory.path(),
+        transport.clone(),
+    )?)
+    .await?;
     assert_eq!(result.stats.skipped_robots, 1);
     assert_eq!(result.stats.fetched, 2);
     assert_eq!(
@@ -722,12 +763,13 @@ impl RequestQueue for BrokenQueue {
 }
 #[tokio::test]
 async fn state_errors_propagate_without_hanging() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let mut crawler = Crawler::new(
         SpiderConfig::default(),
-        Path::new("."),
+        directory.path(),
         Arc::new(Fake::new(&[])),
     )?;
-    crawler.queue = Arc::new(BrokenQueue);
+    crawler.queue = Some(Arc::new(BrokenQueue));
     assert!(
         run(&crawler)
             .await
@@ -740,6 +782,7 @@ async fn state_errors_propagate_without_hanging() -> Result<()> {
 
 #[tokio::test]
 async fn shares_the_python_crawl_contract() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let fixture: Value = serde_json::from_str(include_str!("fixtures/core.json"))?;
     let settings: SpiderConfig = serde_json::from_value(fixture["config"].clone())?;
     let pages = fixture["pages"]
@@ -750,7 +793,7 @@ async fn shares_the_python_crawl_contract() -> Result<()> {
         .collect();
     let crawler = Crawler::new(
         settings,
-        Path::new("."),
+        directory.path(),
         Arc::new(Fake {
             pages,
             requests: Mutex::new(vec![]),
@@ -785,6 +828,7 @@ impl Transport for LimitedTransport {
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn per_domain_download_limit_is_enforced() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     let transport = Arc::new(LimitedTransport {
         active: AtomicUsize::new(0),
         peak: AtomicUsize::new(0),
@@ -800,7 +844,12 @@ async fn per_domain_download_limit_is_enforced() -> Result<()> {
         per_domain: Some(2),
         ..Default::default()
     };
-    let result = run(&Crawler::new(settings, Path::new("."), transport.clone())?).await?;
+    let result = run(&Crawler::new(
+        settings,
+        directory.path(),
+        transport.clone(),
+    )?)
+    .await?;
     assert_eq!(result.stats.fetched, 4);
     assert_eq!(transport.peak.load(Ordering::SeqCst), 2);
     Ok(())
@@ -840,13 +889,14 @@ impl Pipeline for Lifecycle {
 }
 #[tokio::test]
 async fn lifecycle_preserves_primary_and_cleanup_errors() -> Result<()> {
+    let directory = tempfile::tempdir().unwrap();
     for fail_open in [false, true] {
         let events = Arc::new(Mutex::new(vec![]));
         let mut crawler = Crawler::new(
             config(
                 "start_urls: https://test/\npages: {default: {extract: {x: {fields: {title: h1}}}}}",
             ),
-            Path::new("."),
+            directory.path(),
             Arc::new(Fake::new(&[("https://test/", "<h1>title</h1>")])),
         )?;
         crawler.pipelines = vec![

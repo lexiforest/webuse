@@ -1,10 +1,17 @@
 import type { APIRoute } from "astro";
-import human from "../../../../HUMAN.md?raw";
+
+// Maintainer notes are optional and are absent from clean public checkouts.
+const references = import.meta.glob<string>("../../../../HUMAN.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 export function getStaticPaths() {
-  return [
-    { params: { name: "HUMAN" }, props: { content: human } },
-  ];
+  return Object.values(references).map((content) => ({
+    params: { name: "HUMAN" },
+    props: { content },
+  }));
 }
 
 export const GET: APIRoute = ({ props }) =>

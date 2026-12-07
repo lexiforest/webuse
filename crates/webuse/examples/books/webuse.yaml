@@ -32,5 +32,4 @@ spiders:
                 price: {type: number, minimum: 0}
     pipelines:
       - type: jsonl
-        path: items.jsonl
-        append: false
+        path: data/{execution_id}/books.jsonl

@@ -1,7 +1,11 @@
 //! Tokio crawler runtime for declarative Webuse projects.
 pub mod config;
+pub mod dedupe;
 pub mod engine;
+pub mod execution;
 pub mod extract;
+mod item_dedupe;
+pub mod logging;
 pub mod model;
 pub mod pipeline;
 pub mod policy;

@@ -18,6 +18,8 @@ use tokio::{
 
 use crate::{
     config::resolve_path,
+    dedupe::{Window, run_window, utc},
+    execution,
     model::{Request, RequestOptions},
     transport::Transport,
 };
@@ -29,7 +31,31 @@ pub trait Pipeline: Send + Sync {
     }
     /// Calls overlap across workers. None drops the item; locks belong to the sink.
     async fn process(&self, item: Value) -> Result<Option<Value>>;
+    async fn process_in(
+        &self,
+        item: Value,
+        _transaction: &mut ItemTransaction,
+    ) -> Result<Option<Value>> {
+        self.process(item).await
+    }
     async fn close(&self) -> Result<()> {
+        Ok(())
+    }
+}
+
+#[async_trait]
+pub(crate) trait Receipt: Send + Sync {
+    async fn commit(&self) -> Result<()>;
+}
+
+/// Reservations release on drop, including errors, dropped items and cancellation.
+#[derive(Default)]
+pub struct ItemTransaction(pub(crate) Vec<Box<dyn Receipt>>);
+impl ItemTransaction {
+    pub async fn commit(&self) -> Result<()> {
+        for receipt in &self.0 {
+            receipt.commit().await?;
+        }
         Ok(())
     }
 }
@@ -63,6 +89,13 @@ fn get() -> String {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PipelineConfig {
+    Dedupe {
+        path: Option<PathBuf>,
+        #[serde(default = "run_window")]
+        within: String,
+        #[serde(default = "utc")]
+        timezone: String,
+    },
     Jsonl {
         #[serde(default)]
         path: Option<PathBuf>,
@@ -118,20 +151,42 @@ pub fn create(
     base: &Path,
     transport: Arc<dyn Transport>,
 ) -> Result<Arc<dyn Pipeline>> {
+    let run = execution::new_id();
+    create_for_run(spec, base, transport, &run, &execution::execution_id(&run)?)
+}
+
+pub fn create_for_run(
+    spec: &PipelineSpec,
+    base: &Path,
+    transport: Arc<dyn Transport>,
+    run_id: &str,
+    execution_id: &str,
+) -> Result<Arc<dyn Pipeline>> {
     let config = match spec {
         PipelineSpec::Config(config) => config.clone(),
         PipelineSpec::Name(name) => serde_json::from_value(json!({"type":name}))
             .context("unknown pipeline or missing options")?,
     };
     let path = |value: Option<PathBuf>, default: &str| {
-        resolve_path(base, &value.unwrap_or_else(|| default.into()))
+        resolve_path(
+            base,
+            &execution::output_path(&value.unwrap_or_else(|| default.into()), execution_id),
+        )
     };
     Ok(match config {
+        PipelineConfig::Dedupe {
+            path: value,
+            within,
+            timezone,
+        } => Arc::new(crate::item_dedupe::DedupePipeline::new(
+            path(value, "state/item.sqlite"),
+            Window::new(&within, &timezone, run_id)?,
+        )),
         PipelineConfig::Jsonl {
             path: value,
             append,
         } => Arc::new(FilePipeline::new(
-            path(value, "items.jsonl"),
+            path(value, "data/{execution_id}/items.jsonl"),
             append,
             FileKind::Jsonl,
             None,

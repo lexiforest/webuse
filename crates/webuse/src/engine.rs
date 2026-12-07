@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -19,6 +19,8 @@ use url::Url;
 
 use crate::{
     config::SpiderConfig,
+    dedupe::{Dedupe, SqliteHistory},
+    execution,
     extract::DeclarativeParser,
     model::{CrawlResult, Request, Response},
     pipeline::{self, Pipeline},
@@ -65,13 +67,22 @@ pub trait ResponseParser: Send + Sync {
 pub struct Crawler {
     config: SpiderConfig,
     pub transport: Arc<dyn Transport>,
-    pub queue: Arc<dyn RequestQueue>,
-    pub seen: Arc<dyn RequestSeen>,
+    pub queue: Option<Arc<dyn RequestQueue>>,
+    pub seen: Option<Arc<dyn RequestSeen>>,
     pub hasher: Arc<dyn RequestHasher>,
+    /// Additional pipelines, after the YAML-configured chain.
     pub pipelines: Vec<Arc<dyn Pipeline>>,
     pub parser: Arc<dyn ResponseParser>,
     pub observer: Arc<dyn Observer>,
+    base: PathBuf,
     running: AtomicBool,
+}
+
+#[derive(Default)]
+pub struct RunOptions {
+    pub resume: bool,
+    pub execution_id: Option<String>,
+    pub expected_run_id: Option<String>,
 }
 struct Running<'a>(&'a AtomicBool);
 impl Drop for Running<'_> {
@@ -86,6 +97,7 @@ struct Run {
     transport: Arc<dyn Transport>,
     queue: Arc<dyn RequestQueue>,
     seen: Arc<dyn RequestSeen>,
+    history: Option<Arc<SqliteHistory>>,
     hasher: Arc<dyn RequestHasher>,
     pipelines: Vec<Arc<dyn Pipeline>>,
     parser: Arc<dyn ResponseParser>,
@@ -109,6 +121,7 @@ impl ItemSink<'_> {
             )
             .await?;
         let mut current = item;
+        let mut transaction = pipeline::ItemTransaction::default();
         for (index, pipeline) in self.run.pipelines.iter().enumerate() {
             self.run
                 .signal(
@@ -116,7 +129,7 @@ impl ItemSink<'_> {
                     json!({"url":self.response.url,"pipeline":index}),
                 )
                 .await?;
-            let processed = pipeline.process(current).await;
+            let processed = pipeline.process_in(current, &mut transaction).await;
             match processed {
                 Ok(Some(item)) => current = item,
                 Ok(None) => {
@@ -157,6 +170,7 @@ impl ItemSink<'_> {
             )
             .await?;
         self.run.result.lock().unwrap().items.push(current);
+        transaction.commit().await?;
         Ok(())
     }
     pub async fn skip_rule(&self, request: &Request) -> Result<()> {
@@ -174,58 +188,144 @@ impl Crawler {
     pub fn new(config: SpiderConfig, base: &Path, transport: Arc<dyn Transport>) -> Result<Self> {
         config.validate()?;
         let parser = Arc::new(DeclarativeParser::compile(&config)?);
-        let pipelines = config
+        // Validate configured pipelines now; instantiate them per execution so
+        // window identities, output paths and open handles never leak across runs.
+        let _: Vec<_> = config
             .pipelines
             .as_slice()
             .iter()
-            .map(|spec| pipeline::create(spec, base, transport.clone()))
+            .map(|spec| {
+                pipeline::create_for_run(spec, base, transport.clone(), "validation", "validation")
+            })
             .collect::<Result<_>>()?;
         Ok(Self {
             config,
             transport,
-            queue: Arc::new(MemoryQueue::default()),
-            seen: Arc::new(MemorySeen::default()),
+            queue: None,
+            seen: None,
             hasher: Arc::new(DefaultRequestHasher),
-            pipelines,
+            pipelines: vec![],
             parser,
             observer: Arc::new(NoopObserver),
+            base: base.to_owned(),
             running: AtomicBool::new(false),
         })
     }
 
     /// Cancellation must use the token so lifecycle cleanup can be awaited.
     pub async fn run(&self, cancellation: CancellationToken) -> Result<CrawlResult> {
+        self.run_with_options(cancellation, RunOptions::default())
+            .await
+    }
+
+    pub async fn run_with_options(
+        &self,
+        cancellation: CancellationToken,
+        options: RunOptions,
+    ) -> Result<CrawlResult> {
         anyhow::ensure!(
             !self.running.swap(true, Ordering::AcqRel),
             "crawler already running"
         );
         let _running = Running(&self.running);
         self.config.validate()?;
+        anyhow::ensure!(
+            !options.resume
+                || (self.queue.is_none() && self.seen.is_none() && self.config.dedupe.enabled()),
+            "Resume requires built-in SQLite request state; custom state and dedupe=false are unsupported"
+        );
+        anyhow::ensure!(
+            self.seen.is_none() || !matches!(self.config.dedupe, Dedupe::Window(_)),
+            "Window dedupe cannot be combined with custom request_seen"
+        );
+        if let Some(id) = &options.execution_id {
+            execution::validate_id(id)?;
+        }
+        let mut run_id = execution::new_id();
+        // Reject invalid environment identities before replacing a checkpoint.
+        if options.execution_id.is_none() {
+            execution::execution_id(&run_id)?;
+        }
+        let history = if self.seen.is_none() && self.config.dedupe.enabled() {
+            let history = SqliteHistory::open(
+                self.config
+                    .dedupe
+                    .settings(&self.base, self.config.name.as_deref()),
+                options.resume,
+                run_id.clone(),
+            )
+            .await?;
+            run_id = history.run_id.clone();
+            Some(Arc::new(history))
+        } else {
+            None
+        };
+        if let Some(expected) = &options.expected_run_id {
+            anyhow::ensure!(
+                &run_id == expected,
+                "The execution checkpoint was replaced; cannot resume this execution"
+            );
+        }
+        let execution_id = match options.execution_id {
+            Some(id) => id,
+            None => execution::execution_id(&run_id)?,
+        };
+        let mut pipelines = self
+            .config
+            .pipelines
+            .iter()
+            .map(|spec| {
+                pipeline::create_for_run(
+                    spec,
+                    &self.base,
+                    self.transport.clone(),
+                    &run_id,
+                    &execution_id,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        pipelines.extend(self.pipelines.clone());
         let run = Arc::new(Run {
             page_type_patterns: self.config.compile_page_patterns()?,
             config: self.config.clone(),
             transport: self.transport.clone(),
-            queue: self.queue.clone(),
-            seen: self.seen.clone(),
+            queue: self
+                .queue
+                .clone()
+                .unwrap_or_else(|| Arc::new(MemoryQueue::default())),
+            seen: self
+                .seen
+                .clone()
+                .unwrap_or_else(|| Arc::new(MemorySeen::default())),
+            history,
             hasher: self.hasher.clone(),
-            pipelines: self.pipelines.clone(),
+            pipelines,
             parser: self.parser.clone(),
             observer: self.observer.clone(),
-            result: Mutex::new(CrawlResult::default()),
+            result: Mutex::new(CrawlResult {
+                execution_id,
+                run_id,
+                ..Default::default()
+            }),
             domains: Mutex::new(HashMap::new()),
             robots: Mutex::new(HashMap::new()),
         });
         let mut opened = Vec::new();
         let execution = async {
             run.signal("spider_open", Value::Null).await?;
-            for pipeline in &self.pipelines {
+            for pipeline in &run.pipelines {
                 pipeline.open().await?;
                 opened.push(pipeline);
             }
             run.signal("crawl_started", Value::Null).await?;
             run.state_signal("state_loaded").await?;
-            for seed in self.config.start_urls.requests() {
-                run.enqueue(seed, "start").await?;
+            if options.resume {
+                for request in run.history.as_ref().unwrap().restore().await? { run.queue.put(request).await?; }
+            } else {
+                for seed in self.config.start_urls.requests() { run.enqueue(seed, "start").await?; }
+            }
+            if let Some(history) = &run.history {
+                run.signal("checkpoint_ready", json!({"path":history.config.path,"namespace":history.config.namespace,"run_id":history.run_id})).await?;
             }
             run.clone().schedule(cancellation).await
         }
@@ -257,6 +357,10 @@ impl Crawler {
         if !errors.is_empty() {
             anyhow::bail!("{}", errors.join("\n"));
         }
+        if let Some(history) = &run.history {
+            let unfinished = history.unfinished().await?;
+            run.result.lock().unwrap().checkpoint_pending = unfinished;
+        }
         Ok(std::mem::take(&mut *run.result.lock().unwrap()))
     }
 }
@@ -283,8 +387,20 @@ impl Run {
             self.skip_request(&request, "rules").await?;
             return Ok(false);
         }
-        if self.config.dedupe && self.seen.contains(&self.hasher.hash(&request)?).await? {
+        let record = self.effective_request(&request);
+        let hash = self.hasher.hash(&record)?;
+        let duplicate = if let Some(history) = &self.history {
+            history.contains(hash.clone()).await?
+        } else {
+            self.config.dedupe.enabled() && self.seen.contains(&hash).await?
+        };
+        if duplicate {
             self.skip_request(&request, "duplicate").await?;
+            return Ok(false);
+        }
+        if let Some(history) = &self.history
+            && !history.enqueue(hash, record).await?
+        {
             return Ok(false);
         }
         self.queue.put(request.clone()).await?;
@@ -298,21 +414,36 @@ impl Run {
         self.observer.send(Event { name, data }).await
     }
     async fn state_signal(&self, name: &'static str) -> Result<()> {
+        let seen_size = if let Some(history) = &self.history {
+            history.size().await?
+        } else {
+            self.seen.size().await?
+        };
         self.signal(
             name,
-            json!({"queue_size":self.queue.size().await?,"seen_size":self.seen.size().await?}),
+            json!({"queue_size":self.queue.size().await?,"seen_size":seen_size}),
         )
         .await
     }
     fn closed(&self) -> bool {
         self.result.lock().unwrap().close_reason.is_some()
     }
+    fn budget_exhausted(&self) -> bool {
+        self.config
+            .max_requests
+            .is_some_and(|limit| self.result.lock().unwrap().stats.queued >= limit)
+    }
+    fn effective_request(&self, request: &Request) -> Request {
+        let mut record = request.clone();
+        record.options = self.config.request_defaults.merged(&request.options);
+        record
+    }
     async fn schedule(self: Arc<Self>, cancellation: CancellationToken) -> Result<()> {
         let mut tasks = JoinSet::new();
         let execution = async {
             loop {
                 if cancellation.is_cancelled() { self.result.lock().unwrap().close_reason = Some("cancelled".into()); break; }
-                while tasks.len() < self.config.concurrency && !self.closed() {
+                while tasks.len() < self.config.concurrency && !self.closed() && !self.budget_exhausted() {
                     let request = tokio::select! {
                         _ = cancellation.cancelled() => { self.result.lock().unwrap().close_reason = Some("cancelled".into()); break; }
                         request = self.queue.pop() => request?,
@@ -378,12 +509,30 @@ impl Run {
             self.state_signal("state_updated").await?;
             return Ok(());
         }
-        let hash = self.hasher.hash(&request)?;
-        let fresh = self.seen.add(&hash).await?;
-        if self.config.dedupe && !fresh {
+        let record = self.effective_request(&request);
+        let hash = self.hasher.hash(&record)?;
+        let fresh = if let Some(history) = &self.history {
+            history.begin(hash.clone(), record).await?
+        } else {
+            self.seen.add(&hash).await?
+        };
+        if self.config.dedupe.enabled() && !fresh {
             self.skip_request(&request, "duplicate").await?;
             return Ok(());
         }
+        let outcome = self.process_request(request).await;
+        // Dropping this future on cancellation deliberately leaves the claim
+        // in flight. Budget-limited work is also retained for --resume.
+        if let Some(history) = &self.history
+            && !matches!(outcome, Ok(None))
+        {
+            history
+                .finish(hash, matches!(outcome, Ok(Some(true))))
+                .await?;
+        }
+        outcome.map(|_| ())
+    }
+    async fn process_request(&self, request: Request) -> Result<Option<bool>> {
         self.state_signal("state_updated").await?;
         if !self.robots_allowed(&request).await? {
             self.result.lock().unwrap().stats.skipped_robots += 1;
@@ -392,7 +541,7 @@ impl Run {
                 json!({"url":request.url,"reason":"robots"}),
             )
             .await?;
-            return Ok(());
+            return Ok(Some(false));
         }
         {
             let mut result = self.result.lock().unwrap();
@@ -402,7 +551,7 @@ impl Run {
                     .max_requests
                     .is_some_and(|limit| result.stats.queued >= limit)
             {
-                return Ok(());
+                return Ok(None);
             }
             result.stats.queued += 1;
             result.visited.insert(request.url.clone());
@@ -426,7 +575,7 @@ impl Run {
             None => None,
         };
         if self.closed() {
-            return Ok(());
+            return Ok(None);
         }
         let mut outgoing = request.clone();
         outgoing.options = self.config.request_defaults.merged(&request.options);
@@ -458,7 +607,7 @@ impl Run {
                     json!({"url":request.url,"error":error.to_string()}),
                 )
                 .await?;
-                return Ok(());
+                return Ok(Some(false));
             }
         };
         {
@@ -474,7 +623,7 @@ impl Run {
         self.signal("parse_started", json!({"url":response.url}))
             .await?;
         let sink = ItemSink {
-            run: &self,
+            run: self,
             response: &response,
         };
         let followups = match self.parser.parse(&response, &sink).await {
@@ -487,12 +636,16 @@ impl Run {
                         json!({"url":request.url,"reason":"ignored"}),
                     )
                     .await?;
-                    return Ok(());
+                    self.signal("parse_finished", json!({"url":request.url,"followups":0}))
+                        .await?;
+                    return Ok(Some(false));
                 }
                 Some(Control::CloseSpider(reason)) => {
                     self.result.lock().unwrap().close_reason = Some(reason.clone());
                     self.queue.clear().await?;
-                    return Ok(());
+                    self.signal("parse_finished", json!({"url":request.url,"followups":0}))
+                        .await?;
+                    return Ok(Some(false));
                 }
                 None => {
                     self.signal(
@@ -522,21 +675,13 @@ impl Run {
                 sink.skip_rule(&next).await?;
                 continue;
             }
-            let exhausted = {
-                let result = self.result.lock().unwrap();
-                result.close_reason.is_some()
-                    || self
-                        .config
-                        .max_requests
-                        .is_some_and(|limit| result.stats.queued >= limit)
-            };
-            if exhausted {
+            if self.closed() {
                 break;
             }
             if self.enqueue(next, "follow").await? {
                 self.result.lock().unwrap().stats.followed_links += 1;
             }
         }
-        Ok(())
+        Ok(Some(response.status < 400))
     }
 }

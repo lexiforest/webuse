@@ -165,7 +165,8 @@ async fn executable_runs_a_yaml_project_and_writes_jsonl() -> Result<()> {
         tokio::fs::read(directory.path().join("items.jsonl")).await?,
         output.stdout
     );
-    let summary: serde_json::Value = serde_json::from_slice(&output.stderr)?;
+    let stderr = String::from_utf8(output.stderr)?;
+    let summary: serde_json::Value = serde_json::from_str(stderr.lines().last().unwrap())?;
     assert_eq!(summary["stats"]["fetched"], 1);
     server.abort();
     Ok(())

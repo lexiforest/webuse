@@ -65,8 +65,19 @@ impl RequestHasher for DefaultRequestHasher {
             let path = path.to_owned();
             url.set_path(&path);
         }
-        let payload =
+        let mut payload =
             serde_json::json!({"method": request.method.to_uppercase(), "url": url.as_str()});
+        if !request.options.params.is_empty() {
+            payload["params"] = serde_json::to_value(&request.options.params)?;
+        }
+        if let Some(data) = &request.options.data {
+            payload["data"] = data.clone().into();
+        }
+        if let Some(json) = &request.options.json {
+            payload["json"] = json.clone();
+        }
+        // JSON object insertion order must not change request identity.
+        payload.sort_all_objects();
         Ok(format!("{:x}", Sha1::digest(serde_json::to_vec(&payload)?)))
     }
 }

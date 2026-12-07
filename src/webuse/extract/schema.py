@@ -1,5 +1,6 @@
 """Validate declarative selection and structured extraction before crawling."""
 
+import builtins
 from collections.abc import Callable
 from typing import Annotated, Any, Self
 
@@ -53,7 +54,7 @@ class ItemSpec(BaseModel):
     llm_extract: str | None = None
     output_schema: Any = Field(default=None, alias="schema")
     item_css: str | None = None
-    item_model: str | type[BaseModel] | None = None
+    item_model: str | builtins.type[BaseModel] | None = None
     type: str | None = None
     _output: OutputSchema | None = PrivateAttr(default=None)
 

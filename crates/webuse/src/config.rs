@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
+    dedupe::{Dedupe, Window},
     model::{Request, RequestOptions},
     pipeline::PipelineSpec,
 };
@@ -199,7 +200,7 @@ pub struct SpiderConfig {
     pub max_requests: Option<usize>,
     pub concurrency: usize,
     pub per_domain: Option<usize>,
-    pub dedupe: bool,
+    pub dedupe: Dedupe,
     pub robots_txt: bool,
     pub user_agent: String,
     pub same_domain: bool,
@@ -217,7 +218,7 @@ impl Default for SpiderConfig {
             max_requests: None,
             concurrency: ten(),
             per_domain: None,
-            dedupe: yes(),
+            dedupe: Dedupe::default(),
             robots_txt: false,
             user_agent: agent(),
             same_domain: false,
@@ -279,6 +280,9 @@ impl SpiderConfig {
     }
 
     pub fn validate(&self) -> Result<()> {
+        if let Dedupe::Window(config) = &self.dedupe {
+            Window::new(&config.within, &config.timezone, "validation")?;
+        }
         self.compile_page_patterns()?;
         ensure!(self.concurrency > 0, "concurrency must be positive");
         ensure!(self.per_domain != Some(0), "per_domain must be positive");
@@ -296,11 +300,15 @@ impl SpiderConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct Project {
     pub name: Option<String>,
+    pub cron: String,
+    pub crawl_command: String,
+    pub llm: BTreeMap<String, Value>,
+    pub log: BTreeMap<String, Value>,
     pub user_agent: Option<String>,
     pub robots_txt: Option<bool>,
     pub concurrency: Option<usize>,
     pub per_domain: Option<usize>,
-    pub spiders: BTreeMap<String, Value>,
+    pub spiders: IndexMap<String, Value>,
 }
 
 impl Project {
@@ -320,7 +328,18 @@ impl Project {
         let mut config = entry.clone();
         let path = entry
             .as_str()
-            .or_else(|| entry.get("path").and_then(Value::as_str));
+            .or_else(|| {
+                entry
+                    .get("config")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+            })
+            .or_else(|| {
+                entry
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+            });
         if let Some(path) = path {
             ensure!(
                 Path::new(path)
@@ -330,20 +349,26 @@ impl Project {
             );
             let text = tokio::fs::read_to_string(directory.join(path)).await?;
             config = serde_saphyr::from_str(&text)?;
-            if let Some(overrides) = entry.as_object() {
-                let object = config
-                    .as_object_mut()
-                    .context("spider YAML must be a mapping")?;
-                for (key, value) in overrides {
-                    if key != "path" {
-                        object.insert(key.clone(), value.clone());
-                    }
-                }
-            }
         }
         let object = config
             .as_object_mut()
             .context("registered spider must be a mapping or YAML path")?;
+        // Python treats unset/null optional spider settings as inherited values.
+        const OPTIONAL_SETTINGS: &[&str] = &[
+            "name",
+            "start_urls",
+            "pages",
+            "max_depth",
+            "max_requests",
+            "concurrency",
+            "per_domain",
+            "dedupe",
+            "robots_txt",
+            "user_agent",
+            "allowed_domains",
+            "request_defaults",
+        ];
+        object.retain(|key, value| !value.is_null() || !OPTIONAL_SETTINGS.contains(&key.as_str()));
         object.entry("name").or_insert(Value::String(name.into()));
         if let Some(value) = self.user_agent.as_ref() {
             object.entry("user_agent").or_insert(value.clone().into());
@@ -365,6 +390,11 @@ impl Project {
 }
 
 pub fn resolve_path(base: &Path, path: &Path) -> PathBuf {
+    if let Ok(relative) = path.strip_prefix("~")
+        && let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+    {
+        return PathBuf::from(home).join(relative);
+    }
     if path.is_absolute() {
         path.to_owned()
     } else {

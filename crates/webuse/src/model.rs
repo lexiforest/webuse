@@ -139,6 +139,9 @@ pub struct CrawlStats {
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct CrawlResult {
+    pub execution_id: String,
+    pub run_id: String,
+    pub checkpoint_pending: bool,
     pub items: Vec<Value>,
     #[serde(skip)]
     pub pages: Vec<Response>,

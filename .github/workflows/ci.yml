@@ -48,6 +48,8 @@ jobs:
 
   ui:
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
     strategy:
       matrix:
         node-version: ["22.19.0", "24", "26"]
@@ -56,6 +58,14 @@ jobs:
         working-directory: ui
     steps:
       - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install crawler dependencies for integration tests
+        working-directory: .
+        run: uv sync --locked --extra dev --python 3.11
 
       - uses: actions/setup-node@v4
         with:
@@ -85,6 +95,8 @@ jobs:
 
   package:
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
