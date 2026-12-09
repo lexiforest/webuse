@@ -11,6 +11,11 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "webuse",
+      favicon: "/favicon-light.png",
+      head: [{
+        tag: "script",
+        attrs: { src: `${base.replace(/\/$/, "")}/favicon-theme.js`, defer: true },
+      }],
       customCss: ["./src/styles/custom.css"],
       sidebar: [
         { label: "Overview", slug: "" },
