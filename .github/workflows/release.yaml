@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: npm
-      url: https://www.npmjs.com/package/webuse
+      url: https://www.npmjs.com/package/@brimp/webuse
     permissions:
       id-token: write
     steps:

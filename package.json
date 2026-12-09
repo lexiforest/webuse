@@ -1,5 +1,5 @@
 {
-  "name": "webuse",
+  "name": "@brimp/webuse",
   "version": "0.0.2",
   "description": "Webuse local UI, Harness, and crawler control plane.",
   "license": "MIT",

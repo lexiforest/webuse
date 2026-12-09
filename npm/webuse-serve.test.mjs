@@ -22,7 +22,7 @@ const [archive] = JSON.parse(packed.stdout);
 const prefix = join(temporary, "installed");
 const installed = spawnSync(process.execPath, [npmCli, "install", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", "--prefer-offline", join(temporary, archive.filename)], { encoding: "utf8" });
 assert.equal(installed.status, 0, installed.stderr);
-const packageRoot = join(prefix, "node_modules", "webuse");
+const packageRoot = join(prefix, "node_modules", ...manifest.name.split("/"));
 const launcher = join(packageRoot, "npm", "webuse-serve.mjs");
 
 test("npm ships application source and metadata, with no generated build or dependencies", () => {
@@ -123,7 +123,7 @@ test("CLI help and validation work without npm or a build", () => {
     if (args[0] === "--port") assert.match(result.stderr, /Port must be/);
   }
   assert.ok(!existsSync(join(packageRoot, "ui", ".output")));
-  const npx = spawnSync(process.execPath, [npmCli, "exec", "--offline", "--", "webuse", "--help"], { cwd: prefix, encoding: "utf8" });
+  const npx = spawnSync(process.execPath, [npmCli, "exec", "--offline", "--", manifest.name, "--help"], { cwd: prefix, encoding: "utf8" });
   assert.equal(npx.status, 0, npx.stderr);
   assert.match(npx.stdout, /Usage: webuse-serve/);
 });

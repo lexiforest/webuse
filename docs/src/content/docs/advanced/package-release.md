@@ -102,19 +102,19 @@ distribution.
 
 ## npm UI Server
 
-The npm package `webuse` ships the SolidStart application source and declares its
+The npm package `@brimp/webuse` ships the SolidStart application source and declares its
 libraries and build tools as npm dependencies. It provides only `webuse-serve`,
 which imports the application's startup module directly. Requires Node.js 22.19+;
 npm installs the package, but server startup does not require npm, Python, or uv:
 
 ```bash
-npm install -g webuse
+npm install -g @brimp/webuse
 webuse-serve
 # Optional server settings:
 webuse-serve --host 127.0.0.1 --port 2951
 ```
 
-Open `http://127.0.0.1:2951/` in a browser. For a one-off run, use `npx webuse`.
+Open `http://127.0.0.1:2951/` in a browser. For a one-off run, use `npx @brimp/webuse`.
 
 The first start invokes Vinxi's build executable directly with Node. SolidStart
 generates `ui/.output/` locally; a completion marker allows later starts to reuse
@@ -167,7 +167,7 @@ The npm package publishes independently of PyPI. Configure
 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/):
 
 1. Create the GitHub environment `npm`. If restricting deployment tags, allow `v*`.
-2. In npm's **webuse → Settings → Trusted publishing**, add GitHub Actions:
+2. In npm's **@brimp/webuse → Settings → Trusted publishing**, add GitHub Actions:
 
    | Field | Value |
    | --- | --- |
@@ -181,14 +181,14 @@ The workflow uses npm 11 with OIDC; no npm token secret is required. Complete th
 first publish within two days of adding the publisher or recreate the expired
 configuration.
 
-If this is the first npm release, an npm account with access to the unscoped name
-`webuse` must bootstrap it before configuring Trusted Publishing. Download the
+If this is the first npm release, an npm account with permission to publish under
+the `@brimp` scope must bootstrap `@brimp/webuse` before configuring Trusted Publishing. Download the
 `npm-distribution` artifact from a
 manual Release run, extract the artifact ZIP, then authenticate and publish:
 
 ```bash
 npm login
-npm publish ./webuse-0.0.2.tgz --access public
+npm publish ./brimp-webuse-0.0.2.tgz --access public
 ```
 
 Configure the trusted publisher afterward; subsequent version tags publish both
