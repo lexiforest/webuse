@@ -86,6 +86,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Test the packaged npm server without Python
+        working-directory: .
+        run: npm test
 
   docs:
     runs-on: ubuntu-latest

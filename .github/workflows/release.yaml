@@ -1,0 +1,151 @@
+name: Release
+
+run-name: Release ${{ github.ref_name }}
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Manual runs build and test without publishing.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify distributions
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Check release version
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          npm_version = json.loads(Path("package.json").read_text())["version"]
+          if npm_version != version:
+              raise SystemExit(f"npm version {npm_version} must match Python version {version}")
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              tag = os.environ["GITHUB_REF_NAME"]
+              if tag != f"v{version}":
+                  raise SystemExit(f"Tag {tag!r} must match package version v{version}")
+          print(f"Building webuse {version}")
+          PY
+
+      - name: Check Python package
+        run: |
+          uv sync --locked --extra dev
+          uv run ruff check .
+          uv run pytest -q
+
+      - name: Build sdist and wheel with compiled UI
+        run: uv build
+
+      - name: Install release into a fresh environment
+        run: |
+          uv venv /tmp/webuse-release
+          uv pip install --python /tmp/webuse-release/bin/python dist/*.whl
+
+      - name: Test installed UI, crawler, and development Harness context parity
+        run: /tmp/webuse-release/bin/python scripts/smoke_ui.py --compare-dev ui
+
+      - name: Test and pack npm server
+        run: |
+          npm test
+          mkdir -p dist/npm
+          npm pack --pack-destination dist/npm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-distribution
+          path: dist/npm/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/webuse/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+      - name: Publish distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-npm:
+    name: Publish to npm
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/webuse
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: Install npm with Trusted Publishing support
+        run: npm install --global npm@11
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-distribution
+          path: dist/
+      - name: Publish npm server
+        run: npm publish dist/*.tgz --access public
+
+  github-release:
+    name: Create GitHub release
+    needs: [publish, publish-npm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-distribution
+          path: dist/
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true

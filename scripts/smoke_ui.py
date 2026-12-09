@@ -65,6 +65,16 @@ class Page(BaseHTTPRequestHandler):
                 },
             ),
             ("run_crawl", {"maxRequests": 1}),
+            (
+                "read",
+                {
+                    "path": str(
+                        Path(workspace.get("framework", {}).get("source", ""))
+                        / "resources.py"
+                    )
+                },
+            ),
+            ("read", {"path": workspace.get("skills", {}).get("scrapyMigration", "")}),
         ]
         index = len(self.model_requests) - 1
         if request.get("tools") and index < len(calls):
@@ -388,7 +398,7 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                     tool["status"] == "succeeded" for tool in final["toolResults"]
                 ), final
                 assert any(event["type"] == "text" for event in events), events
-                assert len(Page.model_requests) == 9, Page.model_requests
+                assert len(Page.model_requests) == 11, Page.model_requests
                 tool_messages = [
                     message
                     for message in Page.model_requests[-1]["input"]
@@ -422,6 +432,13 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                 assert crawl_result["status"] == "succeeded", crawl_result
                 assert crawl_result["samples"][0]["title"] == "Packaged UI smoke", (
                     crawl_result
+                )
+                assert "def framework_info" in tool_messages[8]["output"]
+                migration_skill = Path(
+                    workspace["skills"]["scrapyMigration"]
+                ).read_text(encoding="utf-8")
+                assert migration_skill in tool_messages[9]["output"], (
+                    "The model must receive the complete built-in migration skill"
                 )
                 history = api(
                     "GET",

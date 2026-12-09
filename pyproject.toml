@@ -1,6 +1,6 @@
 [project]
 name = "webuse"
-version = "0.0.1"
+version = "0.0.2"
 description = "A small scraping toolkit built around curl_cffi."
 readme = "README.md"
 requires-python = ">=3.11.4"

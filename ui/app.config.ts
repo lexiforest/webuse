@@ -15,6 +15,8 @@ export default defineConfig({
     preset: "node-server",
     plugins: ["./server/plugins/orchestrator.ts"],
     noExternals: true,
+    // npm installs this application's TypeScript inside node_modules too.
+    esbuild: { options: { exclude: [] } },
     // CommonJS needs mutable Node builtins; ws can use its JavaScript fallbacks.
     commonJS: { esmExternals: false, ignore: ["bufferutil", "utf-8-validate"] },
     hooks: {

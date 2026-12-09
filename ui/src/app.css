@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Include application classes when installed under node_modules. */
+@source "./";
 
 /* SolidUI / shadcn semantic colors, using Webuse's dark palette. */
 @theme inline {
