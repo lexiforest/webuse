@@ -21,8 +21,10 @@ export const sections = [
       {
         label: "Build crawlers",
         items: [
+          { slug: "user-guide/inspect-a-website" },
           { slug: "user-guide/writing-code" },
           { slug: "user-guide/extraction" },
+          { slug: "user-guide/sessions-and-proxies" },
           { slug: "user-guide/async" },
           { slug: "advanced/browser" },
           { slug: "advanced/request-hooks" },
@@ -45,6 +47,9 @@ export const sections = [
         label: "Run and maintain",
         items: [
           { slug: "user-guide/dashboard" },
+          { slug: "user-guide/validate-data" },
+          { slug: "user-guide/troubleshooting" },
+          { slug: "user-guide/persistent-operation" },
           { slug: "user-guide/settings" },
           { slug: "user-guide/webie" },
           { slug: "advanced/state" },

@@ -27,8 +27,10 @@ Use [CLI Reference](./references/cli/) for commands and
 
 ## Build crawlers
 
+- [Inspect a website](./user-guide/inspect-a-website/)
 - [Writing Code](./user-guide/writing-code/)
 - [Selection and Extraction](./user-guide/extraction/)
+- [Sessions and proxies](./user-guide/sessions-and-proxies/)
 - [Async Crawling](./user-guide/async/)
 - [Browser rendering](./advanced/browser/)
 - [Signing & CAPTCHAs](./advanced/request-hooks/)
@@ -43,6 +45,9 @@ render JavaScript, or run an existing crawler. For framework differences, see
 ## Run and maintain
 
 - [Dashboard](./user-guide/dashboard/)
+- [Validate crawl data](./user-guide/validate-data/)
+- [Troubleshoot a crawl](./user-guide/troubleshooting/)
+- [Keep crawlers running](./user-guide/persistent-operation/)
 - [Settings](./user-guide/settings/)
 - [Webie](./user-guide/webie/)
 - [Crawl State](./advanced/state/)
