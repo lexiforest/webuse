@@ -1,0 +1,4 @@
+name: cookbook_catalog
+spiders:
+  catalog:
+    config: spiders/catalog.yaml

@@ -35,3 +35,33 @@ async def read_socket():
 
 Malformed `KEY=VALUE` arguments produce explicit errors before a request is
 sent.
+
+## Arguments and options
+
+Transport flags are listed in [Shared request options](../request-options/).
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `url` | YAML `websocket.url` | WebSocket URL; required in one location. |
+| `--config PATH` | None | YAML file containing a `websocket` section. |
+| `--send TEXT` | YAML `send` | Optional text payload. |
+| `--send-json JSON` | YAML `send_json` | Optional JSON payload; cannot combine with `--send`. |
+| `--recv N` | YAML `recv`, otherwise `1` | Number of messages to receive; zero or negative receives none. |
+| `--async` | Off | Use curl_cffi's async WebSocket transport. |
+| `-h`, `--help` | — | Show usage and exit. |
+
+```yaml
+websocket:
+  url: wss://example.com/socket
+  send: ping
+  recv: 1
+  timeout: 10
+```
+
+## Output and exit status
+
+Received messages are collected and printed as compact JSON lines containing
+`url` and `message` after receiving finishes. Byte payloads decode as UTF-8 with
+replacement; frame flags are omitted. This is not a live per-frame output stream.
+Success exits 0; missing URLs, conflicting payloads, transport errors, and
+malformed options fail. Parser usage errors exit 2.

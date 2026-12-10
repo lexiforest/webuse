@@ -1,0 +1,3 @@
+name: cookbook_scrapy
+spiders: {}
+crawl_command: uv run --no-sync scrapy crawl catalog -O "$WEBUSE_DATA_DIR/products.jsonl"

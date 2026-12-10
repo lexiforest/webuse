@@ -41,3 +41,22 @@ webuse gen async_books https://books.toscrape.com/ --async
 
 Run the generated async spider with the ordinary `webuse crawl` command; the
 CLI detects `AsyncSpider` and awaits it automatically.
+
+## Arguments and options
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `name` | Required | Spider name; sanitized for the generated module and registry. |
+| `url` | Required | Starter URL; generation does not fetch it. |
+| `--directory PATH` | `.` | Existing project directory. |
+| `--force` | Off | Replace conflicting generated files and registration. |
+| `--async` | Off | Generate an async spider. |
+| `--python-only` | Off | Put configuration in the Python class without separate YAML. |
+| `--yaml` | Default format | Explicit YAML plus Python layout. Cannot combine with `--python-only`. |
+| `-h`, `--help` | — | Show usage and exit. |
+
+## Output and exit status
+
+Success prints one compact JSON line with `path`, `name`, and `url`;
+the split layout also includes `config`. It exits 0. Missing projects,
+conflicting files/registrations without `--force`, or invalid options exit nonzero.

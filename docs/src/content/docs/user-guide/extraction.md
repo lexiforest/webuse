@@ -182,8 +182,9 @@ or `find_all(llm=...)` for several elements. Follow rules also accept `llm`, suc
 as `llm: The next page link`.
 
 The model selects existing HTML; Python reads the value from that element.
-Configure a [model connection](../../references/config/#llm) before using LLM
-rules. Each rule uses either `css` or `llm`; CSS never falls back to a model.
+Configure a [model connection](../../references/config/#llm) that meets the
+[Python extraction requirements](../settings/#model-compatibility) before using
+LLM rules. Each rule uses either `css` or `llm`; CSS never falls back to a model.
 
 ## Extracting Structured Records with an LLM
 

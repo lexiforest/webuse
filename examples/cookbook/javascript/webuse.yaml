@@ -1,0 +1,4 @@
+name: cookbook_javascript
+spiders:
+  quotes:
+    path: spiders/quotes.py

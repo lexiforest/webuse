@@ -26,3 +26,21 @@ Settings. See [Harness](../../user-guide/harness/)
 for Harness, [Dashboard](../../user-guide/dashboard/) for executions and schedules, and
 [Harness Internals](../../advanced/harness-internals/#source-development) for
 source development.
+
+## Arguments and options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--host ADDRESS` | `127.0.0.1` | Listener bind address. |
+| `--port PORT` | `2951` | Integer port from 1 to 65535. |
+| `--no-open` | Off | Skip opening a browser. |
+| `--data-dir PATH` | `WEBUSE_UI_DATA_DIR` or `~/.webuse` | Data directory; independent workspace/config overrides still apply. |
+| `-h`, `--help` | — | Show usage and exit. |
+
+## Output and exit status
+
+Prints the UI URL and data directory after startup, then forwards server output
+while remaining in the foreground. A normal Ctrl+C shutdown returns 0. Startup
+failures exit nonzero; otherwise the launcher returns the server process's exit
+status. SIGTERM handling exits with `128 + signal number`. This is a long-running
+service command, not a JSON-producing operation.

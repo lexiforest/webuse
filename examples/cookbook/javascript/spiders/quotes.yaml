@@ -1,0 +1,7 @@
+name: quotes
+start_urls:
+  - http://127.0.0.1:8765/javascript/
+allowed_domains: ["127.0.0.1:8765"]
+robots_txt: false
+concurrency: 1
+max_depth: 0

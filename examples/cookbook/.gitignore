@@ -1,0 +1,6 @@
+*/state/
+*/data/
+*/logs/
+*/.webuse/
+*/*.jsonl
+scrapy/.scrapy/

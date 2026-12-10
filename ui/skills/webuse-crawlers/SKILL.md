@@ -1,11 +1,11 @@
 ---
 name: webuse-crawlers
-description: Create, inspect, test, and debug portable Webuse crawler projects using the local Harness tools.
+description: Create, inspect, test, and debug portable Webuse crawler projects with coding agents or the built-in Harness.
 ---
 
 # Webuse crawler development
 
-Consult workspace_info for available tools and execution limits. Read existing
+In Harness, consult workspace_info for available tools and execution limits. Read existing
 files before editing. Work in the persistent project directory reported by
 workspace_info. Pi's read, write, edit, grep, find_files, ls, and bash tools operate on
 real files. Changes persist immediately and are visible to local editors.
@@ -13,9 +13,14 @@ Manual, scheduled, and sample executions use the current files directly. Changes
 can affect queued and running jobs. Users manage history with Git; do not commit
 or revert their code without a request.
 
+Outside Harness, discover the installed framework with `python -m webuse.resources`
+using the crawler's interpreter, and use the agent's own file/shell tools with
+the Webuse CLI. Harness tool names in this skill are unavailable unless the
+environment explicitly supplies them. Read `user-guide/agents.md` for setup.
+
 ## Read the installed documentation first
 
-Call workspace_info before framework work. Its `framework` object reports the
+In Harness, call workspace_info before framework work. Its `framework` object reports the
 Webuse version, actual Python interpreter, `docs.root`, a `docs.pages` index,
 and the installed framework `source` directory. Read the relevant Markdown
 files by joining `docs.root` with a page path. These are the same docs in editable
@@ -37,7 +42,9 @@ Start with the pages needed for the task, not the entire documentation tree:
 | Create a crawler and understand its files | `user-guide/writing-code.md` |
 | Project registration and spider configuration | `references/config.md` |
 | CLI creation, generation, fetch, and crawl | `references/cli.md` |
-| Python spiders and callbacks | `advanced/spider.md` |
+| Individual command flags and output | `cli/create.md`, `cli/gen.md`, `cli/fetch.md`, `cli/crawl.md` |
+| HTTP, parsing, and follow-up requests | `references/http.md`, `references/documents.md` |
+| Python spiders and callbacks | `references/crawling.md`, `references/models.md` |
 | CSS selectors and LLM extraction | `user-guide/extraction.md` |
 | Item processing and destinations | `references/pipelines.md` |
 | Async spiders | `user-guide/async.md` |
@@ -46,10 +53,14 @@ Start with the pages needed for the task, not the entire documentation tree:
 | JavaScript rendering with brimp | `advanced/browser.md` |
 | Identify WAF/bot protection and challenge types | `references/protection-detection.md` |
 | Built-in provider catalog and capability matching | `references/vendor-catalog.md` |
+| Inspect a target and validate records | `user-guide/inspect-a-website.md`, `user-guide/validate-data.md` |
+| Sessions, troubleshooting, and operation | `user-guide/sessions-and-proxies.md`, `user-guide/troubleshooting.md`, `user-guide/persistent-operation.md` |
+| Reproducible crawler examples | `examples/index.md` |
+| Error types and runtime configuration | `references/errors.md`, `references/environment.md` |
 
 Website-style links such as `../extraction/` refer to the corresponding `.md`
-page in this index. Read docs before API introspection. Targeted reads of the
-reported framework source are allowed when a specific question remains unanswered
+page (or a directory's `index.md`) in this index. Read docs before API introspection.
+Targeted reads of the reported framework source are allowed when a specific question remains unanswered
 or a failure needs debugging. Do not repeatedly grep or dump the whole framework
 to learn its basic usage. If discovery or docs are missing, report the problem;
 do not invent paths or install another version without permission.

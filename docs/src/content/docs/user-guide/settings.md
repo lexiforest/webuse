@@ -33,17 +33,34 @@ Click the model indicator to open **Settings**. Local OpenAI-compatible services
 are discovered automatically when no provider is configured. Select a discovered model, or fill
 in the **Model** fields:
 
-- **Base URL**: your provider's OpenAI-compatible API endpoint.
+- **Base URL**: the API root for the protocol required below.
 - **Model**: the model name supplied by that provider.
 - **API key**: your provider's key, if required.
 
-Click **Save & Apply**. Choose a model and endpoint that support streaming and
-Responses API function calls so the assistant can inspect pages, edit files, and
-test your crawler. Direct Google Gemini endpoints use the native Gemini API.
-Known model families automatically enable provider-side web search; see
-[Harness tools](../../references/harness/#tools). Discovery does not verify
-Responses or search support. Python extraction still uses Chat Completions,
-so a shared endpoint must support both protocols when you use both features.
+Click **Save & Apply**. Check the endpoint against the feature you will use:
+
+### Model compatibility
+
+| Feature | Required API | Model behavior |
+| --- | --- | --- |
+| Harness, interactive Webie, and background monitoring | OpenAI-compatible Responses (`POST /responses`); Gemini models on direct Google endpoints use the native Gemini API. | Streaming responses and function calls. |
+| Python/CLI LLM selection and structured extraction | OpenAI-compatible Chat Completions (`POST /chat/completions`). | Complete text responses containing the requested JSON; streaming and function calls are not required. |
+| `AgenticSpider` with its default model adapter | OpenAI-compatible Chat Completions (`POST /chat/completions`). | Non-streaming responses with function calls. |
+| CSS selection and ordinary crawling | No model API required. | No model calls unless project code explicitly uses a model. |
+
+An endpoint advertised as OpenAI-compatible may support only one of these APIs.
+Harness does not fall back to Chat Completions. When sharing one endpoint between
+Harness and Python model calls, it must support both protocols. Python calls do
+not use the native Gemini adapter; configure a Chat Completions endpoint for them.
+An injected `AgentModel` can provide a different transport for agentic crawls.
+
+Known model families automatically enable provider-side web search; the endpoint
+must also support the declared search tool. See [Harness tools](../../references/harness/#tools).
+Local discovery lists models; it does not verify inference, streaming, function
+calls, or search support.
+
+### Configuration and discovery
+
 All global settings are stored in `~/.webuse/config.yaml`. **Save & Apply**
 edits this file directly; the Python CLI and Harness share its model settings.
 Environment variables override model fields in the file. With no configured model, discovery tries these endpoints in order:

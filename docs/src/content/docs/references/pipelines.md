@@ -10,6 +10,41 @@ The typical usage patter for item pipeline is content cleaning and storage.
 
 Source code: `src/webuse/pipelines/`
 
+## Built-in options
+
+Use these keys on an entry in the spider's `pipelines` list. Async spiders select
+the async implementation of the same `type`; the option names are shared.
+
+| `type` | Options and defaults |
+| --- | --- |
+| `jsonl` | `path: data/{execution_id}/items.jsonl`, `append: true`. One JSON object per line, flushed per item. |
+| `csv` | `path: items.csv`, `fieldnames: null`, `append: true`. Columns default to the first item's fields; extra fields in later items are ignored. Nested values are JSON-encoded. |
+| `sqlite` | `path: items.sqlite`, `table: items`. Each item is inserted and committed; this is not an upsert by record identity. |
+| `dedupe` | `within: run`, `path: state/item.sqlite`, `timezone: UTC`. Requires `kind` and `id` on each model. |
+| `webhook` | Required `url`; `method: POST`, `headers: null`, `timeout: 10`, `success_statuses: null`, `fail_on_error: true`. Sends the item as JSON. |
+| `assets` | `directory: assets`, `urls_field: asset_urls`, `output_field: assets`, `method: GET`, `headers: null`, `timeout: 30`, `success_statuses: null`, `fail_on_error: true`, `skip_existing: true`. Downloads item-linked URLs and adds asset metadata. |
+
+All built-ins accept `base_dir`; relative paths normally resolve against the
+project root supplied by the factory. File paths and the asset directory accept
+`{execution_id}`. `items` is a factory-level model filter described below.
+Custom entries use `class: module.Class`, with remaining keys passed to its
+constructor. Configure one of `type` or `class` per entry.
+
+Webhook and asset pipelines accept additional curl_cffi request keywords and an
+optional injected Python `session`. They close sessions they create; the caller
+owns injected sessions. Do not supply a webhook `json` keyword: the item is the
+JSON body. Default accepted statuses are 2xx; `success_statuses` replaces that
+set. Disabling `fail_on_error` is not a retry policy and does not guarantee that
+every transport exception is suppressed.
+
+SQLite tables contain `id` (auto-increment primary key), `item_type`, `data`
+(JSON text), and `created_at` (UTC). The table name must match
+`[A-Za-z_][A-Za-z0-9_]*`. Configured SQLite output retains existing rows.
+
+The CLI's `crawl -o` has a separate overwrite policy: it replaces an existing
+output for a new run and appends with `--resume`. This differs from configured
+JSONL/CSV pipelines, whose `append` default is true.
+
 ## Source
 
 | File | Responsibility |

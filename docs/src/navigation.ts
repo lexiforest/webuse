@@ -7,30 +7,61 @@ export const sections = [
     label: "Documentation",
     slug: "",
     items: [
-      { label: "Overview", slug: "" },
       {
-        label: "User Guide",
+        label: "Start here",
         items: [
+          { label: "Overview", slug: "" },
+          { slug: "user-guide/installation" },
           { slug: "user-guide/harness" },
+          { slug: "user-guide/build-with-code" },
+          { slug: "user-guide/existing-code" },
+          { slug: "user-guide/agents" },
+          { slug: "user-guide/vs-scrapy" },
+        ],
+      },
+      {
+        label: "Build crawlers",
+        items: [
+          { slug: "user-guide/inspect-a-website" },
+          { slug: "user-guide/writing-code" },
+          { slug: "user-guide/extraction" },
+          { slug: "user-guide/sessions-and-proxies" },
+          { slug: "user-guide/async" },
+          { slug: "advanced/browser" },
+          { slug: "advanced/request-hooks" },
+          { slug: "advanced/agentic" },
+        ],
+      },
+      {
+        label: "Examples",
+        items: [
+          { label: "Browse examples", slug: "examples" },
+          { slug: "examples/catalog" },
+          { slug: "examples/articles" },
+          { slug: "examples/javascript" },
+          { slug: "examples/scrapy" },
+          { slug: "examples/repair-selector" },
+          { slug: "examples/repeat-and-recover" },
+        ],
+      },
+      {
+        label: "Run and maintain",
+        items: [
+          { slug: "user-guide/dashboard" },
+          { slug: "user-guide/validate-data" },
+          { slug: "user-guide/troubleshooting" },
+          { slug: "user-guide/persistent-operation" },
           { slug: "user-guide/settings" },
           { slug: "user-guide/webie" },
-          { slug: "user-guide/writing-code" },
-          { slug: "user-guide/dashboard" },
-          { slug: "user-guide/async" },
-          { slug: "user-guide/extraction" },
-          { slug: "user-guide/deployment" },
-          { slug: "user-guide/cloud" },
-          { slug: "user-guide/vs-scrapy" },
+          { slug: "advanced/state" },
           { slug: "user-guide/faq" },
         ],
       },
       {
-        label: "Advanced Usage",
+        label: "Deploy",
         items: [
-          { slug: "advanced/agentic" },
-          { slug: "advanced/request-hooks" },
-          { slug: "advanced/browser" },
-          { slug: "advanced/state" },
+          { label: "Self-managed deployment", slug: "user-guide/deployment" },
+          { slug: "user-guide/cloud" },
         ],
       },
       {
@@ -44,6 +75,7 @@ export const sections = [
           { slug: "advanced/harness-internals" },
           { slug: "advanced/monitoring" },
           { slug: "advanced/package-release" },
+          { slug: "advanced/documentation-checks" },
           { slug: "references/vendor-catalog" },
         ],
       },
@@ -54,6 +86,7 @@ export const sections = [
     slug: "references/cli",
     items: [
       { label: "Overview", slug: "references/cli" },
+      { slug: "cli/request-options" },
       {
         label: "Commands",
         items: [
@@ -76,7 +109,13 @@ export const sections = [
       {
         label: "Crawler APIs",
         items: [
+          { slug: "references/http" },
+          { slug: "references/documents" },
+          { slug: "references/crawling" },
+          { slug: "references/models" },
+          { slug: "references/errors" },
           { slug: "references/config" },
+          { slug: "references/environment" },
           { slug: "references/pipelines" },
           { slug: "references/signals" },
           { slug: "references/agentic" },

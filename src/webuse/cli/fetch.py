@@ -158,9 +158,10 @@ def fetch_command(args: argparse.Namespace) -> int:
         request_kwargs = cli_request_options(args, {})
         request_kwargs.update(_body_options(args, stack))
         response = request(args.method, args.url, **request_kwargs)
+    exit_code = 1 if response.status_code >= 400 else 0
     if args.json_output:
         _print_fetch_json(response.json(), args=args)
-        return 0
+        return exit_code
     if args.css is not None or args.llm is not None:
         selector = None
         if args.llm is not None:
@@ -187,7 +188,7 @@ def fetch_command(args: argparse.Namespace) -> int:
             field=args.field,
             first=args.first,
         )
-        return 0
+        return exit_code
     if args.llm_extract:
         settings = openai_defaults()
         kwargs = {
@@ -204,7 +205,7 @@ def fetch_command(args: argparse.Namespace) -> int:
         }
         value = response.llm_extract(args.llm_extract, schema=output, **kwargs)
         _print_fetch_json(value, args=args)
-        return 0
+        return exit_code
     if args.meta:
         _print_fetch_json(
             {
@@ -214,11 +215,11 @@ def fetch_command(args: argparse.Namespace) -> int:
             },
             args=args,
         )
-        return 0
+        return exit_code
     sys.stdout.write(response.text)
     if not response.text.endswith("\n"):
         sys.stdout.write("\n")
-    return 0
+    return exit_code
 
 
 def register(subparsers: argparse._SubParsersAction) -> None:

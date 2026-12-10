@@ -1,0 +1,26 @@
+name: catalog
+start_urls:
+  - http://127.0.0.1:8765/catalog/
+allowed_domains: ["127.0.0.1:8765"]
+robots_txt: false
+concurrency: 1
+max_depth: 1
+pages:
+  default:
+    follow:
+      - css: a.next
+        same_domain: true
+    extract:
+      products:
+        item_css: article.product
+        fields:
+          id:
+            css: article.product
+            attr: data-id
+            required: true
+          title:
+            css: h2
+            required: true
+          price:
+            css: .price
+            required: true
