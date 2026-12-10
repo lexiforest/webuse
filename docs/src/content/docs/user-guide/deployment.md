@@ -329,6 +329,7 @@ root `spiders` section and omit `--spider`.
 
 ## Deploy to webuse cloud
 
-If you don't want to manage the infrastructure yourself, you can simply deploy to
-the webuse cloud, see [Webuse Cloud](../cloud/) for details.
+See [Webuse Cloud](../cloud/) for the managed offering's scope and availability.
+The local package has no built-in Cloud deployment command; public deployment
+and service API contracts are not yet documented here.
 

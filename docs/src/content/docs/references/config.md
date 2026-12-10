@@ -130,6 +130,9 @@ through `configure_logger()`; running a spider does not reconfigure the logger.
 | `api_key` | String | API credential. Prefer environment configuration for secrets. |
 | `provider` | String | Provider label. |
 
+See [Model compatibility](../../user-guide/settings/#model-compatibility) for the
+different endpoint requirements of Harness, extraction, and agentic crawlers.
+
 Project `llm` values override model defaults during `Spider.run()` and
 `AsyncSpider.run()`. Explicit extraction-call arguments take precedence.
 Concurrent async executions have separate settings; previous defaults are restored

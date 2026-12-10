@@ -3,10 +3,12 @@ title: Webie monitoring
 description: Background crawler checks, useful advice, and follow-ups.
 ---
 
-Webie monitors projects while the local server is running. It uses the configured
-model and posts advice in the home conversation when it finds a new actionable
+Webie's background monitor checks projects while the local server is running.
+It uses the configured model and posts advice in the home conversation when it finds a new actionable
 issue, a higher-severity problem, or evidence of recovery. It does not edit files,
 run crawlers, or change crawl schedules.
+
+The model must meet the [monitoring compatibility requirements](../settings/#model-compatibility).
 
 Open **Settings → Webie monitoring** to pause or resume checks, select a project,
 choose **Check now**, or **Check after next run**. The latter waits for a new

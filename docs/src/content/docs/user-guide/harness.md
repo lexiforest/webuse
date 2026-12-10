@@ -8,12 +8,12 @@ sample before running it. Your code and results stay on your machine.
 
 ## Run Locally
 
-You need Python 3.11.4+ and Node.js 22.19+. Windows supports HTTP inspection and
-crawling without Brimp/WebKit. Rendered-page inspection requires a
-[supported browser platform](../../references/harness/#tools).
+Install Webuse with Python 3.11.4+ and Node.js 22.19+. See
+[Installation](../installation/) for requirements and the npm alternative.
 
 ```sh
 pip install webuse
+
 webuse serve
 ```
 
@@ -33,8 +33,9 @@ Open `http://127.0.0.1:2951/` if the browser does not open automatically.
 Click the model indicator to open **Settings**. Select a discovered LM Studio
 or Ollama model, or enter your provider's **Base URL**, **Model**, and **API key**.
 
-Choose an endpoint that supports streaming OpenAI-compatible Chat Completions
-with tool calls. Click **Save & Apply**. See [Settings](../settings/) for details.
+Choose a model and endpoint that meet the
+[Harness compatibility requirements](../settings/#model-compatibility), then
+click **Save & Apply**. Model discovery alone does not verify compatibility.
 
 ![Model settings with provider connection and context limit fields.](/screenshots/harness/02-connect-model.png)
 

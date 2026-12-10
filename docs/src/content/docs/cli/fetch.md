@@ -71,6 +71,8 @@ LLM extraction options include `--llm-model`, `--llm-api-key`,
 `--llm-base-url`, `--llm-system-prompt`, `--llm-max-chars`, and
 `--llm-temperature`.
 
+Use an endpoint that meets the [Python/CLI model requirements](../../user-guide/settings/#model-compatibility).
+
 For crawler and extraction commands, webuse checks whether OpenAI-compatible credentials are already
 configured through `OPENAI_API_KEY`, `OPENAI_BASE_URL`, or
 `OPENAI_MODEL`. If none are configured, it probes local OpenAI-compatible

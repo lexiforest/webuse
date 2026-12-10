@@ -11,6 +11,7 @@ export const sections = [
       {
         label: "User Guide",
         items: [
+          { slug: "user-guide/installation" },
           { slug: "user-guide/harness" },
           { slug: "user-guide/settings" },
           { slug: "user-guide/webie" },

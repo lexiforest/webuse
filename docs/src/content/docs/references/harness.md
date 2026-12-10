@@ -50,11 +50,10 @@ See [Global agents.md](../../user-guide/settings/#global-agentsmd) for setup.
 
 ## Tools
 
-Harness, Webie, and monitoring use the OpenAI-compatible Responses API
-(`POST /responses`) with locally stored conversation history. Configure a base
-URL, API key, and model whose endpoint supports this protocol. Direct Google
-Gemini endpoints use Pi's native Gemini adapter instead; an `/openai` suffix is
-removed from Google's versioned base URL.
+Configure the model using the [compatibility table](../../user-guide/settings/#model-compatibility).
+Harness, Webie, and monitoring keep conversation history locally. For direct
+Google Gemini endpoints, Pi's native adapter removes an `/openai` suffix from
+Google's versioned base URL.
 
 Server-side search is enabled automatically for GPT (excluding GPT-OSS), Grok,
 Gemini, and DeepSeek model names, including names with a provider prefix.
@@ -231,10 +230,9 @@ scheduling affect delivery; in-app notices remain available.
 
 ## Model Context and Output
 
-The endpoint must support streaming **Responses API function calls**, or the
-native Gemini API for direct Google endpoints. A model catalog entry alone does
-not establish endpoint compatibility.
-See [Settings](../../user-guide/settings/) for connection configuration.
+A model catalog entry alone does not establish endpoint compatibility. See
+[Model compatibility](../../user-guide/settings/#model-compatibility) for the
+protocol and streaming requirements, and Settings for connection configuration.
 
 Harness resolves model limits in this order:
 

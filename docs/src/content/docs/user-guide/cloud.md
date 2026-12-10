@@ -1,44 +1,64 @@
 ---
 title: "Webuse Cloud"
+description: "Managed service scope, local capabilities, and portability."
 ---
 
-Addtionally to the open source release, we also offer a cloud hosted version at:
-https://impersonate.pro/webuse.
+Webuse Cloud is the managed offering for running crawlers with prepared scraping
+infrastructure. Its implementation is maintained separately from this repository.
+Visit [Webuse Cloud](https://impersonate.pro/webuse) for hosted service information.
 
-## Cloud Services
+## Available locally
 
-Compared to local open source crawler management, our cloud product offers:
+The open-source package provides the Python framework, Harness, the dashboard,
+fixed schedules, execution logs and output downloads, and Webie monitoring.
+Local use does not require a Cloud account. You can supply your own model
+credentials, proxy settings, browser code, and other service integrations.
 
-* (Residential) proxies, with rotation, geographic routing, and sticky sessions;
-* CAPTCHA solving;
-* Browser rendering and interaction;
-* Automatic HTML-to-Markdown content extraction;
-* Monitoring and streaming logs;
-* Diagnosis from logs and failed responses;
-* Data sanity checks and alerts;
-* Isolated environment for the harness and crawler agent.
+The local Harness reports Cloud deployment, managed proxies, hosted browsers,
+CAPTCHA solving, and hosted extraction as unavailable built-in services.
+Its `browser_fetch` tool uses local Brimp/WebKit. A provider recommendation in
+the catalog does not configure or enable that provider.
 
-Most importantly, all of them have been **integrated with our cloud harness**, so the AI
-builder already knows when and how to use them. You don't need to find vendors and
-manage all the API keys and services by yourself. Just say what you want to scrape,
-and the data will be delivered.
+## Cloud services — coming soon
 
-## Are there any vendor-lockin risk?
+The following managed services are **coming soon**:
 
-No, webuse cloud use the same execution model after the local process manager.
+- Residential proxies with rotation, geographic routing, and sticky sessions.
+- Integrated CAPTCHA solving.
+- Hosted browser rendering and interaction.
+- Automatic HTML-to-Markdown content extraction with Defuddle.
+- Integrated monitoring and streaming logs.
+- Failure diagnosis from logs and failed responses.
+- Data sanity checks and alerts.
+- Isolated workspaces for Harness, coding agents, and crawler execution.
+- An integrated LLM API for agentic crawlers and analysis, with replaceable providers.
 
-You can download your code at anytime and run with the open source framework without
-changes.
+Deployment instructions, service APIs, pricing, and paid-service allowances will
+be documented as these services become available.
+
+## No vendor lock-in
+
+Our commitment is **no vendor lock-in**. You can download your code and all your
+data at any time, run your crawlers with the open-source framework, and choose
+your own infrastructure providers.
+
+Local and cloud share the same project and execution model: bring existing code
+or generate a crawler, validate it locally, and deploy it with the services it needs.
+
+Local projects already use files you can manage with Git and portable output
+formats. Moving a crawler to another environment requires its dependencies,
+credentials, and service connections. Cloud deployment and export procedures will
+be documented when their public contracts are available.
+
+For current self-managed execution, see [Deployment](../deployment/).
 
 ## Quota
 
-| Tier | CPU | RAM | Runtime statement |
-| --- | --- | --- | --- |
-| Pro | 1 vCPU | 2 GiB | Monthly plan; runtime hours unspecified |
-| Free | 1 vCPU | 2 GiB | Four hours; renewal period unspecified |
+Planned Cloud allocations — **coming soon**:
 
-Allocation scope, concurrency, Pro runtime hours, Free renewal timing, and paid
-service allowances remain open. These targets are not implemented quotas or an
-available subscription contract. The planning baseline remains $99/month for the
-paid plan with a target margin of at least 50%; the accounting definition and
-effective costs still need to be settled.
+| Tier | CPU | RAM | Runtime |
+| --- | --- | --- | --- |
+| Pro | 1 vCPU | 2 GiB | Monthly plan; runtime hours unspecified. |
+| Free | 1 vCPU | 2 GiB | Four hours; renewal period unspecified. |
+
+Allocation scope, concurrency, and paid-service allowances remain to be specified.

@@ -110,8 +110,9 @@ The `pace_download` hook waits two seconds before each download.
 
 ## Configure the model
 
-Before running the spider, configure a model that supports OpenAI-compatible
-tool calls. For example, if you're using DeepSeek, add this
+Before running the spider, configure a model that meets the
+[agentic crawler requirements](../../user-guide/settings/#model-compatibility).
+For example, if you're using DeepSeek, add this
 section to `webuse.yaml`:
 
 ```yaml

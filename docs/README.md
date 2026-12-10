@@ -48,5 +48,4 @@ Set `DOCS_SITE` to the full public URL when deploying, for example
 
 The repository's Read the Docs configuration installs locked npm dependencies,
 builds the site, and copies `dist/` to the hosting output directory. CI also
-builds the site. The `reference/HUMAN.md` download is generated from the repository
-original, so no duplicate source file is maintained.
+builds the site.

@@ -102,48 +102,8 @@ distribution.
 
 ## npm UI Server
 
-The npm package `@brimp/webuse` ships the SolidStart application source and declares its
-libraries and build tools as npm dependencies. It provides only `webuse-serve`,
-which imports the application's startup module directly. Requires Node.js 22.19+;
-npm installs the package, but server startup does not require npm, Python, or uv:
-
-```bash
-npm install -g @brimp/webuse
-webuse-serve
-# Optional server settings:
-webuse-serve --host 127.0.0.1 --port 2951
-```
-
-Open `http://127.0.0.1:2951/` in a browser. For a one-off run, use `npx @brimp/webuse`.
-
-The first start invokes Vinxi's build executable directly with Node. SolidStart
-generates `ui/.output/` locally; a completion marker allows later starts to reuse
-the successful build for that package version. `npm run build` can also
-be run explicitly in the installed package to rebuild. The installed directory
-must be writable for this first build. The CLI accepts `--host` and `--port`, then
-imports the generated server into its own process. The server handles shutdown.
-`npm start` invokes this same CLI; no `prestart` hook is required.
-
-The npm package includes both built-in crawler and Scrapy migration skills.
-It does not bundle Python framework source or Markdown documentation.
-`workspace_info.framework` discovers the selected Python Webuse installation's
-version, source path, docs root, and page index. If Python or Webuse is unavailable,
-the tool reports the discovery error; skills and the UI remain available.
-
-The npm package does not install or expose the Python `webuse` CLI. Crawling and
-Python-based tools still need Python with the Webuse framework installed. Set
-an absolute interpreter path when starting the server:
-
-```bash
-WEBUSE_PYTHON_COMMAND=/path/to/.venv/bin/python webuse-serve
-```
-
-The server runs from the package's `ui/` directory. Without an override,
-the UI checks `../.venv` and `.venv` there, then `python3` on PATH (`python` on
-Windows). Use `WEBUSE_DB_PATH`, `WEBUSE_CONFIG_PATH`, and `WEBUSE_WORKSPACE_DIR`
-to override data paths; their defaults remain under `~/.webuse` and
-`~/webuse-projects`. The Python package's `webuse serve` command remains available
-separately.
+For installation, first-start behavior, and Python configuration, see
+[Installation → npm UI server](../../user-guide/installation/#npm-ui-server).
 
 Test and pack the source from the repository root:
 

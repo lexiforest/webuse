@@ -23,8 +23,8 @@ See [Scrapy vs Webuse](../vs-scrapy/) for details. Shortly put:
 * webuse is built from the ground up around `curl_cffi` and Pydantic.
 * webuse supports Python spiders and YAML spider configs.
 
-Existing Scrapy projects are also an intended input to the orchestration/cloud
-product without a framework migration.
+The local orchestrator can run existing Scrapy projects through a
+[custom command](../dashboard/#custom-commands). Framework conversion is optional.
 
 ## Can I use BeautifulSoup or another parser?
 
@@ -56,7 +56,8 @@ Recommended deployment paths:
 * Kubernetes `CronJob` for scheduled production crawls
 * Webuse Cloud deployment when you do not want to operate infrastructure
 
-See [Deployment](../deployment/) for details.
+See [Deployment](../deployment/) for these self-managed workflows and
+[Webuse Cloud](../cloud/) for the managed offering's scope and availability.
 
 ## Why curl_cffi instead of requests, or httpx?
 
@@ -73,20 +74,25 @@ pages. Crawlers continue to use their configured HTTP or browser code.
 Use JSON Lines through `-o output.jsonl` or the `JsonlPipeline`. JSONL is
 one JSON object per line, which is easier to stream than a single JSON array.
 
-The cloud product commits to no vendor lock-in and downloading all user data at
-any time. Complete cloud export remains to be implemented; existing local
-pipelines produce portable JSONL, CSV, and SQLite outputs.
+Local pipelines produce portable JSONL, CSV, and SQLite outputs. The dashboard
+offers original output files for download. See [Webuse Cloud](../cloud/) for
+the managed offering's portability goals and service information.
 
 ## Can I use a local model?
 
-Yes, in fact we try to detect local services like ollama and lm studio automatically.
-You can also use the `llm.*` config to use any OpenAI-compatible API.
+Yes. Webuse discovers local services such as Ollama and LM Studio, or you can
+configure an endpoint explicitly. Check [Model compatibility](../settings/#model-compatibility):
+Harness and Python model calls require different API protocols.
 
 ## Will the LLM monitor my crawlers?
 
-That is part of the product plan: use logs, metrics, failed responses, and data
-checks to advise users. But in the initial releases, we will focus on the framework
-itself.
+Yes. [Webie monitoring](../webie/) investigates execution evidence and posts
+advice while the local server is running. Background checks use read-only tools;
+they do not edit code, run crawlers, or change schedules.
+
+Interactive Webie can change global settings when you ask. Use the project's
+Harness to fix code or operate a crawler. Fixed cron schedules are available;
+LLM-controlled scheduling of future executions remains planned.
 
 ## What is an agentic crawler?
 

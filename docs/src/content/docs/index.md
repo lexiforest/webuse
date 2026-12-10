@@ -13,12 +13,8 @@ There are many ways to build a crawler with webuse:
 - Run and monitor your spiders with the webuse dashboard.
 - Import your existing project of other framework, such as Scrapy.
 
-With the [hosted harness and deploying service](https://impersonate.pro/webuse), you
-get even more:
-
-- Integrated proxy services
-- Integrated captcha servcies
-- An isolated cloud developing environment
+For the managed offering, see [Webuse Cloud](./user-guide/cloud/), including its
+service scope and availability. Local use requires no Cloud account.
 
 Start with [Quick Start](./user-guide/harness/) if you are new to the project. Use
 [CLI](./references/cli/) for command-line workflows, [Configuration Reference](./references/config/) for project and spider
@@ -26,6 +22,7 @@ configuration, and [Scrapy vs Webuse](./user-guide/vs-scrapy/) if you are coming
 
 ## User Guide
 
+- [Installation](./user-guide/installation/)
 - [Quick Start](./user-guide/harness/)
 - [Writing Code](./user-guide/writing-code/)
 - [Dashboard](./user-guide/dashboard/)
