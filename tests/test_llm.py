@@ -134,6 +134,7 @@ def test_cli_startup_detects_local_openai_defaults_for_llm(monkeypatch, capsys):
 
     class FakeResponse:
         url = "https://example.com"
+        status_code = 200
 
         def llm_extract(self, prompt, **kwargs):
             captured["prompt"] = prompt

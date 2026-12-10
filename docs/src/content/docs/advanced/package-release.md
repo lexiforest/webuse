@@ -103,7 +103,7 @@ distribution.
 ## npm UI Server
 
 For installation, first-start behavior, and Python configuration, see
-[Installation → npm UI server](../../user-guide/installation/#npm-ui-server).
+[Installation → npm UI server](../../user-guide/installation/#npm-ui-server-optional).
 
 Test and pack the source from the repository root:
 

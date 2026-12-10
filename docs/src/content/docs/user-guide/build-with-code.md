@@ -5,7 +5,7 @@ description: "Create and test a crawler with Codex, Claude, or your own editor."
 
 Use the same YAML and Python project whether you write it yourself or ask a
 coding agent. This guide builds a one-page book-title crawler. Only Python and
-the [Webuse CLI](../installation/#python-package) are needed; CSS extraction
+the [Webuse CLI](../installation/#python-package-recommened) are needed; CSS extraction
 does not require a model or the local UI.
 
 ## Create a project
