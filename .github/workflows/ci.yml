@@ -104,6 +104,16 @@ jobs:
           cache-dependency-path: docs/package-lock.json
       - run: npm ci
       - run: npm run build
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check documentation links and public Markdown
+        run: uv run --no-project python3 ../scripts/check_docs_build.py dist
+      - name: Build and check subpath hosting
+        run: |
+          DOCS_SITE=https://example.com/webuse/ npm run build
+          uv run --no-project python3 ../scripts/check_docs_build.py dist --base /webuse/
 
   package:
     runs-on: ubuntu-latest

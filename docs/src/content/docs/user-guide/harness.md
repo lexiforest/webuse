@@ -3,13 +3,13 @@ title: "Build with Harness"
 description: "Build and test your first crawler with the Webuse coding assistant."
 ---
 
-Describe the data you want, let Harness write the crawler, then review a small
-sample before running it. Your code and results stay on your machine.
+Describe the data you want in natural language, let the harness write the crawler, then
+review a small sample before running it. Your code and results stay on your machine.
 
 ## Run Locally
 
 Install Webuse with Python 3.11.4+ and Node.js 22.19+. See
-[Installation](../installation/) for requirements and the npm alternative.
+[Installation](../installation/) for requirements.
 
 ```sh
 pip install webuse

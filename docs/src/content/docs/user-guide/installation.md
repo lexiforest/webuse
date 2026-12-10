@@ -9,20 +9,16 @@ description: "Install the Python framework and optional local UI."
 | --- | --- |
 | Python framework and crawler CLI | Python 3.11.4+; Node.js is not required. |
 | Local UI through `webuse serve` | Python package plus Node.js 22.19+ on PATH; npm is not required. |
-| UI installed through npm | Node.js 22.19+ and npm for installation; Python with Webuse for crawling and Python-based Harness tools. |
-| Rendered-page inspection | A [supported Brimp/WebKit platform](../../references/harness/#tools) and its system dependencies. |
 
-Windows supports HTTP crawling and the local UI. Its Python installation omits
-Brimp/WebKit, so rendered-page inspection is unavailable there.
-CSS extraction and ordinary crawling work without a model or a Cloud account.
-For Harness and model-backed extraction, see [Model compatibility](../settings/#model-compatibility).
+On Windows, rendered-page inspection is not available yet. For Harness and model-backed
+extraction, see [Model compatibility](../settings/#model-compatibility).
 
-## Python package
+## Python package (Recommened)
 
-For a standalone CLI installation with uv:
+Install the Python package:
 
 ```bash
-uv tool install webuse
+pip install webuse
 webuse --help
 ```
 
@@ -44,10 +40,10 @@ Open `http://127.0.0.1:2951/` if the browser does not open automatically.
 Choose [Build with Harness](../harness/), [Build with code](../build-with-code/),
 or [Run existing code](../existing-code/) for your first project.
 
-Editable source installs skip the UI build. For source development, use the
+For source development, use the
 [Harness development instructions](../../advanced/harness-internals/#source-development).
 
-## npm UI server
+## npm UI server (Optional)
 
 The npm package `@brimp/webuse` provides the `webuse-serve` command. It requires
 Node.js 22.19+. The UI can start without Python; crawling and Python-based

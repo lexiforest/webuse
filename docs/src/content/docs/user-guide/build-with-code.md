@@ -29,6 +29,9 @@ the files yourself to extract one record per book.
 
 ## Use Codex or Claude
 
+See [Documentation for coding agents](../agents/) for installed-version discovery,
+public Markdown, and skill setup details.
+
 Give your agent this setup request:
 
 ```text

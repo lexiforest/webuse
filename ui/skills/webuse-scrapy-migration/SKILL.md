@@ -20,7 +20,7 @@ source directory. For an existing workspace, follow the user's chosen scope.
 Discover the installed Webuse version and documentation with `workspace_info`
 in Harness, or `python -m webuse.resources` using the project's interpreter in
 other coding agents. Read the relevant local pages: `user-guide/vs-scrapy.md`,
-`references/config.md`, `advanced/spider.md`, `user-guide/extraction.md`, and
+`references/config.md`, `references/crawling.md`, `references/models.md`, `user-guide/extraction.md`, and
 `references/pipelines.md`. Consult `advanced/request-hooks.md`,
 `user-guide/async.md`, and `advanced/state.md` when those behaviors are involved.
 Use framework source to resolve specific gaps in the documentation.

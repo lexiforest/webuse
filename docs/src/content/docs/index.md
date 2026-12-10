@@ -25,6 +25,9 @@ service scope and availability. Local use requires no Cloud account.
 Use [CLI Reference](./references/cli/) for commands and
 [API Reference](./references/) for configuration and crawler APIs.
 
+Coding agents can use the [Markdown index](./llms.txt) and
+[installed-documentation workflow](./user-guide/agents/).
+
 ## Build crawlers
 
 - [Inspect a website](./user-guide/inspect-a-website/)
@@ -72,4 +75,5 @@ render JavaScript, or run an existing crawler. For framework differences, see
 - [Harness Internals](./advanced/harness-internals/)
 - [Monitoring Architecture](./advanced/monitoring/)
 - [Package Release](./advanced/package-release/)
+- [Documentation checks](./advanced/documentation-checks/)
 - [Vendor Catalog](./references/vendor-catalog/)
