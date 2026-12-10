@@ -1,0 +1,28 @@
+---
+title: "webuse serve"
+description: "Start the local UI."
+---
+
+Start the UI, Harness, scheduler, and crawler process management together. Released
+packages include the compiled UI and control plane:
+
+```bash
+webuse serve
+webuse serve --no-open --port 2951 --data-dir ~/.webuse
+```
+
+Node.js 22.19+ must be on PATH; npm is not needed. The command opens a browser at
+`http://127.0.0.1:2951/` and stays running until Ctrl+C. `--no-open` skips the
+browser, `--host` changes the bind address (default `127.0.0.1`), and
+`--port` changes the port. Data defaults to `~/.webuse`; override it with
+`--data-dir` or `WEBUSE_UI_DATA_DIR`.
+
+Crawlers use the same Python interpreter as the launcher unless
+`WEBUSE_PYTHON_COMMAND` is set. `WEBUSE_DB_PATH` overrides the database path.
+Execution checkpoints and diagnostics live in `PROJECT/.webuse/executions/<id>/`;
+output and logs live in `PROJECT/data/<id>/` and `PROJECT/logs/<id>/`.
+This command does not probe Python model providers; configure Harness in the UI
+Settings. See [Harness](../../user-guide/harness/)
+for Harness, [Dashboard](../../user-guide/dashboard/) for executions and schedules, and
+[Harness Internals](../../advanced/harness-internals/#source-development) for
+source development.

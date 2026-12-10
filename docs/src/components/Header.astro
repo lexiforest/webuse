@@ -1,0 +1,78 @@
+---
+import DefaultHeader from "@astrojs/starlight/components/Header.astro";
+import { sections, sectionForPage } from "../navigation";
+
+const activeSection = sectionForPage(Astro.locals.starlightRoute.id);
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<div class="docs-header">
+  <div class="header-main"><DefaultHeader><slot /></DefaultHeader></div>
+  <nav class="section-tabs print:hidden" aria-label="Documentation sections">
+    {sections.map((section) => (
+      <a
+        href={`${base}/${section.slug ? `${section.slug}/` : ""}`}
+        aria-current={section === activeSection ? "true" : undefined}
+      >
+        {section.label}
+      </a>
+    ))}
+  </nav>
+</div>
+
+<style>
+  .docs-header {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) var(--webuse-tabs-height);
+    height: calc(100% + var(--sl-nav-pad-y));
+    margin-bottom: calc(-1 * var(--sl-nav-pad-y));
+  }
+
+  .header-main {
+    min-width: 0;
+    padding-bottom: var(--sl-nav-pad-y);
+  }
+
+  .section-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 1.5rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .section-tabs a {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    border-bottom: 2px solid transparent;
+    padding: 0 0.125rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .section-tabs a:hover,
+  .section-tabs a[aria-current] {
+    color: var(--sl-color-text-accent);
+  }
+
+  .section-tabs a[aria-current] {
+    border-bottom-color: currentColor;
+  }
+
+  .section-tabs a:focus-visible {
+    outline: 2px solid var(--sl-color-text-accent);
+    outline-offset: -3px;
+    border-radius: 0.125rem;
+  }
+
+  @media (max-width: 49.999rem) {
+    .section-tabs {
+      gap: 1rem;
+      margin-inline-end: calc(-1 * (var(--sl-nav-gap) + var(--sl-menu-button-size)));
+    }
+  }
+</style>

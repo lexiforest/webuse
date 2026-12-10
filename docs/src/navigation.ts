@@ -1,0 +1,109 @@
+import type { StarlightUserConfig } from "@astrojs/starlight/types";
+
+type Sidebar = NonNullable<StarlightUserConfig["sidebar"]>;
+
+export const sections = [
+  {
+    label: "Documentation",
+    slug: "",
+    items: [
+      { label: "Overview", slug: "" },
+      {
+        label: "User Guide",
+        items: [
+          { slug: "user-guide/harness" },
+          { slug: "user-guide/settings" },
+          { slug: "user-guide/webie" },
+          { slug: "user-guide/writing-code" },
+          { slug: "user-guide/dashboard" },
+          { slug: "user-guide/async" },
+          { slug: "user-guide/extraction" },
+          { slug: "user-guide/deployment" },
+          { slug: "user-guide/cloud" },
+          { slug: "user-guide/vs-scrapy" },
+          { slug: "user-guide/faq" },
+        ],
+      },
+      {
+        label: "Advanced Usage",
+        items: [
+          { slug: "advanced/agentic" },
+          { slug: "advanced/request-hooks" },
+          { slug: "advanced/browser" },
+          { slug: "advanced/state" },
+        ],
+      },
+      {
+        label: "Contributing",
+        collapsed: true,
+        items: [
+          { slug: "advanced/overview" },
+          { slug: "advanced/engine" },
+          { slug: "advanced/spider" },
+          { slug: "advanced/cli-internals" },
+          { slug: "advanced/harness-internals" },
+          { slug: "advanced/monitoring" },
+          { slug: "advanced/package-release" },
+          { slug: "references/vendor-catalog" },
+        ],
+      },
+    ],
+  },
+  {
+    label: "CLI Reference",
+    slug: "references/cli",
+    items: [
+      { label: "Overview", slug: "references/cli" },
+      {
+        label: "Commands",
+        items: [
+          { label: "create", slug: "cli/create" },
+          { label: "gen", slug: "cli/gen" },
+          { label: "fetch", slug: "cli/fetch" },
+          { label: "crawl", slug: "cli/crawl" },
+          { label: "serve", slug: "cli/serve" },
+          { label: "websocket", slug: "cli/websocket" },
+          { label: "telemetry", slug: "cli/telemetry" },
+        ],
+      },
+    ],
+  },
+  {
+    label: "API Reference",
+    slug: "references",
+    items: [
+      { label: "Overview", slug: "references" },
+      {
+        label: "Crawler APIs",
+        items: [
+          { slug: "references/config" },
+          { slug: "references/pipelines" },
+          { slug: "references/signals" },
+          { slug: "references/agentic" },
+        ],
+      },
+      {
+        label: "Harness and Services",
+        items: [
+          { slug: "references/harness" },
+          { slug: "references/protection-detection" },
+          { slug: "references/telemetry" },
+        ],
+      },
+    ],
+  },
+] satisfies { label: string; slug: string; items: Sidebar }[];
+
+function containsPage(items: Sidebar, id: string): boolean {
+  return items.some((item) => {
+    if (typeof item === "string") return item === id;
+    if ("slug" in item) return item.slug === id;
+    return "items" in item && containsPage(item.items, id);
+  });
+}
+
+export function sectionForPage(id: string) {
+  return sections.find((section) => containsPage(section.items, id)) ?? sections[0];
+}
+
+export const sidebar = sections.map(({ label, items }) => ({ label, items }));

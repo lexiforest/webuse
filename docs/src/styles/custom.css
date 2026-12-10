@@ -1,3 +1,26 @@
+:root {
+  --webuse-header-height: 3.5rem;
+  --webuse-tabs-height: 2.75rem;
+  --sl-nav-height: calc(var(--webuse-header-height) + var(--webuse-tabs-height));
+}
+
+@media (min-width: 50rem) {
+  :root {
+    --webuse-header-height: 4rem;
+  }
+}
+
+/* Keep the mobile menu beside search, above the section tabs. */
+.sl-menu-button {
+  top: calc((var(--webuse-header-height) - var(--sl-menu-button-size)) / 2);
+}
+
+@media print {
+  :root {
+    --webuse-tabs-height: 0rem;
+  }
+}
+
 /* Match Starlight's desktop TOC breakpoint; leave mobile and print unchanged. */
 @media screen and (min-width: 72rem) {
   :root {
