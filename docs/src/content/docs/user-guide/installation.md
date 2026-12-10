@@ -41,8 +41,8 @@ webuse serve
 ```
 
 Open `http://127.0.0.1:2951/` if the browser does not open automatically.
-Continue with [Quick Start](../harness/) to create a crawler with Harness, or
-[Writing Code](../writing-code/) for CLI and Python workflows.
+Choose [Build with Harness](../harness/), [Build with code](../build-with-code/),
+or [Run existing code](../existing-code/) for your first project.
 
 Editable source installs skip the UI build. For source development, use the
 [Harness development instructions](../../advanced/harness-internals/#source-development).

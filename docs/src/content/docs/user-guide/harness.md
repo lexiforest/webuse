@@ -1,5 +1,5 @@
 ---
-title: "Quick Start"
+title: "Build with Harness"
 description: "Build and test your first crawler with the Webuse coding assistant."
 ---
 
@@ -82,4 +82,5 @@ Keep `webuse serve` running for scheduled jobs. Reopen your conversation from
 
 For tool calls, limits, and session behavior, see the
 [Harness reference](../../references/harness/). To write a crawler yourself,
-see [Writing Code](../writing-code/).
+see [Build with code](../build-with-code/). To keep an existing crawler,
+see [Run existing code](../existing-code/).

@@ -5,7 +5,8 @@ description: "Run a crawler, inspect its results, and set up a recurring schedul
 
 This tutorial takes you through running a saved crawler, checking its logs and
 records, and scheduling its next executions. Start with a project you have created and
-tested using the [Harness](../harness/).
+tested using [Harness](../harness/), [code](../build-with-code/), or an
+[existing crawler](../existing-code/).
 
 For an overview across projects, open **Stats**. Choose 24 hours, 7 days, or 30 days
 and optionally filter by project. Sample crawls are excluded unless you enable

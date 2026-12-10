@@ -2,28 +2,35 @@
 title: "webuse"
 ---
 
-`webuse` is a crawler harness built around `curl_cffi` and [pi](https://pi.dev).
+`webuse` is a scraping agent built around `curl_cffi` and [pi](https://pi.dev).
+Bring a crawler or build one, validate its records locally, then run and monitor it
+from the same workspace.
 
-There are many ways to build a crawler with webuse:
+## Choose your starting point
 
-- Write a simple yaml config file.
-- Write a regular python based spider.
-- Design your crawler with webuse harness.
-- Let Claude/Codex generate a project for you.
-- Run and monitor your spiders with the webuse dashboard.
-- Import your existing project of other framework, such as Scrapy.
+Start with [Installation](./user-guide/installation/), then choose how to build:
+
+| Starting point | Guide | What you will do |
+| --- | --- | --- |
+| Describe a crawler | [Build with Harness](./user-guide/harness/) | Describe the data, inspect generated files, and validate a sample. |
+| Use Codex, Claude, or your editor | [Build with code](./user-guide/build-with-code/) | Load the crawler skill, create a project, and test YAML or Python code. |
+| Bring a Scrapy project or script | [Run existing code](./user-guide/existing-code/) | Keep your crawler and run it through a custom command; conversion is optional. |
+
+All three paths produce editable files on disk. The [Dashboard](./user-guide/dashboard/)
+runs saved projects, exposes logs and output files, and manages recurring schedules.
 
 For the managed offering, see [Webuse Cloud](./user-guide/cloud/), including its
 service scope and availability. Local use requires no Cloud account.
 
-Start with [Quick Start](./user-guide/harness/) if you are new to the project. Use
-[CLI](./references/cli/) for command-line workflows, [Configuration Reference](./references/config/) for project and spider
-configuration, and [Scrapy vs Webuse](./user-guide/vs-scrapy/) if you are coming from Scrapy or any other framework.
+Use [CLI Reference](./references/cli/) for commands and
+[API Reference](./references/) for configuration and crawler APIs.
 
 ## User Guide
 
 - [Installation](./user-guide/installation/)
-- [Quick Start](./user-guide/harness/)
+- [Build with Harness](./user-guide/harness/)
+- [Build with code](./user-guide/build-with-code/)
+- [Run existing code](./user-guide/existing-code/)
 - [Writing Code](./user-guide/writing-code/)
 - [Dashboard](./user-guide/dashboard/)
 - [Async Crawling](./user-guide/async/)

@@ -13,6 +13,8 @@ export const sections = [
         items: [
           { slug: "user-guide/installation" },
           { slug: "user-guide/harness" },
+          { slug: "user-guide/build-with-code" },
+          { slug: "user-guide/existing-code" },
           { slug: "user-guide/settings" },
           { slug: "user-guide/webie" },
           { slug: "user-guide/writing-code" },
