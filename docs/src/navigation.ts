@@ -33,6 +33,12 @@ export const sections = [
         label: "Examples",
         items: [
           { label: "Browse examples", slug: "examples" },
+          { slug: "examples/catalog" },
+          { slug: "examples/articles" },
+          { slug: "examples/javascript" },
+          { slug: "examples/scrapy" },
+          { slug: "examples/repair-selector" },
+          { slug: "examples/repeat-and-recover" },
         ],
       },
       {

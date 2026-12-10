@@ -1,0 +1,31 @@
+name: articles
+start_urls:
+  - http://127.0.0.1:8765/articles/
+allowed_domains: ["127.0.0.1:8765"]
+robots_txt: false
+concurrency: 1
+max_depth: 1
+pages:
+  default:
+    follow:
+      - css: a.article
+        page_type: detail
+        same_domain: true
+  detail:
+    extract:
+      articles:
+        fields:
+          id:
+            css: article
+            attr: data-id
+            required: true
+          title:
+            css: h1
+            required: true
+          published:
+            css: time
+            attr: datetime
+            required: true
+          paragraphs:
+            css: .body p
+            all: true

@@ -1,0 +1,4 @@
+name: cookbook_articles
+spiders:
+  articles:
+    config: spiders/articles.yaml

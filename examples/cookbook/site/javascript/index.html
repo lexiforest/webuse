@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rendered quotes</title>
+<main id="quotes">Loading…</main>
+<script>
+  setTimeout(() => {
+    document.querySelector('#quotes').innerHTML =
+      '<article class="quote"><span class="text">Measure twice.</span><span class="author">Avery</span></article>' +
+      '<article class="quote"><span class="text">Keep it simple.</span><span class="author">Robin</span></article>';
+  }, 50);
+</script>
