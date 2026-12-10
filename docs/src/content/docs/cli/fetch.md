@@ -94,3 +94,40 @@ environment variables, local model discovery, or the top-level
 
 
 Malformed `KEY=VALUE` arguments produce explicit errors before a request is sent.
+
+## Arguments and options
+
+Transport flags are listed in [Shared request options](../request-options/).
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `url` | Required | URL for one HTTP request. |
+| `--method METHOD` | `GET` | Request method. |
+| `--data TEXT`, `--json JSON`, `--form KEY=VALUE` | None | Raw, JSON, or form body; choose one kind. Forms can repeat. |
+| `--file FIELD=PATH` | None | Repeatable upload field. |
+| `--css CSS`, `--llm PROMPT`, `--llm-extract PROMPT` | None | Mutually exclusive extraction modes. |
+| `--schema JSON` | None | Required JSON Schema for `--llm-extract`; invalid without that mode. |
+| `--attr NAME` | Text content | Attribute to read from selected elements. |
+| `--first`, `--all` | All matches | Selection cardinality; cannot combine. Not valid for structured extraction. |
+| `--output-shape matches\|item` | `matches` | Selection metadata wrapper or named item field. |
+| `--field NAME` | `value` | Field name for `--output-shape item`. |
+| `--llm-model`, `--llm-api-key`, `--llm-base-url` | Inherited settings | Model connection overrides. |
+| `--llm-system-prompt`, `--llm-max-chars`, `--llm-temperature` | Extraction defaults | Structured-extraction prompt, input cap, and temperature. |
+| `--meta` | Off | Print URL, status, and headers when no higher-priority output mode is selected. |
+| `--json-output` | Off | Decode the HTTP response as JSON and print it. |
+| `--jsonl`, `--csv` | Pretty JSON for structured output | Mutually exclusive structured-output formats. |
+| `-h`, `--help` | — | Show usage and exit. |
+
+## Output and exit status
+
+With no output/extraction mode, stdout is the response text. `--json-output`
+takes priority over extraction; extraction takes priority over `--meta`.
+Use one output mode deliberately. `--jsonl` and `--csv` format structured output;
+they do not turn raw HTML into records by themselves.
+
+HTTP statuses below 400 exit 0, including empty selections. HTTP 4xx/5xx
+responses exit 1 while retaining the selected output: raw body, metadata,
+decoded JSON, or extraction results. The status is checked on the final response
+after any redirects. Transport, JSON-decoding, and extraction errors also exit
+nonzero. Conflicting argparse options or missing required arguments exit 2;
+command-level validation errors generally exit 1.

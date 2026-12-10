@@ -29,3 +29,33 @@ webuse crawl --spider books --max-requests 3
 Generation creates starter files; customize them to extract the data you need.
 See [Writing Code](../../user-guide/writing-code/) for the complete walkthrough,
 or [Quick Start](../../user-guide/harness/) to build a crawler with Harness.
+
+## Output conventions
+
+| Command | Default output |
+| --- | --- |
+| `create`, `gen` | One compact JSON line describing generated files. |
+| `fetch` | Raw response text; selection/metadata/JSON modes produce structured output. |
+| `crawl` | No built-in stdout record stream; save through `-o` or spider pipelines. |
+| `serve` | Startup information and server output while running. |
+| `websocket` | Compact JSON lines after collecting the requested messages. |
+| `telemetry` | Indented JSON snapshot. |
+
+Structured fetch output is indented by default; `--jsonl` or `--csv` changes it.
+Do not assume every command emits JSONL or changes formatting based on whether
+stdout is a terminal. Fetch and WebSocket transport flags are documented in
+[Shared request options](../../cli/request-options/).
+
+## Exit behavior
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Command completed according to its own contract; not proof of valid records. |
+| `1` | Common validation/runtime failure, a fetch with HTTP status 400+, or a crawl with recorded errors. |
+| `2` | argparse usage error, such as an unknown option or missing required argument. |
+
+There is no stable numeric code for each exception type. Unhandled failures can
+print a traceback. Process signals and `serve` have additional exit behavior;
+see the command's reference. All commands accept `-h` / `--help`.
+
+Environment overrides are listed in [Environment variables](../environment/).

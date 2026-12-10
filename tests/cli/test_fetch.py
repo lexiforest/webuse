@@ -6,9 +6,48 @@ from webuse.exceptions import LlmSelectionError
 
 
 class SelectionResponse:
+    status_code = 200
+
     def find(self, **kwargs):
         matches = self.find_all(**kwargs)
         return matches[0] if matches else None
+
+
+@pytest.mark.parametrize("status", [200, 302, 400, 404, 429, 500])
+@pytest.mark.parametrize("mode", ["raw", "meta", "json", "css", "structured"])
+def test_fetch_http_status_controls_exit_without_hiding_output(
+    monkeypatch, capsys, status, mode
+):
+    import json
+
+    from webuse import Response
+
+    body = b'{"value":"payload"}' if mode == "json" else b"<h1>payload</h1>"
+    response = Response(url="https://test/", status_code=status, content=body)
+    monkeypatch.setattr(fetch_cli, "request", lambda *args, **kwargs: response)
+    monkeypatch.setattr(
+        Response, "llm_extract", lambda *args, **kwargs: {"value": "payload"}
+    )
+    options = {
+        "raw": [],
+        "meta": ["--meta"],
+        "json": ["--json-output"],
+        "css": ["--css", "h1", "--first"],
+        "structured": ["--llm-extract", "value", "--schema", '{"type":"object"}'],
+    }
+
+    assert cli.main(["fetch", response.url, *options[mode]]) == (
+        1 if status >= 400 else 0
+    )
+    output = capsys.readouterr().out
+    if mode == "raw":
+        assert output == body.decode() + "\n"
+    elif mode == "meta":
+        assert json.loads(output)["status_code"] == status
+    elif mode == "css":
+        assert json.loads(output)["match"] == "payload"
+    else:
+        assert json.loads(output) == {"value": "payload"}
 
 
 @pytest.mark.parametrize("jsonl", [False, True])

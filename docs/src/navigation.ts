@@ -84,6 +84,7 @@ export const sections = [
     slug: "references/cli",
     items: [
       { label: "Overview", slug: "references/cli" },
+      { slug: "cli/request-options" },
       {
         label: "Commands",
         items: [
@@ -106,7 +107,13 @@ export const sections = [
       {
         label: "Crawler APIs",
         items: [
+          { slug: "references/http" },
+          { slug: "references/documents" },
+          { slug: "references/crawling" },
+          { slug: "references/models" },
+          { slug: "references/errors" },
           { slug: "references/config" },
+          { slug: "references/environment" },
           { slug: "references/pipelines" },
           { slug: "references/signals" },
           { slug: "references/agentic" },

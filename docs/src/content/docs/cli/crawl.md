@@ -50,3 +50,29 @@ after the execution. This persists scheduler state, not a full process checkpoin
 
 Set extraction/follow rules in spider config and request options in
 `request_defaults`. Use `fetch` for one-page inspection.
+
+## Arguments and options
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `directory` | `.` | Project containing registered spiders. |
+| `--spider NAME` | All registered spiders | Select one registry entry. |
+| `-a`, `--attribute KEY=VALUE` | None | Repeatable spider attributes; values remain strings. |
+| `-o`, `--output PATH` | None | Additional output selected by filename extension. |
+| `--max-requests N` | Spider configuration | Positive request budget shared across selected spiders. |
+| `--async` | Off | Use async execution for declarative spiders; Python classes keep their own execution style. |
+| `--state REDIS_URL` | SQLite defaults | Redis queue/seen backend. |
+| `--resume` | Off | Continue the latest SQLite checkpoint; incompatible with `--state`. |
+| `-h`, `--help` | — | Show usage and exit. |
+
+## Output and exit status
+
+The command does not emit a default record stream to stdout. Use `-o` or
+configured pipelines to save records. Logs follow the project's logging settings.
+User callbacks can separately print their own output.
+
+Exit 0 means no recorded crawl errors and, for agentic execution, a finished
+agent run. Recorded errors or an incomplete agent run produce exit 1; other
+uncaught configuration or runtime exceptions also fail. Validate record contents
+and coverage separately. Parser usage errors exit 2; see
+[CLI exit behavior](../../references/cli/#exit-behavior).

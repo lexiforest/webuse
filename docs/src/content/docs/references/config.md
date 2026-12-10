@@ -7,6 +7,9 @@ extraction, and item-processing settings. Use YAML for new project and spider
 configuration. See [Writing Code](../../user-guide/writing-code/) for a complete
 project walkthrough.
 
+For service paths, model environment overrides, and variables supplied to
+crawler processes, see [Environment variables](../environment/).
+
 ## Files and discovery
 
 | File | Scope | Loading |
