@@ -25,35 +25,38 @@ service scope and availability. Local use requires no Cloud account.
 Use [CLI Reference](./references/cli/) for commands and
 [API Reference](./references/) for configuration and crawler APIs.
 
-## User Guide
+## Build crawlers
 
-- [Installation](./user-guide/installation/)
-- [Build with Harness](./user-guide/harness/)
-- [Build with code](./user-guide/build-with-code/)
-- [Run existing code](./user-guide/existing-code/)
 - [Writing Code](./user-guide/writing-code/)
-- [Dashboard](./user-guide/dashboard/)
-- [Async Crawling](./user-guide/async/)
 - [Selection and Extraction](./user-guide/extraction/)
-- [Deployment](./user-guide/deployment/)
-- [Webuse Cloud](./user-guide/cloud/)
-- [Scrapy and Webuse](./user-guide/vs-scrapy/)
+- [Async Crawling](./user-guide/async/)
+- [Browser rendering](./advanced/browser/)
+- [Signing & CAPTCHAs](./advanced/request-hooks/)
+- [Agentic Spiders](./advanced/agentic/)
+
+## Examples
+
+[Browse examples](./examples/) by task: extract a listing, follow detail pages,
+render JavaScript, or run an existing crawler. For framework differences, see
+[Scrapy and Webuse](./user-guide/vs-scrapy/).
+
+## Run and maintain
+
+- [Dashboard](./user-guide/dashboard/)
+- [Settings](./user-guide/settings/)
+- [Webie](./user-guide/webie/)
+- [Crawl State](./advanced/state/)
 - [Frequently Asked Questions](./user-guide/faq/)
 
-## References
+## Deploy
 
-- [Harness](./references/harness/)
-- [Command Line](./references/cli/)
-- [Configuration Reference](./references/config/)
-- [Item Pipeline](./references/pipelines/)
-- [Signals](./references/signals/)
-- [Agentic Runtime](./references/agentic/)
+- [Self-managed deployment](./user-guide/deployment/)
+- [Webuse Cloud](./user-guide/cloud/)
 
-## Advanced Usage
+## Reference
 
-- [Agentic Spiders](./advanced/agentic/)
-- [Signing & CAPTCHAs](./advanced/request-hooks/)
-- [Crawl State](./advanced/state/)
+- [CLI Reference](./references/cli/)
+- [API Reference](./references/)
 
 ## Contributing
 
@@ -64,3 +67,4 @@ Use [CLI Reference](./references/cli/) for commands and
 - [Harness Internals](./advanced/harness-internals/)
 - [Monitoring Architecture](./advanced/monitoring/)
 - [Package Release](./advanced/package-release/)
+- [Vendor Catalog](./references/vendor-catalog/)

@@ -7,33 +7,49 @@ export const sections = [
     label: "Documentation",
     slug: "",
     items: [
-      { label: "Overview", slug: "" },
       {
-        label: "User Guide",
+        label: "Start here",
         items: [
+          { label: "Overview", slug: "" },
           { slug: "user-guide/installation" },
           { slug: "user-guide/harness" },
           { slug: "user-guide/build-with-code" },
           { slug: "user-guide/existing-code" },
+          { slug: "user-guide/vs-scrapy" },
+        ],
+      },
+      {
+        label: "Build crawlers",
+        items: [
+          { slug: "user-guide/writing-code" },
+          { slug: "user-guide/extraction" },
+          { slug: "user-guide/async" },
+          { slug: "advanced/browser" },
+          { slug: "advanced/request-hooks" },
+          { slug: "advanced/agentic" },
+        ],
+      },
+      {
+        label: "Examples",
+        items: [
+          { label: "Browse examples", slug: "examples" },
+        ],
+      },
+      {
+        label: "Run and maintain",
+        items: [
+          { slug: "user-guide/dashboard" },
           { slug: "user-guide/settings" },
           { slug: "user-guide/webie" },
-          { slug: "user-guide/writing-code" },
-          { slug: "user-guide/dashboard" },
-          { slug: "user-guide/async" },
-          { slug: "user-guide/extraction" },
-          { slug: "user-guide/deployment" },
-          { slug: "user-guide/cloud" },
-          { slug: "user-guide/vs-scrapy" },
+          { slug: "advanced/state" },
           { slug: "user-guide/faq" },
         ],
       },
       {
-        label: "Advanced Usage",
+        label: "Deploy",
         items: [
-          { slug: "advanced/agentic" },
-          { slug: "advanced/request-hooks" },
-          { slug: "advanced/browser" },
-          { slug: "advanced/state" },
+          { label: "Self-managed deployment", slug: "user-guide/deployment" },
+          { slug: "user-guide/cloud" },
         ],
       },
       {
