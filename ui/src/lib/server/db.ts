@@ -9,6 +9,7 @@ import { migrateExecutionState } from "./migrate-executions";
 import { migrateLogs } from "./migrate-logs";
 import { projectDirectory } from "./workspace";
 import { migrateSchema } from "./migrate-schema";
+import { migrateHomeThreads } from "./migrate-home-threads";
 
 export const databasePath = resolve(process.env.WEBUSE_DB_PATH || resolve(homedir(), ".webuse", "webuse.db"));
 mkdirSync(dirname(databasePath), { recursive: true });
@@ -106,8 +107,11 @@ sqlite.exec(`
     entries text NOT NULL
   );
 `);
-sqlite.prepare("INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('home-state', ?, ?)")
-  .run(JSON.stringify({ entries: [], thinkingLevel: "medium" }), Date.now());
+if (!sqlite.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'home_threads'").get()) {
+  sqlite.prepare("INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('home-state', ?, ?)")
+    .run(JSON.stringify({ entries: [], thinkingLevel: "medium" }), Date.now());
+}
+migrateHomeThreads(sqlite);
 
 // Migrate before workers or API readers start. During a development reload,
 // active writers must finish before their files can be replaced.

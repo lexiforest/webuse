@@ -59,8 +59,8 @@ export default function Executions() {
     <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 class="text-3xl font-bold text-sky-400">Executions</h1>
-          <p class="mt-1 text-sm text-gray-400">
+          <h1 class="text-3xl font-bold text-foreground">Executions</h1>
+          <p class="mt-1 text-sm text-muted-foreground">
             {projectId()
               ? `Execution queue and history for project #${projectId()}`
               : "Execution queue and history"}
@@ -68,10 +68,10 @@ export default function Executions() {
         </div>
       </div>
 
-      <section class="rounded-lg border border-gray-700 bg-gray-900 p-4">
+      <section class="rounded-lg border border-border bg-background p-4">
         <Show when={error()}>
           {message => (
-            <div class="mb-4 rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            <div class="mb-4 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {message()}
             </div>
           )}
@@ -87,7 +87,7 @@ export default function Executions() {
           renderRow={execution => (
             <tr>
               <td><span class="inline-flex items-center gap-2">#{execution.id}<ValidationBadge metadata={execution.metadata} /></span></td>
-              <td class="font-medium text-white">{execution.project}</td>
+              <td class="font-medium text-foreground">{execution.project}</td>
               <td>{execution.status}</td>
               <td>{execution.startedAt}</td>
               <td>{execution.duration}</td>

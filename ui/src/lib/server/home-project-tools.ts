@@ -3,7 +3,7 @@ import { Type } from "typebox";
 import { Check } from "typebox/value";
 import type { ThinkingLevel } from "../thinking";
 import { projectNameError } from "../project-name";
-import { sqlite } from "./db";
+import { appendHomeMessage, defaultHomeThreadId } from "./home-threads";
 import { store } from "./store";
 import { recordTelemetry } from "./telemetry";
 
@@ -12,7 +12,7 @@ const schema = Type.Object({
   prompt: Type.String({ minLength: 1, maxLength: 32_000 }),
 }, { additionalProperties: false });
 
-export function createHomeProjectTools(requestMessageId: number, thinkingLevel: ThinkingLevel) {
+export function createHomeProjectTools(requestMessageId: number, thinkingLevel: ThinkingLevel, threadId = defaultHomeThreadId) {
   let created: { projectId: number; sessionId: number; href: string } | undefined;
   return [defineTool({
     name: "create_project", label: "Create project",
@@ -28,8 +28,7 @@ export function createHomeProjectTools(requestMessageId: number, thinkingLevel: 
         const session = store.getOrCreateSession(project.id)!;
         created = { projectId: project.id, sessionId: session.id, href: `/projects/${project.id}/threads/${session.id}` };
         // Persist the handoff before the model continues, including if it fails or is stopped.
-        sqlite.prepare("INSERT INTO home_messages (role, content, metadata, created_at) VALUES ('assistant', ?, ?, ?)")
-          .run(`Created the project. [Continue in its conversation](${created.href}).`, JSON.stringify({ projectCreated: { requestMessageId, projectId: project.id, sessionId: session.id } }), Date.now());
+        appendHomeMessage(threadId, "assistant", `Created **${project.name.replace(/[\\*_\[\]`]/g, "\\$&")}**. [Continue in its project conversation](${created.href}).`, { projectCreated: { requestMessageId, projectId: project.id, sessionId: session.id } });
         recordTelemetry("project_created", { workflow: "harness" });
       }
       return { content: [{ type: "text", text: JSON.stringify(created) }], details: {} };

@@ -3,6 +3,7 @@ import { readGlobalConfig, updateGlobalConfig, monitorConfigValues } from "./glo
 import { createHash } from "node:crypto";
 import { sqlite, transaction } from "./db";
 import { parseDiagnostics } from "./diagnostics";
+import { appendHomeMessage, defaultHomeThreadId } from "./home-threads";
 
 export const monitorDefaults = { enabled: true, pollSeconds: 60, debounceSeconds: 20, staleMinutes: 30, timeoutSeconds: 90, maxToolCalls: 6, maxTokens: 24_000 };
 export type MonitorConfig = typeof monitorDefaults;
@@ -199,8 +200,7 @@ export function finishMonitorCheck(check: MonitorCheck, report: MonitorReport, n
     }
     if (notifications.length) {
       const content = notifications.map(finding => `${finding.resolved ? "Recovered: " : ""}${finding.message}\n\n[Project](/projects/${row.project_id})${finding.executionId ? ` · [Execution #${finding.executionId}](/executions/${finding.executionId}/logs)` : ""}`).join("\n\n---\n\n");
-      sqlite.prepare("INSERT INTO home_messages(role, content, metadata, created_at) VALUES ('assistant', ?, ?, ?)")
-        .run(content, JSON.stringify({ monitor: true, projectId: row.project_id }), now);
+      appendHomeMessage(defaultHomeThreadId, "assistant", content, { monitor: true, projectId: row.project_id });
     }
     sqlite.prepare("UPDATE project_monitoring SET inspected = ?, running = 0, failures = 0, retry_at = 0, last_error = NULL, last_checked = ?, notes = ?, findings = ? WHERE project_id = ?")
       .run(check.evidence.fingerprint, now, report.notes, JSON.stringify([...findings.values()].slice(-20)), row.project_id);

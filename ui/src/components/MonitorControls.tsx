@@ -35,14 +35,14 @@ export default function MonitorControls() {
   }
   const action = (value: Record<string, unknown>) => void update("POST", { projectId: Number(projectId()), ...value });
   onMount(() => { void refresh(); const timer = setInterval(() => void refresh(), 5000); onCleanup(() => { clearInterval(timer); controller.abort(); }); });
-  return <section aria-labelledby="webie-monitoring" class="mb-4 rounded-lg border border-gray-700 p-4 text-sm text-gray-300">
-    <h2 id="webie-monitoring" class="font-semibold text-white">Webie monitoring</h2>
+  return <section aria-labelledby="webie-monitoring" class="mb-4 rounded-lg border border-border p-4 text-sm text-foreground">
+    <h2 id="webie-monitoring" class="font-semibold text-foreground">Webie monitoring</h2>
     <p class="mt-2" role="status">{status() ? status()!.config.enabled ? status()!.projects.some(project => project.running) ? "Checking" : "On" : "Paused" : "Loading…"}</p>
     <Show when={status()}>{data => <div class="mt-3 space-y-3">
-      <p class="text-xs text-gray-400">Webie checks changed runs and schedules, and posts useful advice in Webie. Checks use your configured model. Monitoring settings apply immediately.</p>
+      <p class="text-xs text-muted-foreground">Webie checks changed runs and schedules, and posts useful advice in Webie. Checks use your configured model. Monitoring settings apply immediately.</p>
       <div class="flex flex-wrap items-center gap-2">
         <Button variant="secondary" disabled={busy()} onClick={() => void update("PATCH", { enabled: !data().config.enabled })}>{data().config.enabled ? "Pause monitoring" : "Resume monitoring"}</Button>
-        <select aria-label="Project to monitor" class="min-w-0 rounded border border-gray-600 bg-gray-900 px-2 py-1 text-xs" value={projectId()} onChange={event => setProjectId(event.currentTarget.value)}>
+        <select aria-label="Project to monitor" class="min-w-0 rounded border border-input bg-background px-2 py-1 text-xs" value={projectId()} onChange={event => setProjectId(event.currentTarget.value)}>
           <option value="">Choose a project</option><For each={data().projects}>{project => <option value={project.id}>{project.name}</option>}</For>
         </select>
         <Button variant="primary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "now" })}>Check now</Button>
@@ -50,7 +50,7 @@ export default function MonitorControls() {
       </div>
       <Show when={selected()}>{project => <div class="space-y-1 text-xs">
         <p>{project().running ? "Investigating…" : project().due_at !== null ? "Check queued" : project().last_checked ? `Last checked ${new Date(project().last_checked!).toLocaleString()}` : "No completed check yet"}</p>
-        <Show when={project().last_error}><p class="text-amber-300">{project().last_error} {project().retry_at ? `Next attempt after ${new Date(project().retry_at!).toLocaleTimeString()}.` : ""}</p></Show>
+        <Show when={project().last_error}><p class="text-warning">{project().last_error} {project().retry_at ? `Next attempt after ${new Date(project().retry_at!).toLocaleTimeString()}.` : ""}</p></Show>
         <Show when={project().follow_up_at}><p>{project().follow_up_after !== null ? "Follow-up after the next new run finishes, or by " : "Follow-up at "}{new Date(project().follow_up_at!).toLocaleString()}. <Button variant="secondary" disabled={busy()} onClick={() => action({ action: "cancel_follow_up" })}>Cancel follow-up</Button></p></Show>
       </div>}</Show>
       <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -59,9 +59,9 @@ export default function MonitorControls() {
           { key: "staleMinutes", label: "Inactivity threshold (minutes)", min: 1, max: 1440 },
           { key: "timeoutSeconds", label: "Check time limit (seconds)", min: 10, max: 300 },
           { key: "maxTokens", label: "Check token budget", min: 4096, max: 200000 },
-        ] as const}>{field => <label class="text-xs">{field.label}<input class="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-2 py-1" type="number" min={field.min} max={field.max} step="1" disabled={busy()} value={data().config[field.key]} onChange={event => void update("PATCH", { [field.key]: Number(event.currentTarget.value) })} /></label>}</For>
+        ] as const}>{field => <label class="text-xs">{field.label}<input class="mt-1 w-full rounded border border-input bg-background px-2 py-1" type="number" min={field.min} max={field.max} step="1" disabled={busy()} value={data().config[field.key]} onChange={event => void update("PATCH", { [field.key]: Number(event.currentTarget.value) })} /></label>}</For>
       </div>
     </div>}</Show>
-    <Show when={error()}><p role="alert" class="mt-2 text-xs text-amber-300">{error()}</p></Show>
+    <Show when={error()}><p role="alert" class="mt-2 text-xs text-warning">{error()}</p></Show>
   </section>;
 }

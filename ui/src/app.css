@@ -1,40 +1,9 @@
 @import "tailwindcss";
+@import "./theme.css";
 /* Include application classes when installed under node_modules. */
 @source "./";
 
-/* SolidUI / shadcn semantic colors, using Webuse's dark palette. */
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--foreground);
-  --color-popover: var(--card);
-  --color-popover-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: #fff;
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--foreground);
-  --color-muted: var(--card);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--secondary);
-  --color-accent-foreground: var(--foreground);
-  --color-destructive: #dc2626;
-  --color-destructive-foreground: #fff;
-  --color-success: #059669;
-  --color-border: var(--border);
-  --color-input: var(--border);
-  --color-ring: #0ea5e9;
-}
-
 :root {
-  color-scheme: dark;
-  --background: #111827;
-  --foreground: #f9fafb;
-  --card: #1f2937;
-  --primary: #0284c7;
-  --secondary: #374151;
-  --muted-foreground: #9ca3af;
-  --border: #374151;
   background: var(--background);
   color: var(--foreground);
   font-family:
@@ -48,7 +17,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: #111827;
+  background: var(--background);
 }
 
 button,
@@ -72,16 +41,16 @@ textarea {
 }
 
 .data-table th {
-  border-bottom: 1px solid #374151;
-  color: #9ca3af;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
   font-weight: 500;
   padding: 0.75rem;
   text-align: left;
 }
 
 .data-table td {
-  border-bottom: 1px solid #1f2937;
-  color: #d1d5db;
+  border-bottom: 1px solid var(--card);
+  color: var(--foreground);
   padding: 0.75rem;
   vertical-align: top;
 }
@@ -96,9 +65,9 @@ textarea {
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  border: 1px solid #374151;
+  border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: #111827;
+  background: var(--background);
 }
 
 .project-file-editor {
@@ -119,9 +88,9 @@ textarea {
   min-width: 0;
   margin-right: 1rem;
   overflow: auto;
-  border: 1px solid #374151;
+  border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: #111827;
+  background: var(--background);
   padding: 0.5rem;
 }
 
@@ -140,7 +109,7 @@ textarea {
 
 .project-tree-folder-content {
   margin-left: 0.875rem;
-  border-left: 1px solid #1f2937;
+  border-left: 1px solid var(--card);
   padding-left: 0.375rem;
 }
 
@@ -153,7 +122,7 @@ textarea {
   border: 0;
   border-radius: 0.25rem;
   background: transparent;
-  color: #d1d5db;
+  color: var(--foreground);
   cursor: pointer;
   font-size: 0.8125rem;
   text-overflow: ellipsis;
@@ -192,21 +161,21 @@ textarea {
 
 .project-tree-folder-trigger:hover,
 .project-tree-file:hover {
-  background: #1f2937;
+  background: var(--card);
 }
 
 .project-tree-file-active {
-  background: #0369a1;
-  color: #fff;
+  background: var(--selection);
+  color: var(--foreground);
 }
 
 .project-tree-file-active:hover {
-  background: #0284c7;
+  background: var(--secondary);
 }
 
 .highlighted-editor:focus-within {
-  border-color: #0ea5e9;
-  box-shadow: 0 0 0 2px rgb(14 165 233 / 0.18);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--focus-shadow);
 }
 
 .highlighted-editor textarea,
@@ -236,10 +205,10 @@ textarea {
   z-index: 2;
   width: var(--editor-gutter-width);
   overflow: hidden;
-  border-right: 1px solid #1f2937;
-  background: #0f172a;
+  border-right: 1px solid var(--card);
+  background: var(--sidebar);
   padding: 0.75rem 0.625rem 0.75rem 0.25rem;
-  color: #64748b;
+  color: var(--muted-foreground);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: 0.8125rem;
   line-height: 1.55;
@@ -280,7 +249,7 @@ textarea {
   resize: none;
   background: transparent;
   color: transparent;
-  caret-color: #f9fafb;
+  caret-color: var(--foreground);
   overflow: auto;
   outline: none;
   overflow-wrap: normal;
@@ -289,7 +258,7 @@ textarea {
 }
 
 .highlighted-editor textarea::selection {
-  background: rgb(14 165 233 / 0.32);
+  background: var(--selection);
 }
 
 .project-code-pane {
@@ -311,14 +280,14 @@ textarea {
   left: 50%;
   width: 1px;
   transform: translateX(-50%);
-  background: #374151;
+  background: var(--border);
   content: "";
 }
 
 .project-harness-resizer:hover::before,
 .project-harness-resizer-active::before {
   width: 2px;
-  background: #0ea5e9;
+  background: var(--primary);
 }
 
 .project-harness {
@@ -327,9 +296,9 @@ textarea {
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #374151;
+  border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: #111827;
+  background: var(--background);
 }
 
 .project-visual {
@@ -347,10 +316,10 @@ textarea {
   flex: 1;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #d1d9e0;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #f6f8fa;
-  color: #1f2328;
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .project-visual-heading {
@@ -370,7 +339,7 @@ textarea {
 
 .project-visual-heading p {
   margin: 4px 0 0;
-  color: #59636e;
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 
@@ -390,7 +359,7 @@ textarea {
 }
 
 .project-visual-viewport:focus-visible {
-  outline: 2px solid #0969da;
+  outline: 2px solid var(--primary);
   outline-offset: -3px;
 }
 
@@ -407,8 +376,8 @@ textarea {
 }
 
 .project-visual-mermaid .node rect {
-  fill: #fff !important;
-  stroke: #d1d9e0 !important;
+  fill: var(--card) !important;
+  stroke: var(--border) !important;
   stroke-width: 1.5px !important;
 }
 
@@ -417,8 +386,8 @@ textarea {
 }
 
 .project-visual-mermaid .workflow-port {
-  fill: #59636e !important;
-  stroke: #fff !important;
+  fill: var(--muted-foreground) !important;
+  stroke: var(--card) !important;
   stroke-width: 2px !important;
 }
 
@@ -443,9 +412,9 @@ textarea {
   flex: none;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid #818b98;
+  border: 1.5px solid var(--input);
   border-radius: 50%;
-  color: #59636e;
+  color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;
 }
@@ -466,7 +435,7 @@ textarea {
 }
 
 .workflow-node-title {
-  color: #1f2328;
+  color: var(--foreground);
   font-size: 14px;
   font-weight: 600;
 }
@@ -474,7 +443,7 @@ textarea {
 .workflow-node-detail,
 .workflow-node-items,
 .project-visual-mermaid .edgeLabel {
-  color: #59636e !important;
+  color: var(--muted-foreground) !important;
   font-size: 12px;
 }
 
@@ -497,7 +466,7 @@ textarea {
 
 .project-visual-controls output {
   min-width: 42px;
-  color: #59636e;
+  color: var(--muted-foreground);
   font-size: 12px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -506,12 +475,12 @@ textarea {
 .project-visual-loading,
 .project-visual-error {
   padding: 0.75rem;
-  color: #59636e;
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
 }
 
 .project-visual-error {
-  color: #cf222e;
+  color: var(--destructive);
 }
 
 .project-harness-messages {
@@ -536,25 +505,25 @@ textarea {
 .project-llm-message-user {
   align-self: flex-end;
   max-width: 92%;
-  background: #0369a1;
-  color: #fff;
+  background: var(--selection);
+  color: var(--foreground);
 }
 
 .project-llm-message-assistant {
   align-self: flex-start;
   max-width: 92%;
-  background: #1f2937;
-  color: #e5e7eb;
+  background: var(--card);
+  color: var(--foreground);
 }
 
 .project-llm-input {
   width: 100%;
   min-width: 0;
   resize: vertical;
-  border: 1px solid #374151;
+  border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: #0f172a;
-  color: #f9fafb;
+  background: var(--sidebar);
+  color: var(--foreground);
   padding: 0.625rem 0.75rem;
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -562,8 +531,8 @@ textarea {
 }
 
 .project-llm-input:focus {
-  border-color: #0ea5e9;
-  box-shadow: 0 0 0 2px rgb(14 165 233 / 0.18);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--focus-shadow);
 }
 
 .llm-messages {
@@ -610,12 +579,12 @@ textarea {
   display: grid;
   min-height: 8rem;
   align-content: center;
-  color: #6b7280;
+  color: var(--muted-foreground);
 }
 
 .llm-empty h2 {
   margin: 0;
-  color: #9ca3af;
+  color: var(--muted-foreground);
   font-size: 0.95rem;
   font-weight: 650;
 }
@@ -626,13 +595,21 @@ textarea {
   line-height: 1.45;
 }
 
+.home-chat {
+  background: var(--webie-background);
+}
+
+.home-history > summary::-webkit-details-marker {
+  display: none;
+}
+
 .home-chat .llm-empty {
   flex: 1;
   text-align: center;
 }
 
 .home-chat .llm-empty h2 {
-  color: #e5e7eb;
+  color: var(--foreground);
   font-size: 1.5rem;
 }
 
@@ -648,20 +625,20 @@ textarea {
 
 .llm-message.user {
   align-self: flex-end;
-  background: #0369a1;
-  color: #fff;
+  background: var(--selection);
+  color: var(--foreground);
 }
 
 .llm-message.assistant {
   align-self: flex-start;
-  background: #1f2937;
-  color: #e5e7eb;
+  background: var(--card);
+  color: var(--foreground);
 }
 
 .llm-message.pending {
   width: 100%;
   flex-shrink: 0;
-  color: #9ca3af;
+  color: var(--muted-foreground);
 }
 
 .llm-thinking-content {
@@ -682,7 +659,7 @@ textarea {
   width: 0.375rem;
   height: 0.375rem;
   border-radius: 999px;
-  background: #9ca3af;
+  background: var(--muted-foreground);
   animation: llm-thinking-dot 1s infinite ease-in-out;
 }
 
@@ -710,14 +687,14 @@ textarea {
 
 .llm-message-role {
   margin-bottom: 0.25rem;
-  color: #9ca3af;
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .llm-message.user .llm-message-role {
-  color: rgb(255 255 255 / 0.72);
+  color: var(--muted-foreground);
 }
 
 .llm-message-body {
@@ -774,14 +751,14 @@ textarea {
 }
 
 .llm-message-body a {
-  color: #7dd3fc;
+  color: var(--primary-hover);
   text-decoration: underline;
 }
 
 .llm-message-body code {
   border-radius: 0.25rem;
-  background: rgb(15 23 42 / 0.9);
-  color: #d1fae5;
+  background: var(--secondary);
+  color: var(--foreground);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: 0.88em;
   padding: 0.0625rem 0.3125rem;
@@ -790,8 +767,8 @@ textarea {
 .llm-message-body pre {
   overflow-x: auto;
   border-radius: 0.375rem;
-  background: #0f172a;
-  color: #e5e7eb;
+  background: var(--sidebar);
+  color: var(--foreground);
   margin: 0.375rem 0 0.5rem;
   padding: 0.625rem 0.75rem;
 }
@@ -805,8 +782,8 @@ textarea {
 
 .llm-message-body blockquote {
   margin: 0.375rem 0 0.5rem;
-  border-left: 3px solid #374151;
-  color: #cbd5e1;
+  border-left: 3px solid var(--border);
+  color: var(--foreground);
   padding: 0.125rem 0.625rem;
 }
 
@@ -839,28 +816,28 @@ textarea {
 
 .llm-column-resizer:hover,
 .llm-column-resizer:focus-visible {
-  background: rgb(56 189 248 / 0.5);
-  outline: 1px solid #38bdf8;
+  background: var(--selection);
+  outline: 1px solid var(--primary);
 }
 
 .llm-message-body th,
 .llm-message-body td {
-  border: 1px solid #374151;
+  border: 1px solid var(--border);
   padding: 0.25rem 0.5rem;
   text-align: left;
 }
 
 .llm-message-body hr {
   border: 0;
-  border-top: 1px solid #374151;
+  border-top: 1px solid var(--border);
   margin: 0.625rem 0;
 }
 
 .llm-message-meta {
   margin-top: 0.5rem;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
+  border-top: 1px solid var(--border);
   padding-top: 0.5rem;
-  color: #93c5fd;
+  color: var(--muted-foreground);
   font-size: 0.75rem;
 }
 
@@ -881,7 +858,7 @@ textarea {
 .llm-tool-activity code {
   display: block;
   margin-top: 0.125rem;
-  color: #9ca3af;
+  color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
 
@@ -891,9 +868,9 @@ textarea {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
-  border: 1px solid #475569;
+  border: 1px solid var(--input);
   border-radius: 1rem;
-  background: #0f172a;
+  background: var(--background);
   padding: 0.5rem 0.75rem;
 }
 
@@ -905,7 +882,7 @@ textarea {
   display: block;
   border: 0;
   background: transparent;
-  color: #f9fafb;
+  color: var(--foreground);
   padding: 0.25rem;
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -925,8 +902,8 @@ textarea {
 .llm-composer:focus-within {
   grid-template-columns: minmax(0, 1fr);
   padding: 0.75rem;
-  border-color: #0ea5e9;
-  box-shadow: 0 0 0 2px rgb(14 165 233 / 0.18);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--focus-shadow);
 }
 
 .llm-composer:focus-within textarea {
@@ -952,7 +929,7 @@ textarea {
 
 .llm-composer-hint {
   display: none;
-  color: #94a3b8;
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
 }
 
@@ -963,14 +940,14 @@ textarea {
 .llm-send-button {
   min-height: 2.5rem;
   border-radius: 999px;
-  background: #38bdf8;
-  color: #082f49;
+  background: var(--primary);
+  color: var(--primary-foreground);
   padding-inline: 1rem;
   font-weight: 700;
 }
 
 .llm-send-button:hover:not(:disabled) {
-  background: #7dd3fc;
+  background: var(--primary-hover);
 }
 
 .projects-create-action {
@@ -1011,7 +988,7 @@ textarea {
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  color: #d1d5db;
+  color: var(--foreground);
   pointer-events: none;
 }
 
@@ -1027,42 +1004,42 @@ textarea {
 .syntax-highlight .hljs-selector-tag,
 .syntax-highlight .hljs-selector-class,
 .syntax-highlight .hljs-attribute {
-  color: #7dd3fc;
+  color: var(--primary-hover);
 }
 
 .syntax-highlight .hljs-string,
 .syntax-highlight .hljs-bullet,
 .syntax-highlight .hljs-code {
-  color: #86efac;
+  color: var(--success);
 }
 
 .syntax-highlight .hljs-number,
 .syntax-highlight .hljs-literal {
-  color: #fbbf24;
+  color: var(--warning);
 }
 
 .syntax-highlight .hljs-keyword,
 .syntax-highlight .hljs-type {
-  color: #c4b5fd;
+  color: var(--info);
 }
 
 .syntax-highlight .hljs-comment,
 .syntax-highlight .hljs-quote {
-  color: #94a3b8;
+  color: var(--muted-foreground);
 }
 
 .syntax-highlight .hljs-meta,
 .syntax-highlight .hljs-link,
 .syntax-highlight .hljs-symbol {
-  color: #f472b6;
+  color: var(--syntax-symbol);
 }
 
 .syntax-highlight .hljs-addition {
-  color: #86efac;
+  color: var(--success);
 }
 
 .syntax-highlight .hljs-deletion {
-  color: #fca5a5;
+  color: var(--destructive);
 }
 
 .rule-grid {
@@ -1070,9 +1047,9 @@ textarea {
   grid-template-columns: minmax(90px, 0.5fr) minmax(180px, 1.3fr) minmax(80px, 0.5fr);
   gap: 0.75rem;
   align-items: end;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: #fff;
+  background: var(--card);
   padding: 0.75rem;
 }
 
@@ -1082,8 +1059,8 @@ textarea {
   overflow: auto;
   white-space: pre;
   border-radius: 0.375rem;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--sidebar);
+  color: var(--foreground);
   padding: 1rem;
   font-size: 0.8125rem;
   line-height: 1.55;
@@ -1101,8 +1078,8 @@ textarea {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-radius: 0.25rem;
-  background: #0f172a;
-  color: #d1d5db;
+  background: var(--sidebar);
+  color: var(--foreground);
   padding: 0.375rem 0.5rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: 0.6875rem;
@@ -1110,27 +1087,27 @@ textarea {
 }
 
 .json-key {
-  color: #7dd3fc;
+  color: var(--primary-hover);
 }
 
 .json-string {
-  color: #86efac;
+  color: var(--success);
 }
 
 .json-number {
-  color: #fbbf24;
+  color: var(--warning);
 }
 
 .json-boolean {
-  color: #c4b5fd;
+  color: var(--info);
 }
 
 .json-null {
-  color: #94a3b8;
+  color: var(--muted-foreground);
 }
 
 .json-punctuation {
-  color: #64748b;
+  color: var(--muted-foreground);
 }
 
 @media (max-width: 820px) {
@@ -1148,10 +1125,10 @@ textarea {
   max-height: 240px;
   overflow-y: auto;
   padding: 4px;
-  border: 1px solid #374151;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #111827;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+  background: var(--background);
+  box-shadow: 0 8px 24px var(--overlay-shadow);
 }
 
 .llm-file-picker button {
@@ -1162,11 +1139,11 @@ textarea {
   text-align: left;
   overflow-wrap: anywhere;
   font-size: 12px;
-  color: #d1d5db;
+  color: var(--foreground);
 }
 
 .llm-file-picker button:hover,
 .llm-file-picker button[aria-selected="true"] {
-  background: #1e3a5f;
-  color: #fff;
+  background: var(--selection);
+  color: var(--foreground);
 }

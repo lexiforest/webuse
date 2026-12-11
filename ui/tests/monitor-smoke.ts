@@ -145,10 +145,10 @@ try {
     } }), { headers: { "content-type": "text/event-stream" } });
   };
   requestMonitorCheck(id); const real = claimMonitorCheck()!;
-  const interactiveState = (sqlite.prepare("SELECT json_extract(value, '$.entries') AS entries FROM settings WHERE key = 'home-state'").get() as { entries: string }).entries;
+  const interactiveState = (sqlite.prepare("SELECT json_extract(state, '$.entries') AS entries FROM home_threads WHERE id = 1").get() as { entries: string }).entries;
   assert.deepEqual(await investigateMonitor(real, monitorConfig(), new AbortController().signal), silent);
   assert.equal(calls, 2); finishMonitorCheck(real, silent);
-  assert.equal((sqlite.prepare("SELECT json_extract(value, '$.entries') AS entries FROM settings WHERE key = 'home-state'").get() as { entries: string }).entries, interactiveState);
+  assert.equal((sqlite.prepare("SELECT json_extract(state, '$.entries') AS entries FROM home_threads WHERE id = 1").get() as { entries: string }).entries, interactiveState);
   mode = "loop"; calls = 0;
   await assert.rejects(() => investigateMonitor(real, { ...monitorConfig(), maxToolCalls: 1 }, new AbortController().signal));
   assert.ok(calls <= 2, "A tool loop is bounded");

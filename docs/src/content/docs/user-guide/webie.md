@@ -21,6 +21,19 @@ Check books after its next run, or in two hours if it has not finished.
 Cancel the follow-up for books.
 ```
 
+## Workspace conversations
+
+The homepage is labeled **Webie · Workspace** and uses a subtly different gray background.
+Project conversations show the project path in the menu bar. Use the theme switch beside the model indicator to choose
+light or dark mode; your browser remembers the choice.
+Use **New conversation** for fresh context and **History** to return to an earlier
+Webie conversation. Each keeps its own messages and thinking level; switching
+does not stop a response, and **Stop** affects only the selected conversation.
+Webie handles queued requests one at a time across its conversations.
+
+Existing history is preserved in the original **Webie** conversation, which also
+continues to receive background monitoring updates. Find it in **History**.
+
 ## Create a project in chat
 
 Describe a new crawler in the home conversation:

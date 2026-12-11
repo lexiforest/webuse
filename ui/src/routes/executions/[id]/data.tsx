@@ -110,20 +110,20 @@ export default function Data() {
       emptySelectionText="Select an execution to view data."
       onSelectExecution={execution => navigate(`/executions/${execution.id}/data`)}
     >
-      <section class="mb-6 rounded-xl border border-gray-800 p-4">
+      <section class="mb-6 rounded-xl border border-border p-4">
         <h3 class="mb-2 font-semibold">Files</h3>
-        <p class="mb-3 text-xs text-gray-400">Original files in data/{selectedExecutionId()}/. Downloads stream directly from disk.</p>
-        <Show when={growing()}><p class="mb-2 text-xs text-amber-300">This execution is running. Files may still grow; downloads include bytes present when the download starts.</p></Show>
-        <Show when={fileError()}><p role="alert" class="text-sm text-amber-300">{fileError()} <Button variant="secondary" onClick={() => void loadFiles()}>Retry</Button></p></Show>
-        <For each={files()} fallback={<p class="text-sm text-gray-500">No output files in this execution directory.</p>}>{file => <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-800 py-2 text-sm"><a class="break-all text-sky-400 hover:underline" href={`/api/data-files?execution_id=${encodeURIComponent(selectedExecutionId())}&path=${encodeURIComponent(file.path)}`} download={file.path.split("/").at(-1)}>{file.path}</a><span class="text-xs text-gray-400">{file.size.toLocaleString()} bytes · {new Date(file.modifiedAt).toLocaleString()}</span></div>}</For>
-        <Show when={truncated()}><p class="text-xs text-amber-300">File listing limited to 1,000 files, 10,000 entries and 16 directory levels.</p></Show>
+        <p class="mb-3 text-xs text-muted-foreground">Original files in data/{selectedExecutionId()}/. Downloads stream directly from disk.</p>
+        <Show when={growing()}><p class="mb-2 text-xs text-warning">This execution is running. Files may still grow; downloads include bytes present when the download starts.</p></Show>
+        <Show when={fileError()}><p role="alert" class="text-sm text-warning">{fileError()} <Button variant="secondary" onClick={() => void loadFiles()}>Retry</Button></p></Show>
+        <For each={files()} fallback={<p class="text-sm text-muted-foreground">No output files in this execution directory.</p>}>{file => <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm"><a class="break-all text-primary hover:underline" href={`/api/data-files?execution_id=${encodeURIComponent(selectedExecutionId())}&path=${encodeURIComponent(file.path)}`} download={file.path.split("/").at(-1)}>{file.path}</a><span class="text-xs text-muted-foreground">{file.size.toLocaleString()} bytes · {new Date(file.modifiedAt).toLocaleString()}</span></div>}</For>
+        <Show when={truncated()}><p class="text-xs text-warning">File listing limited to 1,000 files, 10,000 entries and 16 directory levels.</p></Show>
       </section>
-      <h3 class="mb-2 font-semibold">Preview</h3><p class="mb-3 text-xs text-gray-400">At most 100 samples / 1 MiB per execution. A preview is not a complete or representative dataset.</p>
-      <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-red-300">{message()} <Button variant="secondary" onClick={() => void list.reload()}>Retry</Button></p>}</Show>
+      <h3 class="mb-2 font-semibold">Preview</h3><p class="mb-3 text-xs text-muted-foreground">At most 100 samples / 1 MiB per execution. A preview is not a complete or representative dataset.</p>
+      <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-destructive">{message()} <Button variant="secondary" onClick={() => void list.reload()}>Retry</Button></p>}</Show>
       <div class="grid min-w-0 gap-3" aria-busy={list.loading()}>
-        <For each={list.items()} fallback={<div class="text-sm text-gray-500">No preview provided. Output files may still be available.</div>}>
+        <For each={list.items()} fallback={<div class="text-sm text-muted-foreground">No preview provided. Output files may still be available.</div>}>
           {item => (
-            <article class="min-w-0 overflow-hidden rounded-lg border border-gray-700 bg-gray-900 p-2">
+            <article class="min-w-0 overflow-hidden rounded-lg border border-border bg-background p-2">
               <div class="mb-1.5 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
                 <span>{item.spider || "Sample"}</span>
               </div>

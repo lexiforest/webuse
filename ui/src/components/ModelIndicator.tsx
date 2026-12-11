@@ -50,8 +50,8 @@ export default function ModelIndicator() {
   const { status, loading } = useContext(ModelStatusContext)!;
   return (
     <Button as={A} variant="secondary" href="/settings#model" aria-label="Configure model" title={status()?.message || "Configure model access"}
-      class="max-w-full bg-gray-900 hover:bg-gray-800">
-      <span aria-hidden="true" class={`h-2 w-2 shrink-0 rounded-full ${status()?.connected ? status()?.limits?.contextWindow ? "bg-emerald-400" : "bg-amber-400" : "bg-gray-500"}`} />
+      class="max-w-full bg-background hover:bg-card">
+      <span aria-hidden="true" class={`h-2 w-2 shrink-0 rounded-full ${status()?.connected ? status()?.limits?.contextWindow ? "bg-success" : "bg-warning" : "bg-muted-foreground"}`} />
       <span class="truncate" aria-live="polite">
         {loading() ? "Checking models…" : status()?.connected ? status()!.model : `Disconnected${status()?.model ? ` · ${status()!.model}` : ""}`}
       </span>

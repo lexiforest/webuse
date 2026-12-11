@@ -1,0 +1,78 @@
+/* Central palette: edit these tokens to adjust the entire UI, including charts
+   and code highlighting. Light is the default; the saved mode overrides it. */
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #262626;
+  --card: #fafafa;
+  --sidebar: #fafafa;
+  --webie-background: #f3f3f3;
+  --primary: #404040;
+  --primary-hover: #262626;
+  --primary-foreground: #ffffff;
+  --secondary: #eaeaea;
+  --muted-foreground: #616161;
+  --border: #dedede;
+  --input: #a3a3a3;
+  --selection: #e5e5e5;
+  --destructive: #b42335;
+  --destructive-foreground: #ffffff;
+  --success: #187344;
+  --warning: #875300;
+  --info: #7050a0;
+  --syntax-symbol: #a13273;
+  --focus-shadow: rgb(0 0 0 / 0.12);
+  --overlay-shadow: rgb(0 0 0 / 0.12);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #191919;
+  --foreground: #eeeeee;
+  --card: #242424;
+  --sidebar: #141414;
+  --webie-background: #222222;
+  --primary: #d4d4d4;
+  --primary-hover: #eeeeee;
+  --primary-foreground: #191919;
+  --secondary: #333333;
+  --muted-foreground: #adadad;
+  --border: #414141;
+  --input: #737373;
+  --selection: #383838;
+  --destructive: #fda4af;
+  --destructive-foreground: #191919;
+  --success: #6ee7a0;
+  --warning: #f2c46d;
+  --info: #c4b5fd;
+  --syntax-symbol: #f0a5cf;
+  --focus-shadow: rgb(255 255 255 / 0.16);
+  --overlay-shadow: rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--card);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+}

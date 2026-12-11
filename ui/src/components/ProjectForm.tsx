@@ -776,7 +776,7 @@ export default function ProjectForm(props: ProjectFormProps) {
         onSubmit={() => void sendHarnessMessage()}
       />
       <Show when={harnessError()}>
-        <div class="mt-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+        <div class="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
           {harnessError()}
         </div>
       </Show>
@@ -818,7 +818,7 @@ export default function ProjectForm(props: ProjectFormProps) {
       >
         <FiFile size={14} stroke-width={2} aria-hidden="true" />
         <span>{node.name}</span>
-        <Show when={!omitted().includes(node.path)} fallback={<span class="ml-auto text-xs text-gray-500">Read-only</span>}>
+        <Show when={!omitted().includes(node.path)} fallback={<span class="ml-auto text-xs text-muted-foreground">Read-only</span>}>
           <Button variant="secondary"
             aria-label={`Rename ${node.path}`}
             class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
@@ -891,19 +891,19 @@ export default function ProjectForm(props: ProjectFormProps) {
   return (
     <form
       class={`flex min-h-0 flex-1 flex-col overflow-hidden ${
-        expanded() ? "fixed inset-2 z-50 rounded-lg border border-gray-700 bg-gray-900 p-4 shadow-2xl" : ""
+        expanded() ? "fixed inset-2 z-50 rounded-lg border border-border bg-background p-4 shadow-2xl" : ""
       } ${activeTab() === "harness" && !expanded() ? "-mx-3" : ""}`}
       onSubmit={submitProject}
     >
       {error() && (
-        <div class="mb-4 rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+        <div class="mb-4 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error()}
         </div>
       )}
       <div class="flex min-h-0 flex-1 flex-col gap-4">
         <div class="flex min-h-0 flex-1 flex-col gap-4">
           <Show when={props.projectId && activeTab() !== "harness" && externalChange()}>
-            <div class="shrink-0 text-xs text-amber-300">Files changed on disk. Reload before saving; your editor changes have been kept.</div>
+            <div class="shrink-0 text-xs text-warning">Files changed on disk. Reload before saving; your editor changes have been kept.</div>
           </Show>
 
           <TabsContent value="harness" class="flex min-h-0 flex-1 flex-col">
@@ -927,7 +927,7 @@ export default function ProjectForm(props: ProjectFormProps) {
           <TabsContent value="files" class="flex min-h-0 flex-1 flex-col">
             <div class="flex min-h-0 flex-1 flex-col gap-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex min-w-0 items-center gap-2 text-sm text-gray-300">
+                <div class="flex min-w-0 items-center gap-2 text-sm text-foreground">
                   <Button variant="secondary"
                     aria-label={fileSidebarOpen() ? "Collapse file sidebar" : "Expand file sidebar"}
                     size="icon"
@@ -936,13 +936,13 @@ export default function ProjectForm(props: ProjectFormProps) {
                   >
                     <FiSidebar size={14} stroke-width={2} aria-hidden="true" />
                   </Button>
-                  <span class="min-w-0 truncate font-mono text-xs text-gray-400">
+                  <span class="min-w-0 truncate font-mono text-xs text-muted-foreground">
                     {selectedFile()?.path ?? "No file selected"}
                   </span>
                   <Show when={isDirty()}>
                     <FiAlertCircle
                       aria-label="Unsaved changes"
-                      class="shrink-0 text-amber-300"
+                      class="shrink-0 text-warning"
                       size={14}
                       stroke-width={2}
                     />
@@ -972,7 +972,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 <Show when={fileSidebarOpen()}>
                   <aside class="project-file-tree">
                     <div class="mb-2 flex items-center justify-between gap-2">
-                      <span class="text-xs font-medium uppercase text-gray-500">Files</span>
+                      <span class="text-xs font-medium uppercase text-muted-foreground">Files</span>
                       <div class="flex shrink-0 items-center gap-1.5">
                         <Button variant="secondary"
                           aria-label="Add file"
@@ -1045,7 +1045,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 />
 
                 <aside class="project-harness">
-                  <div class="flex items-center gap-2 border-b border-gray-800 px-3 py-2 text-sm font-medium text-gray-200">
+                  <div class="flex items-center gap-2 border-b border-border px-3 py-2 text-sm font-medium text-foreground">
                     <FiMessageSquare size={14} stroke-width={2} aria-hidden="true" />
                     <span>Harness</span>
                   </div>

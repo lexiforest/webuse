@@ -1,3 +1,5 @@
+import { useTheme } from "~/components/ThemeProvider";
+import { themeColors, type ThemeColors } from "~/lib/theme";
 import { Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { FiMaximize, FiMinus, FiPlus } from "solid-icons/fi";
@@ -62,7 +64,7 @@ function edgeLabel(label: string | undefined) {
   return `-- ${quotedMermaid(label)} ---`;
 }
 
-function mermaidDefinition(visual: VisualGraph) {
+function mermaidDefinition(visual: VisualGraph, colors: ThemeColors) {
   const lines = ["flowchart LR"];
 
   for (const item of visual.nodes) {
@@ -74,8 +76,8 @@ function mermaidDefinition(visual: VisualGraph) {
   for (const [index, edge] of visual.edges.entries()) {
     lines.push(`  ${mermaidId(edge.from)} ${edgeLabel(edge.label)} ${mermaidId(edge.to)}`);
     const destination = visual.nodes.find(node => node.id === edge.to);
-    const color = edge.label === "follow" ? "#0969da"
-      : destination?.kind === "item" || destination?.kind === "pipeline" ? "#1a7f37" : undefined;
+    const color = edge.label === "follow" ? colors.primary
+      : destination?.kind === "item" || destination?.kind === "pipeline" ? colors.success : undefined;
     if (color) lines.push(`  linkStyle ${index} stroke:${color}`);
   }
 
@@ -83,34 +85,35 @@ function mermaidDefinition(visual: VisualGraph) {
 }
 
 async function loadMermaid() {
-  mermaidPromise ??= import("mermaid").then(module => {
-    module.default.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      theme: "base",
-      flowchart: {
-        curve: "bumpX",
-        htmlLabels: true,
-        nodeSpacing: 36,
-        rankSpacing: 80,
-        padding: 0,
-        wrappingWidth: 240,
-        useMaxWidth: false,
-      },
-      themeVariables: {
-        background: "#f6f8fa",
-        fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
-        fontSize: "14px",
-        lineColor: "#d1d9e0",
-        primaryColor: "#ffffff",
-        primaryBorderColor: "#d1d9e0",
-        primaryTextColor: "#1f2328",
-        edgeLabelBackground: "#f6f8fa",
-      },
-    });
-    return module.default;
-  });
+  mermaidPromise ??= import("mermaid").then(module => module.default);
   return mermaidPromise;
+}
+
+function configureMermaid(mermaid: typeof import("mermaid").default, colors: ThemeColors) {
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "strict",
+    theme: "base",
+    flowchart: {
+      curve: "bumpX",
+      htmlLabels: true,
+      nodeSpacing: 36,
+      rankSpacing: 80,
+      padding: 0,
+      wrappingWidth: 240,
+      useMaxWidth: false,
+    },
+    themeVariables: {
+      background: colors.background,
+      fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+      fontSize: "14px",
+      lineColor: colors.border,
+      primaryColor: colors.card,
+      primaryBorderColor: colors.border,
+      primaryTextColor: colors.foreground,
+      edgeLabelBackground: colors.background,
+    },
+  });
 }
 
 function decorateGraph(svg: string, visual: VisualGraph) {
@@ -172,6 +175,7 @@ function decorateGraph(svg: string, visual: VisualGraph) {
 }
 
 export default function ProjectVisual(props: ProjectVisualProps) {
+  const { mode } = useTheme();
   const [mounted, setMounted] = createSignal(false);
   const [renderedSvg, setRenderedSvg] = createSignal("");
   const [renderError, setRenderError] = createSignal("");
@@ -237,7 +241,6 @@ export default function ProjectVisual(props: ProjectVisualProps) {
     return result;
   });
 
-  const definition = createMemo(() => mermaidDefinition(visual()));
   const zoom = createMemo(() => manualZoom() ?? Math.min(1, Math.max(0.05,
     Math.min((viewportSize().width - 64) / graphSize().width, (viewportSize().height - 64) / graphSize().height))));
   const changeZoom = (delta: number) => setManualZoom(Math.max(0.2, Math.min(2, Math.round((zoom() + delta) * 100) / 100)));
@@ -255,14 +258,19 @@ export default function ProjectVisual(props: ProjectVisualProps) {
       return;
     }
 
-    const source = definition();
+    mode();
+    const colors = themeColors();
     const data = visual();
+    const source = mermaidDefinition(data, colors);
     const renderId = `project-visual-${Date.now()}-${mermaidRenderCounter++}`;
     const currentRender = ++renderVersion;
     setRenderError("");
 
     void loadMermaid()
-      .then(mermaid => mermaid.render(renderId, source))
+      .then(mermaid => {
+        configureMermaid(mermaid, colors);
+        return mermaid.render(renderId, source);
+      })
       .then(result => {
         if (currentRender === renderVersion) {
           const decorated = decorateGraph(result.svg, data);

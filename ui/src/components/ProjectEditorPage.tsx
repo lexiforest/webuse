@@ -88,8 +88,8 @@ export default function ProjectEditorPage() {
             <TabsTrigger value="visual">Visual</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
-          <Show when={project()?.workspaceDisplayPath ?? project()?.workspacePath}>
-            {path => <span class="min-w-0 truncate text-xs text-gray-400" title={path()}>Workspace: {path()}</span>}
+          <Show when={project()}>
+            {value => <span class="min-w-0 truncate text-xs text-muted-foreground" title={value().workspaceDisplayPath ?? value().workspacePath}>{value().workspaceDisplayPath ?? value().workspacePath}</span>}
           </Show>
           </div>
         </Show>
@@ -97,7 +97,7 @@ export default function ProjectEditorPage() {
           when={project()?.id === Number(params.id) && (params.threadId || search.thread) ? project() : undefined}
           keyed
           fallback={
-            <div class="rounded-lg border border-gray-700 bg-gray-900 p-6 text-sm text-gray-400">
+            <div class="rounded-lg border border-border bg-background p-6 text-sm text-muted-foreground">
               {error() || "Loading project..."}
             </div>
           }

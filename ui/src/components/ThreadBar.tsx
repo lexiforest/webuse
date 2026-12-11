@@ -30,19 +30,19 @@ export default function ThreadBar(props: { projectId: number; sessionId: number;
     } catch (err) { if (!disposed) setError(err instanceof Error ? err.message : String(err)); }
     finally { setBusy(false); }
   }
-  return <div class="relative z-10 mb-2 shrink-0 rounded-lg border border-sky-300/15 bg-sky-900/30 px-3 text-xs text-gray-400 backdrop-blur-md">
+  return <div class="relative z-10 mb-2 shrink-0 rounded-lg border border-border bg-card px-3 text-xs text-muted-foreground">
     <div class="flex flex-wrap items-center gap-1">
       <Show when={editing()} fallback={<>
-        <span class="min-w-0 flex-1 truncate font-medium text-gray-300" title={props.title}>{props.title}</span>
+        <span class="min-w-0 flex-1 truncate font-medium text-foreground" title={props.title}>{props.title}</span>
         <Button class="border-0" type="button" variant="secondary" size="icon" aria-label="Rename thread" disabled={busy() || props.disabled} onClick={() => { setTitle(props.title); setEditing(true); }}><FiEdit3 size={13} /></Button>
       </>}>
-        <input aria-label="Thread title" class="min-w-0 flex-1 rounded border border-gray-600 bg-gray-900 px-2 py-1 text-sm" value={title()} maxLength={120} onInput={e => setTitle(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void action("rename"); } if (e.key === "Escape") setEditing(false); }} />
+        <input aria-label="Thread title" class="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-sm" value={title()} maxLength={120} onInput={e => setTitle(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void action("rename"); } if (e.key === "Escape") setEditing(false); }} />
         <Button class="border-0" type="button" variant="primary" disabled={busy() || !title().trim()} onClick={() => void action("rename")}>Save</Button>
         <Button class="border-0" type="button" variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
       </Show>
       <Button class="border-0" type="button" variant="secondary" aria-label="New thread" disabled={busy() || props.disabled} onClick={() => void action("create")}><FiPlus size={13} />New thread</Button>
       <Button class="border-0" type="button" variant="destructive" size="icon" aria-label="Delete thread" disabled={busy() || props.disabled || props.running} onClick={() => void action("delete")}><FiTrash2 size={13} /></Button>
     </div>
-    <Show when={error()}><div role="alert" class="mt-1 text-amber-300">{error()}</div></Show>
+    <Show when={error()}><div role="alert" class="mt-1 text-warning">{error()}</div></Show>
   </div>;
 }

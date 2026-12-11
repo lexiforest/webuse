@@ -30,8 +30,8 @@ export default function ReadOnlyProjectFile(props: { projectId: number; path: st
     })();
   });
   return (
-    <div class="flex h-full min-h-0 flex-col overflow-hidden rounded border border-gray-700">
-      <div class="flex flex-wrap items-center gap-2 border-b border-gray-700 px-3 py-2 text-xs text-gray-400">
+    <div class="flex h-full min-h-0 flex-col overflow-hidden rounded border border-border">
+      <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-xs text-muted-foreground">
         <span>Read-only</span>
         <Show when={page()}>{value => <span>· {value().size.toLocaleString()} bytes</span>}</Show>
         <Show when={offsets().length > 1 || page()?.nextOffset != null}>
@@ -42,11 +42,11 @@ export default function ReadOnlyProjectFile(props: { projectId: number; path: st
           </div>
         </Show>
       </div>
-      <Show when={loading()}><p class="p-3 text-sm text-gray-400">Loading file…</p></Show>
-      <Show when={error()}><p role="alert" class="p-3 text-sm text-amber-300">{error()}</p></Show>
+      <Show when={loading()}><p class="p-3 text-sm text-muted-foreground">Loading file…</p></Show>
+      <Show when={error()}><p role="alert" class="p-3 text-sm text-warning">{error()}</p></Show>
       <Show when={page()}>{value => (
-        <Show when={!value().binary} fallback={<p class="p-3 text-sm text-gray-400">Binary file — text preview is unavailable.</p>}>
-          <textarea aria-label={`View ${props.path}`} readOnly spellcheck={false} wrap="off" value={value().content} class="min-h-0 flex-1 resize-none overflow-auto bg-gray-950 p-3 !font-mono !text-xs text-gray-200 outline-none" />
+        <Show when={!value().binary} fallback={<p class="p-3 text-sm text-muted-foreground">Binary file — text preview is unavailable.</p>}>
+          <textarea aria-label={`View ${props.path}`} readOnly spellcheck={false} wrap="off" value={value().content} class="min-h-0 flex-1 resize-none overflow-auto bg-background p-3 !font-mono !text-xs text-foreground outline-none" />
         </Show>
       )}</Show>
     </div>

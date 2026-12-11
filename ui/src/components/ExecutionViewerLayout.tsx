@@ -42,35 +42,35 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
     <>
       <div class="mb-6 flex shrink-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 class="text-3xl font-bold text-sky-400">{props.title}</h1>
-          <p class="mt-1 text-sm text-gray-400">{props.description}</p>
+          <h1 class="text-3xl font-bold text-foreground">{props.title}</h1>
+          <p class="mt-1 text-sm text-muted-foreground">{props.description}</p>
         </div>
         {props.action}
       </div>
 
       <div class="grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[20rem_1fr]">
-        <section class="flex min-h-0 flex-col overflow-hidden rounded-lg border border-gray-700 bg-gray-900 p-4">
-          <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
+        <section class="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background p-4">
+          <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Executions
           </h2>
           <div class="min-h-0 flex-1 space-y-4 overflow-auto pr-1">
-            <For each={groupedExecutions()} fallback={<div class="text-sm text-gray-500">No executions yet.</div>}>
+            <For each={groupedExecutions()} fallback={<div class="text-sm text-muted-foreground">No executions yet.</div>}>
               {group => (
                 <div>
-                  <div class="mb-2 truncate text-sm font-medium text-white">{group.project}</div>
+                  <div class="mb-2 truncate text-sm font-medium text-foreground">{group.project}</div>
                   <div class="space-y-2">
                     <For each={group.executions}>
                       {execution => {
                         const active = () => String(execution.id) === props.selectedExecutionId();
                         return (
                           <Button variant="secondary"
-                            class={`w-full justify-start text-left ${active() ? "border-sky-500 bg-sky-500/15 text-white" : ""}`}
+                            class={`w-full justify-start text-left ${active() ? "border-primary bg-primary/15 text-foreground" : ""}`}
                             type="button"
                             onClick={() => props.onSelectExecution(execution)}
                           >
                             <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                               <span class="flex w-full items-center gap-2"><span class="truncate">Execution #{execution.id}</span><ValidationBadge metadata={execution.metadata} /></span>
-                              <span class="text-[0.7rem] font-normal text-gray-400">
+                              <span class="text-[0.7rem] font-normal text-muted-foreground">
                                 {execution.status} - {execution.sampleCount} preview samples
                               </span>
                             </span>
@@ -85,20 +85,20 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
           </div>
         </section>
 
-        <section class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-gray-700 bg-gray-950 p-4">
+        <section class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background p-4">
           <div class="mb-3 flex min-h-7 shrink-0 items-center justify-between gap-3">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-gray-400">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               <Show when={props.selectedExecution()} fallback={props.emptyContentTitle}>
                 {execution => <span class="flex flex-wrap items-center gap-2">Execution #{execution().id} - {execution().project}<ValidationBadge metadata={execution().metadata} /></span>}
               </Show>
             </h2>
             <Show when={props.selectedExecution()}>
-              {execution => <div class="text-xs text-gray-500">{execution().startedAt}</div>}
+              {execution => <div class="text-xs text-muted-foreground">{execution().startedAt}</div>}
             </Show>
           </div>
           <Show
             when={props.selectedExecutionId()}
-            fallback={<div class="text-sm text-gray-500">{props.emptySelectionText}</div>}
+            fallback={<div class="text-sm text-muted-foreground">{props.emptySelectionText}</div>}
           >
             <div
               class="min-h-0 flex-1 overflow-auto pr-1"

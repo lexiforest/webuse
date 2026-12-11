@@ -1,5 +1,6 @@
 // @refresh reload
 import { createHandler, StartServer } from "@solidjs/start/server";
+import { themeInitScript } from "~/lib/theme";
 
 export default createHandler(() => (
   <StartServer
@@ -8,6 +9,7 @@ export default createHandler(() => (
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <script innerHTML={themeInitScript} />
           <link rel="icon" type="image/png" sizes="64x64" href="/favicon-light.png" />
           <script src="/favicon-theme.js" defer />
           {assets}

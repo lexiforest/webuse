@@ -94,10 +94,10 @@ export function HarnessNotificationsProvider(props: ParentProps) {
       {props.children}
       <div class="pointer-events-none fixed bottom-4 right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
         <For each={notices()}>{notice => (
-          <div class="pointer-events-auto flex w-80 max-w-full items-start gap-3 rounded-lg border border-gray-600 bg-gray-900 p-3 text-sm text-white shadow-xl">
+          <div class="pointer-events-auto flex w-80 max-w-full items-start gap-3 rounded-lg border border-input bg-background p-3 text-sm text-foreground shadow-xl">
             <A class="min-w-0 flex-1" href={`/projects/${notice.projectId}/threads/${notice.sessionId}`} onClick={() => dismiss(notice.id)}>
               <div class="font-medium">{title(notice)}</div>
-              <div class="truncate text-gray-400">{notice.project} · {notice.thread}</div>
+              <div class="truncate text-muted-foreground">{notice.project} · {notice.thread}</div>
             </A>
             <Button size="icon" variant="secondary" type="button" aria-label="Dismiss notification" onClick={() => dismiss(notice.id)}>×</Button>
           </div>
@@ -110,11 +110,11 @@ export function HarnessNotificationsProvider(props: ParentProps) {
 export function HarnessNotificationSettings() {
   const { permission, enable } = useContext(PermissionContext)!;
   return (
-    <section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-700 p-4">
+    <section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
       <div>
-        <h2 class="font-medium text-white">Harness notifications</h2>
-        <p class="mt-1 text-sm text-gray-400">Notify when a background turn finishes. Keep a Webuse tab open to receive notifications.</p>
-        <p class="mt-1 text-xs text-gray-500">{permission() === "denied" ? "Notifications are blocked. Allow them in your browser's site settings." : permission() === "unsupported" ? "Browser notifications are unavailable here. Completion notices still appear inside Webuse." : permission() === "granted" ? "Browser notifications are enabled." : "Enable browser notifications to be notified outside Webuse."}</p>
+        <h2 class="font-medium text-foreground">Harness notifications</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Notify when a background turn finishes. Keep a Webuse tab open to receive notifications.</p>
+        <p class="mt-1 text-xs text-muted-foreground">{permission() === "denied" ? "Notifications are blocked. Allow them in your browser's site settings." : permission() === "unsupported" ? "Browser notifications are unavailable here. Completion notices still appear inside Webuse." : permission() === "granted" ? "Browser notifications are enabled." : "Enable browser notifications to be notified outside Webuse."}</p>
       </div>
       <Button variant="secondary" type="button" disabled={permission() !== "default"} onClick={() => void enable()}>Enable notifications</Button>
     </section>

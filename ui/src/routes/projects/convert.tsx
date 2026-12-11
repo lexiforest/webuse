@@ -41,47 +41,47 @@ export default function ConvertProject() {
   }
 
   return <div class="mx-auto w-full max-w-2xl px-3 py-10">
-    <A href="/projects/create" class="text-sm text-gray-400 hover:text-white">← New project</A>
+    <A href="/projects/create" class="text-sm text-muted-foreground hover:text-foreground">← New project</A>
     <h1 class="mb-2 mt-4 text-2xl font-semibold tracking-tight">Convert a Scrapy project</h1>
-    <p class="mb-6 text-sm text-gray-400">Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project. A full crawl is not required.</p>
+    <p class="mb-6 text-sm text-muted-foreground">Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project. A full crawl is not required.</p>
     <form class="grid gap-5" onSubmit={event => { event.preventDefault(); void submit("preview"); }}>
       <TextField value={source()} disabled={busy()} onChange={value => { setSource(value); setPreview(undefined); }}>
         <TextFieldLabel>Scrapy project directory</TextFieldLabel>
         <TextFieldInput placeholder="~/projects/my-scrapy-project" required />
-        <p class="text-xs text-gray-400">Enter the local folder path on the computer running Webuse, usually the folder containing scrapy.cfg.</p>
+        <p class="text-xs text-muted-foreground">Enter the local folder path on the computer running Webuse, usually the folder containing scrapy.cfg.</p>
       </TextField>
       <TextField value={name()} disabled={busy()} onChange={value => { setName(value); setPreview(undefined); }}>
         <TextFieldLabel>New Webuse project name</TextFieldLabel>
         <TextFieldInput placeholder="My Converted Crawler" maxLength={120} required />
-        <p class="text-xs text-gray-400">Copies source files into a snake_case folder derived from this name. Your original directory stays unchanged.</p>
+        <p class="text-xs text-muted-foreground">Copies source files into a snake_case folder derived from this name. Your original directory stays unchanged.</p>
       </TextField>
       <fieldset disabled={busy()} class="grid gap-3">
         <legend class="mb-2 text-sm font-medium">How should behavior be handled?</legend>
-        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-700 p-3">
-          <input class="mt-1 accent-sky-400" type="radio" name="behavior" value="preserve" checked={behavior() === "preserve"} onChange={() => setBehavior("preserve")} required />
-          <span class="text-sm">Preserve existing behavior<span class="mt-1 block text-xs text-gray-400">Keep crawl and output behavior; report anything that cannot be preserved.</span></span>
+        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+          <input class="mt-1 accent-primary" type="radio" name="behavior" value="preserve" checked={behavior() === "preserve"} onChange={() => setBehavior("preserve")} required />
+          <span class="text-sm">Preserve existing behavior<span class="mt-1 block text-xs text-muted-foreground">Keep crawl and output behavior; report anything that cannot be preserved.</span></span>
         </label>
-        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-700 p-3">
-          <input class="mt-1 accent-sky-400" type="radio" name="behavior" value="adapt" checked={behavior() === "adapt"} onChange={() => setBehavior("adapt")} required />
-          <span class="text-sm">Allow adaptations<span class="mt-1 block text-xs text-gray-400">Use Webuse conventions while keeping the crawler's purpose and output contract. Explain behavior changes.</span></span>
+        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3">
+          <input class="mt-1 accent-primary" type="radio" name="behavior" value="adapt" checked={behavior() === "adapt"} onChange={() => setBehavior("adapt")} required />
+          <span class="text-sm">Allow adaptations<span class="mt-1 block text-xs text-muted-foreground">Use Webuse conventions while keeping the crawler's purpose and output contract. Explain behavior changes.</span></span>
         </label>
       </fieldset>
-      <Show when={error()}><p role="alert" class="text-sm text-red-200">{error()}</p></Show>
+      <Show when={error()}><p role="alert" class="text-sm text-destructive">{error()}</p></Show>
       <Show when={!preview()}>
         <div class="flex justify-end"><Button type="submit" disabled={busy() || !source().trim() || !name().trim() || !behavior()}>{busy() ? "Reviewing…" : "Review conversion"}</Button></div>
       </Show>
-      <Show when={preview()}>{value => <section class="grid gap-4 rounded-lg border border-gray-700 bg-gray-900 p-4" aria-label="Conversion review">
+      <Show when={preview()}>{value => <section class="grid gap-4 rounded-lg border border-border bg-background p-4" aria-label="Conversion review">
         <dl class="grid gap-2 text-sm">
-          <div><dt class="text-gray-400">Source</dt><dd class="break-all font-mono text-xs">{value().sourceDirectory}</dd></div>
-          <div><dt class="text-gray-400">Destination</dt><dd class="break-all font-mono text-xs">{value().destination}</dd></div>
+          <div><dt class="text-muted-foreground">Source</dt><dd class="break-all font-mono text-xs">{value().sourceDirectory}</dd></div>
+          <div><dt class="text-muted-foreground">Destination</dt><dd class="break-all font-mono text-xs">{value().destination}</dd></div>
         </dl>
         <p class="text-sm">{value().fileCount} files · {(value().bytes / 1024).toFixed(1)} KB</p>
-        <Show when={!value().hasScrapyConfig}><p class="text-xs text-amber-300">No scrapy.cfg found. Standalone spiders can also be converted; check the source files below.</p></Show>
+        <Show when={!value().hasScrapyConfig}><p class="text-xs text-warning">No scrapy.cfg found. Standalone spiders can also be converted; check the source files below.</p></Show>
         <details class="text-sm"><summary class="cursor-pointer">Files to copy</summary><ul class="mt-2 max-h-48 overflow-auto font-mono text-xs"><For each={value().files}>{file => <li>{file}</li>}</For></ul></details>
         <Show when={value().excluded.length}><details class="text-sm"><summary class="cursor-pointer">Excluded folders and files ({value().excluded.length})</summary><ul class="mt-2 max-h-32 overflow-auto font-mono text-xs"><For each={value().excluded}>{file => <li>{file}</li>}</For></ul></details></Show>
-        <p class="text-xs text-gray-400">Git history, installed environments, caches, Webuse/Scrapy runtime folders, and .env secrets are excluded. Configure required credentials separately.</p>
-        <details class="text-sm"><summary class="cursor-pointer">Conversion request</summary><p class="mt-2 whitespace-pre-wrap text-xs text-gray-300">{behavior() ? conversionPrompt(behavior()!) : "Choose how behavior should be handled."}</p></details>
-        <p class="text-xs text-gray-400">Starts a Harness conversation with your configured model. Review its code changes and validation results there.</p>
+        <p class="text-xs text-muted-foreground">Git history, installed environments, caches, Webuse/Scrapy runtime folders, and .env secrets are excluded. Configure required credentials separately.</p>
+        <details class="text-sm"><summary class="cursor-pointer">Conversion request</summary><p class="mt-2 whitespace-pre-wrap text-xs text-foreground">{behavior() ? conversionPrompt(behavior()!) : "Choose how behavior should be handled."}</p></details>
+        <p class="text-xs text-muted-foreground">Starts a Harness conversation with your configured model. Review its code changes and validation results there.</p>
         <div class="flex justify-end"><Button type="button" disabled={busy() || !behavior()} onClick={() => void submit("convert")}>{busy() ? "Preparing project…" : "Convert with agent"}</Button></div>
       </section>}</Show>
     </form>

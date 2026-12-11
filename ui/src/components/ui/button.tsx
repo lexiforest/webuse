@@ -11,9 +11,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "border border-transparent bg-sky-700 text-white hover:bg-sky-800",
-        secondary: "border border-gray-500/60 bg-transparent text-inherit hover:border-gray-400 hover:bg-gray-500/10",
-        destructive: "border border-red-400/40 bg-transparent text-red-300 hover:border-red-400/60 hover:bg-red-400/10",
+        primary: "border border-transparent bg-primary text-primary-foreground hover:bg-primary-hover",
+        secondary: "border border-input/60 bg-transparent text-inherit hover:border-input hover:bg-muted-foreground/10",
+        destructive: "border border-destructive/40 bg-transparent text-destructive hover:border-destructive/60 hover:bg-destructive/10",
       },
       size: {
         default: "h-8 px-3 py-0",

@@ -37,18 +37,18 @@ export default function NewProject() {
     <div class="grid min-h-full flex-1 place-items-center px-3 py-10">
       <section class="w-full max-w-md">
         <h1 class="mb-6 text-2xl font-semibold tracking-tight">New project</h1>
-        <A href="/projects/convert" class="mb-6 block rounded-lg border border-sky-500/40 bg-sky-500/5 p-4 hover:border-sky-400">
-          <span class="block font-medium text-sky-300">Convert a Scrapy project →</span>
-          <span class="mt-1 block text-sm text-gray-400">Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project.</span>
+        <A href="/projects/convert" class="mb-6 block rounded-lg border border-border bg-card p-4 hover:border-primary">
+          <span class="block font-medium text-primary">Convert a Scrapy project →</span>
+          <span class="mt-1 block text-sm text-muted-foreground">Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project.</span>
         </A>
-        <h2 class="mb-4 text-sm font-medium text-gray-300">Or create a new crawler</h2>
+        <h2 class="mb-4 text-sm font-medium text-foreground">Or create a new crawler</h2>
         <form class="grid gap-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
           <TextField value={value()} disabled={creating()} onChange={setValue}>
             <TextFieldLabel>Project name</TextFieldLabel>
             <TextFieldInput placeholder="My Crawler" maxLength={120} required />
-            <p class="text-xs text-gray-400">Creates a snake_case folder, such as my_crawler. Renaming the project later keeps its folder.</p>
+            <p class="text-xs text-muted-foreground">Creates a snake_case folder, such as my_crawler. Renaming the project later keeps its folder.</p>
           </TextField>
-          <Show when={error()}><div role="alert" class="text-sm text-red-200">{error()}</div></Show>
+          <Show when={error()}><div role="alert" class="text-sm text-destructive">{error()}</div></Show>
           <div class="flex justify-end"><Button disabled={creating() || !value().trim()} type="submit">{creating() ? "Creating…" : "Create project"}</Button></div>
         </form>
       </section>

@@ -20,13 +20,13 @@ export default function Pagination(props: PaginationProps) {
   const itemLabel = () => props.itemLabel ?? "items";
 
   return (
-    <div class="mt-4 flex flex-col gap-3 border-t border-gray-800 pt-4 text-xs text-gray-400 sm:flex-row sm:items-center sm:justify-between">
+    <div class="mt-4 flex flex-col gap-3 border-t border-border pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
       <div>
         Showing {startItem()}-{endItem()} of {props.totalItems} {itemLabel()}
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <label class="flex items-center gap-2">Per page
-          <select class="rounded border border-gray-700 bg-gray-900 px-2 py-1.5 text-gray-200" value={props.pageSize} disabled={props.loading}
+          <select class="rounded border border-border bg-background px-2 py-1.5 text-foreground" value={props.pageSize} disabled={props.loading}
             onChange={event => props.onPageSizeChange(Number(event.currentTarget.value))}>
             <For each={[10, 20, 50, 100]}>{size => <option value={size} selected={size === props.pageSize}>{size}</option>}</For>
           </select>
@@ -38,7 +38,7 @@ export default function Pagination(props: PaginationProps) {
           props.onPageChange(value);
         }}>
           <label class="flex items-center gap-2">Page
-            <input class="w-20 rounded border border-gray-700 bg-gray-900 px-2 py-1.5 text-gray-200" type="number" min="1" max={totalPages()} step="1" required
+            <input class="w-20 rounded border border-border bg-background px-2 py-1.5 text-foreground" type="number" min="1" max={totalPages()} step="1" required
               value={jump()} disabled={props.loading} onInput={event => setJump(event.currentTarget.value)} />
           </label>
           <Button variant="secondary" type="submit" disabled={props.loading}>Go</Button>
@@ -50,7 +50,7 @@ export default function Pagination(props: PaginationProps) {
         >
           Previous
         </Button>
-        <span class="min-w-16 text-center text-gray-300">
+        <span class="min-w-16 text-center text-foreground">
           {props.page} / {totalPages()}
         </span>
         <Button variant="secondary"

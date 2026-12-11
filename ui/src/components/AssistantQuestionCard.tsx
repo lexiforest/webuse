@@ -25,7 +25,7 @@ export default function AssistantQuestionCard(props: {
     const label = props.question.options?.find(option => option.id === answer.option)?.label;
     return [label, answer.text].filter(Boolean).join(" — ");
   };
-  return <div class="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3">
+  return <div class="rounded-lg border border-border bg-card p-3">
     <Show when={!props.question.answer} fallback={<>
       <p class="font-medium">{props.question.question}</p>
       <Show when={props.question.context}><p class="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{props.question.context}</p></Show>
@@ -52,7 +52,7 @@ export default function AssistantQuestionCard(props: {
           <Button type="button" variant="secondary" onClick={() => void submit({ status: "cancelled" })}>Skip question</Button>
         </div>
       </fieldset>
-      <Show when={error()}><p class="mt-2 text-sm text-amber-500" role="alert">{error()}</p></Show>
+      <Show when={error()}><p class="mt-2 text-sm text-warning" role="alert">{error()}</p></Show>
     </Show>
   </div>;
 }

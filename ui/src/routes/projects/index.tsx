@@ -67,16 +67,16 @@ export default function Projects() {
     <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 class="text-3xl font-bold text-sky-400">Projects</h1>
-          <p class="mt-1 text-sm text-gray-400">Project source files and local crawl executions</p>
+          <h1 class="text-3xl font-bold text-foreground">Projects</h1>
+          <p class="mt-1 text-sm text-muted-foreground">Project source files and local crawl executions</p>
         </div>
         <Button as={A} href="/projects/convert" variant="secondary">Convert a Scrapy project</Button>
       </div>
 
-      <section class="rounded-lg border border-gray-700 bg-gray-900 p-4">
+      <section class="rounded-lg border border-border bg-background p-4">
         <Show when={error()}>
           {message => (
-            <div class="mb-4 rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            <div class="mb-4 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {message()}
             </div>
           )}
@@ -90,9 +90,9 @@ export default function Projects() {
           emptyText="No projects yet."
           itemLabel="projects"
           renderRow={project => (
-            <tr class="transition-colors hover:bg-gray-800/70">
+            <tr class="transition-colors hover:bg-card/70">
               <td>#{project.id}</td>
-              <td class="font-medium text-white">{project.name}</td>
+              <td class="font-medium text-foreground">{project.name}</td>
               <td>{project.cron || "Manual"}</td>
               <td>{project.status}</td>
               <td>{project.updatedAt}</td>

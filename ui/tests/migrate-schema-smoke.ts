@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { migrateSchema } from "../src/lib/server/migrate-schema";
+import { migrateHomeThreads } from "../src/lib/server/migrate-home-threads";
 
 function fixture() {
   const db = new DatabaseSync(":memory:");
@@ -125,4 +126,35 @@ try {
 const empty = new DatabaseSync(":memory:");
 try { migrateSchema(empty); migrateSchema(empty); }
 finally { empty.close(); }
+
+for (const invalid of [false, true]) {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`PRAGMA foreign_keys = ON;
+      CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER);
+      CREATE TABLE home_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, content TEXT, metadata TEXT, pending INTEGER, created_at INTEGER);
+      INSERT INTO settings VALUES('home-state', '{"entries":[{"id":"saved-context"}],"thinkingLevel":"high"}', 1);
+      INSERT INTO home_messages VALUES(7,'user','Keep this request','{"keep":true}',1,123);
+      INSERT INTO home_messages VALUES(8,'assistant','Keep this finding','{"monitor":true}',0,124);`);
+    if (invalid) {
+      db.exec("UPDATE settings SET value='invalid json'");
+      assert.throws(() => migrateHomeThreads(db));
+      assert.equal(tableExists(db, "home_threads"), false, "A failed migration rolls back atomically");
+      assert.equal(db.prepare("PRAGMA table_info(home_messages)").all().some(column => column.name === "thread_id"), false);
+      db.exec(`UPDATE settings SET value='{"entries":[{"id":"saved-context"}],"thinkingLevel":"high"}'`);
+    }
+    const messages = db.prepare("SELECT * FROM home_messages").all();
+    migrateHomeThreads(db);
+    const first = db.prepare("SELECT * FROM home_threads WHERE id = 1").get()!;
+    assert.equal(first.title, "Webie");
+    assert.deepEqual(JSON.parse(String(first.state)), { entries: [{ id: "saved-context" }], thinkingLevel: "high" });
+    assert.deepEqual(db.prepare("SELECT * FROM home_messages").all().map(row => ({ ...row })), messages.map(row => ({ ...row, thread_id: 1 })));
+    assert.equal(db.prepare("SELECT * FROM settings WHERE key='home-state'").get(), undefined);
+    assert.throws(() => db.exec("INSERT INTO home_messages(thread_id) VALUES(999)"), /FOREIGN KEY/);
+    db.exec("UPDATE home_threads SET title='Preserved title' WHERE id=1");
+    migrateHomeThreads(db);
+    assert.equal(db.prepare("SELECT title FROM home_threads WHERE id=1").get()!.title, "Preserved title");
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+}
 console.log("Schema migration passed: preserved records, preferences, context, IDs, indexes, foreign keys, cascade deletion, repeat startup, and atomic rollback/retry.");

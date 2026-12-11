@@ -8,7 +8,9 @@ import { sqlite } from "../src/lib/server/db";
 import { store } from "../src/lib/server/store";
 import { runtime } from "../src/lib/server/runtime";
 import { homeOverview, inspectStatusExecution, listStatusExecutions } from "../src/lib/server/home-status";
-import { homeSnapshot, queueHomeMessage, startHomeTurn } from "../src/lib/server/home-assistant";
+import { homeSnapshot, queueHomeMessage, startHomeTurn, stopHomeTurn } from "../src/lib/server/home-assistant";
+import { createHomeThread, getHomeThread } from "../src/lib/server/home-threads";
+import { GET as listThreads, POST as newThread } from "../src/routes/api/home-threads";
 import { GET, POST, PATCH, DELETE } from "../src/routes/api/home-assistant";
 import { GET as overview } from "../src/routes/api/home";
 import { GET as projectConversation } from "../src/routes/api/assistant-project";
@@ -16,7 +18,7 @@ import { diagnosticsFixture } from "./diagnostics-fixture";
 import { createHomeProjectTools } from "../src/lib/server/home-project-tools";
 import { createdProjectHref } from "../src/lib/home-project";
 
-const event = (body: unknown) => ({ request: new Request("http://localhost/api/home-assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) }) as APIEvent;
+const event = (body: unknown, threadId?: number | string) => ({ request: new Request(`http://localhost/api/home-assistant${threadId === undefined ? "" : `?thread_id=${threadId}`}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) }) as APIEvent;
 const originalSettings = getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
 const waitFor = async (check: () => boolean) => {
   const deadline = Date.now() + 5000;
@@ -53,7 +55,7 @@ globalThis.fetch = async (input, init) => {
 
 try {
   runtime.orchestrator.stopping = false;
-  sqlite.exec("DELETE FROM home_messages; UPDATE settings SET value = json_object('entries', json('[]'), 'thinkingLevel', 'medium') WHERE key = 'home-state'");
+  sqlite.exec("DELETE FROM home_messages; UPDATE home_threads SET state = json_object('entries', json('[]'), 'thinkingLevel', 'medium') WHERE id = 1");
   saveSettings({ llm: { model: "home", baseUrl: "http://home.invalid/v1", contextWindow: "131072", maxOutputTokens: "8192" } });
   assert.equal((await overview().json()).counts.projects, store.listProjects().length);
   assert.equal(requests.length, 0, "Dashboard and loading chat must not invoke a model");
@@ -108,7 +110,7 @@ try {
   assert.equal(homeSnapshot().messages.at(-1)?.content, "Review the latest execution in [your project](/projects/1).");
   assert.equal(homeSnapshot().messages.at(-1)?.metadata.thinking, "Let me check project statuses first.");
   assert.equal(homeSnapshot().thinkingLevel, "high");
-  assert.match((sqlite.prepare("SELECT json_extract(value, '$.entries') AS entries FROM settings WHERE key = 'home-state'").get() as { entries: string }).entries, /HOME_FIRST/);
+  assert.match((sqlite.prepare("SELECT json_extract(state, '$.entries') AS entries FROM home_threads WHERE id = 1").get() as { entries: string }).entries, /HOME_FIRST/);
   mode = "chat"; queueHomeMessage("HOME_SECOND: create a crawler"); await waitFor(() => !runtime.homeAssistant);
   assert.ok(JSON.stringify(requests.at(-1).input).includes("HOME_FIRST"), "Home restores its own Pi session");
   assert.deepEqual(store.listProjects(), before.projects, "A chat response without a creation tool call does not create projects");
@@ -149,15 +151,59 @@ try {
   assert.equal(homeSnapshot().messages.at(-1)?.metadata.error, undefined);
   assert.deepEqual(homeSnapshot().messages.at(-1)?.metadata.toolResults.map((tool: { name: string; status: string }) => [tool.name, tool.status]), [["get_global_settings", "succeeded"], ["update_global_settings", "succeeded"]]);
 
+  assert.equal((await newThread(event({ thinkingLevel: "extreme" }))).status, 400);
+  const freshResponse = await newThread(event({ thinkingLevel: "low" }));
+  assert.equal(freshResponse.status, 201);
+  const fresh = (await freshResponse.json()).thread;
+  assert.equal(fresh.title, "New conversation");
+  assert.deepEqual(homeSnapshot(fresh.id).messages, []);
+  assert.equal(homeSnapshot(fresh.id).thinkingLevel, "low");
+  assert.equal(GET(event({}, "bad")).status, 400);
+  assert.equal(GET(event({}, 999999)).status, 404);
+  assert.equal((await POST(event({ message: "Missing thread" }, 999999))).status, 404);
+  assert.equal((await PATCH(event({ thinkingLevel: "off" }, fresh.id))).status, 200);
+  assert.equal(homeSnapshot().thinkingLevel, "high", "Thinking settings stay scoped to the original conversation");
+  mode = "chat";
+  queueHomeMessage("FRESH_CONTEXT_ONLY", fresh.id); await waitFor(() => !runtime.homeAssistant);
+  assert.equal(getHomeThread(fresh.id)?.title, "FRESH_CONTEXT_ONLY");
+  assert.ok(!JSON.stringify(requests.at(-1).input).includes("HOME_FIRST"), "A new conversation has fresh Pi context");
+  const savedFresh = homeSnapshot(fresh.id).messages;
+  queueHomeMessage("ORIGINAL_CONTEXT_AGAIN"); await waitFor(() => !runtime.homeAssistant);
+  assert.ok(JSON.stringify(requests.at(-1).input).includes("HOME_FIRST"), "Returning to a conversation restores its Pi context");
+  assert.ok(!JSON.stringify(requests.at(-1).input).includes("FRESH_CONTEXT_ONLY"));
+  assert.deepEqual(homeSnapshot(fresh.id).messages, savedFresh);
+  const history = await listThreads({ request: new Request("http://localhost/api/home-threads?page_size=1&page=2") } as APIEvent).json();
+  assert.equal(history.threads.length, 1);
+  assert.equal(history.pagination.page, 2);
+  assert.equal(history.threads[0].id, fresh.id);
+  mode = "hold"; finish = undefined;
+  queueHomeMessage("ORIGINAL_RUNNING"); await waitFor(() => !!finish);
+  const active = runtime.homeAssistant!.controller;
+  queueHomeMessage("FRESH_CANCELLED", fresh.id);
+  assert.equal(homeSnapshot(fresh.id).running, false);
+  assert.equal(homeSnapshot(fresh.id).progress, undefined);
+  assert.equal(homeSnapshot(fresh.id).waiting, true);
+  DELETE(event({}, fresh.id));
+  assert.equal(active.signal.aborted, false, "Stopping a different conversation does not abort the active response");
+  assert.equal(homeSnapshot(fresh.id).waiting, false);
+  assert.equal(homeSnapshot(fresh.id).messages.at(-1)?.metadata.cancelled, true);
+  queueHomeMessage("FRESH_QUEUED_AFTER_SWITCH", fresh.id);
+  mode = "chat"; finish!(); await waitFor(() => !runtime.homeAssistant);
+  assert.equal(homeSnapshot(fresh.id).messages.at(-1)?.role, "assistant");
+  assert.ok(!JSON.stringify(requests.at(-1).input).includes("ORIGINAL_RUNNING"), "Queued work uses its own conversation context");
+  assert.ok(JSON.stringify(requests.at(-1).input).includes("FRESH_CONTEXT_ONLY"));
+
   mode = "create"; turn = 0;
+  const creationThread = createHomeThread("high");
+  const creationSnapshot = () => homeSnapshot(creationThread.id);
   const projectCount = store.countProjects();
-  const submitted = await POST(event({ message: crawlerPrompt }));
+  const submitted = await POST(event({ message: crawlerPrompt }, creationThread.id));
   assert.equal(submitted.status, 202);
   const { submittedMessageId } = await submitted.json();
   assert.ok(Number.isInteger(submittedMessageId));
   await waitFor(() => !runtime.homeAssistant);
   assert.equal(store.countProjects(), projectCount + 1, "Repeated creation calls in one turn reuse the project");
-  const handoff = homeSnapshot().messages.find(message => message.metadata.projectCreated?.requestMessageId === submittedMessageId)!;
+  const handoff = creationSnapshot().messages.find(message => message.metadata.projectCreated?.requestMessageId === submittedMessageId)!;
   assert.ok(handoff, "The handoff survives a model error after successful creation");
   const { projectId, sessionId } = handoff.metadata.projectCreated;
   const href = `/projects/${projectId}/threads/${sessionId}`;
@@ -170,12 +216,13 @@ try {
   const conversation = await projectConversation({ request: new Request(`http://localhost/api/assistant-project?project_id=${projectId}&session_id=${sessionId}`) } as APIEvent).json();
   assert.equal(conversation.pendingMessageId, messages[0].id, "Opening the project exposes the prompt for the existing first-turn flow");
   assert.match(readFileSync(join(store.getProject(projectId)!.workspacePath, "webuse.yaml"), "utf8"), /spiders: \{\}/);
-  assert.ok(homeSnapshot().messages.at(-1)?.metadata.error);
+  assert.ok(creationSnapshot().messages.at(-1)?.metadata.error);
   const ownRequests = new Set<number>([submittedMessageId]);
-  assert.equal(createdProjectHref(homeSnapshot().messages, ownRequests), href);
+  assert.equal(createdProjectHref(creationSnapshot().messages, ownRequests), href);
+  assert.equal(createdProjectHref(homeSnapshot().messages, ownRequests), undefined, "Project handoffs stay in their originating Webie conversation");
   ownRequests.clear();
-  assert.equal(createdProjectHref(homeSnapshot().messages, ownRequests), undefined, "Returning home or completing navigation does not redirect again");
-  assert.equal(createdProjectHref(homeSnapshot().messages, new Set([submittedMessageId + 1])), undefined, "Other tabs and unrelated requests do not redirect");
+  assert.equal(createdProjectHref(creationSnapshot().messages, ownRequests), undefined, "Returning home or completing navigation does not redirect again");
+  assert.equal(createdProjectHref(creationSnapshot().messages, new Set([submittedMessageId + 1])), undefined, "Other tabs and unrelated requests do not redirect");
   const [create] = createHomeProjectTools(submittedMessageId, "medium");
   const invokeCreate = (args: { name: string; prompt: string }, signal?: AbortSignal) => create.execute("create", args, signal, undefined, {} as never);
   await assert.rejects(() => invokeCreate({ name: "   ", prompt: crawlerPrompt }), /name/i);
@@ -187,7 +234,8 @@ try {
   assert.equal(store.countProjects(), projectCount + 1, "Invalid, conflicting, and aborted calls leave no new projects");
   console.log("Home passed: statuses, settings, persistent context, queue/Stop, project creation and handoff, duplicate/conflict handling, thinking, validation, and model failure.");
 } finally {
-  DELETE(); await waitFor(() => !runtime.homeAssistant);
+  for (const row of sqlite.prepare("SELECT id FROM home_threads").all()) stopHomeTurn(Number(row.id));
+  await waitFor(() => !runtime.homeAssistant);
   globalThis.fetch = originalFetch; saveSettings(originalSettings); runtime.orchestrator.stopping = wasStopping;
-  sqlite.exec("DELETE FROM home_messages; UPDATE settings SET value = json_object('entries', json('[]'), 'thinkingLevel', 'medium') WHERE key = 'home-state'");
+  sqlite.exec("DELETE FROM home_messages; DELETE FROM home_threads WHERE id != 1; UPDATE home_threads SET state = json_object('entries', json('[]'), 'thinkingLevel', 'medium') WHERE id = 1");
 }

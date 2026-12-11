@@ -3,6 +3,7 @@ import { A, useLocation } from "@solidjs/router";
 import ProjectNavigation from "~/components/ProjectNavigation";
 import ModelIndicator from "~/components/ModelIndicator";
 import UsageTelemetry from "~/components/UsageTelemetry";
+import ThemeToggle from "~/components/ThemeToggle";
 import { For, Show, type ParentProps } from "solid-js";
 import { useSidebar } from "~/components/SidebarProvider";
 import { AiFillCloud, AiFillGithub } from "solid-icons/ai";
@@ -35,25 +36,25 @@ export default function Dashboard(props: ParentProps) {
   const activeProjectId = () => Number(location.pathname.match(/^\/projects\/(\d+)(?:\/|$)/)?.[1]);
 
   const projectList = (id: string, fill = false) => (
-    <ul id={id} class={`mt-1 space-y-1 overflow-y-auto border-l border-gray-700 pl-2 text-sm ${fill ? "min-h-0 flex-1" : "max-h-[40vh]"}`}>
-      <Show when={projectsLoading()}><li class="px-3 py-2 text-gray-500">Loading projects…</li></Show>
+    <ul id={id} class={`mt-1 space-y-1 overflow-y-auto border-l border-border pl-2 text-sm ${fill ? "min-h-0 flex-1" : "max-h-[40vh]"}`}>
+      <Show when={projectsLoading()}><li class="px-3 py-2 text-muted-foreground">Loading projects…</li></Show>
       <Show when={projectsError()}>
-        <li><button type="button" class="px-3 py-2 text-left text-amber-300" onClick={() => refreshProjects()}>Could not load projects. Retry</button></li>
+        <li><button type="button" class="px-3 py-2 text-left text-warning" onClick={() => refreshProjects()}>Could not load projects. Retry</button></li>
       </Show>
-      <For each={projects()} fallback={<Show when={!projectsLoading() && !projectsError()}><li class="px-3 py-2 text-gray-500">No projects yet.</li></Show>}>
+      <For each={projects()} fallback={<Show when={!projectsLoading() && !projectsError()}><li class="px-3 py-2 text-muted-foreground">No projects yet.</li></Show>}>
         {project => <ProjectNavigation project={project} active={activeProjectId() === project.id} />}
       </For>
     </ul>
   );
 
   return (
-    <div class="fixed inset-0 flex flex-col bg-gray-900 text-white md:flex-row">
-      <header class="shrink-0 border-b border-gray-700 bg-gray-800 px-3 py-3 md:hidden">
+    <div class="fixed inset-0 flex flex-col bg-background text-foreground md:flex-row">
+      <header class="shrink-0 border-b border-border bg-sidebar px-3 py-3 md:hidden">
         <div class="mb-3 flex items-center justify-between gap-3">
-          <A href="/" class="text-lg font-bold text-sky-400">
+          <A href="/" class="text-lg font-bold text-primary">
             webuse
           </A>
-          <div class="min-w-0 max-w-[70%]"><ModelIndicator /></div>
+          <div class="flex min-w-0 max-w-[70%] items-center gap-2"><ModelIndicator /><ThemeToggle /></div>
         </div>
         <nav class="-mx-3 overflow-x-auto px-3">
           <ul class="flex min-w-max gap-2">
@@ -67,12 +68,12 @@ export default function Dashboard(props: ParentProps) {
       </header>
 
       <aside
-        class={`group/sidebar relative hidden shrink-0 flex-col border-r border-gray-700 bg-gray-800 transition-[width,padding] duration-200 md:flex ${
+        class={`group/sidebar relative hidden shrink-0 flex-col border-r border-border bg-sidebar transition-[width,padding] duration-200 md:flex ${
           collapsed() ? "w-18 px-3 py-6" : "w-64 p-6"
         }`}
       >
         <div class={`mb-6 flex h-8 shrink-0 items-center ${collapsed() ? "justify-center" : ""}`}>
-          <A href="/" class={`min-w-0 font-bold text-sky-400 ${collapsed() ? "text-xs" : "text-xl"}`}>
+          <A href="/" class={`min-w-0 font-bold text-primary ${collapsed() ? "text-xs" : "text-xl"}`}>
             webuse
           </A>
         </div>
@@ -96,7 +97,7 @@ export default function Dashboard(props: ParentProps) {
           </ul>
         </nav>
         <Button size="icon" variant="secondary"
-          class="absolute -right-4 top-6 z-20 border-0 bg-gray-800 opacity-0 transition-opacity hover:bg-gray-700 group-hover/sidebar:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+          class="absolute -right-4 top-6 z-20 border-0 bg-sidebar opacity-0 transition-opacity hover:bg-secondary group-hover/sidebar:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           aria-label={collapsed() ? "Expand navigation" : "Collapse navigation"}
           aria-expanded={!collapsed()}
           title={collapsed() ? "Expand navigation" : "Collapse navigation"}
@@ -109,13 +110,13 @@ export default function Dashboard(props: ParentProps) {
             <FiChevronsLeft size={15} stroke-width={2} aria-hidden="true" />
           )}
         </Button>
-        <hr class="my-4 h-px w-full shrink-0 border-0 bg-gray-700" />
-        <div class={`flex shrink-0 flex-col gap-2 text-sm text-gray-500 ${collapsed() ? "items-center" : ""}`}>
+        <hr class="my-4 h-px w-full shrink-0 border-0 bg-secondary" />
+        <div class={`flex shrink-0 flex-col gap-2 text-sm text-muted-foreground ${collapsed() ? "items-center" : ""}`}>
           <div class="flex items-center gap-2">
             <AiFillGithub size={16} aria-hidden="true" />
             <Show when={!collapsed()}>
               <span>github:</span>
-              <a class="text-sky-400 hover:text-sky-300" href="https://github.com/lexiforest/webuse">
+              <a class="text-primary hover:text-primary-hover" href="https://github.com/lexiforest/webuse">
                 lexiforest/webuse
               </a>
             </Show>
@@ -124,7 +125,7 @@ export default function Dashboard(props: ParentProps) {
             <AiFillCloud size={16} aria-hidden="true" />
             <Show when={!collapsed()}>
               <span>hosting:</span>
-              <a class="text-sky-400 hover:text-sky-300" href="https://impersonate.pro">
+              <a class="text-primary hover:text-primary-hover" href="https://impersonate.pro">
                 impersonate.pro
               </a>
             </Show>
@@ -132,9 +133,9 @@ export default function Dashboard(props: ParentProps) {
         </div>
       </aside>
 
-      <main class="min-h-0 min-w-0 flex-grow overflow-auto bg-gray-800">
+      <main class="min-h-0 min-w-0 flex-grow overflow-auto bg-background">
         <div class="flex h-full min-h-full w-full flex-col px-3">
-          <div class="fixed right-3 top-3 z-40 hidden max-w-48 md:block"><ModelIndicator /></div>
+          <div class="fixed right-3 top-3 z-40 hidden items-center gap-2 md:flex"><div class="min-w-0 max-w-48"><ModelIndicator /></div><ThemeToggle /></div>
           <UsageTelemetry />
           {props.children}
         </div>
@@ -149,8 +150,8 @@ function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boole
       <div class="projects-navigation-row relative shrink-0">
       <A href="/projects" aria-label="Projects" aria-current={props.active ? "page" : undefined}
         title={props.compact ? "Projects" : undefined}
-        class={`relative flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-sky-600 text-white" : "text-gray-300 hover:bg-gray-700"} ${props.compact ? "justify-center px-2" : "pl-4 pr-10"}`}>
-        <span class={`grid h-6 w-6 shrink-0 place-items-center rounded ${props.active ? "bg-sky-500/30 text-white" : "bg-gray-700 text-sky-300"}`}>
+        class={`relative flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-primary/15 text-primary" : "text-foreground hover:bg-secondary"} ${props.compact ? "justify-center px-2" : "pl-4 pr-10"}`}>
+        <span class={`grid h-6 w-6 shrink-0 place-items-center rounded ${props.active ? "bg-primary/10 text-primary" : "bg-card text-muted-foreground"}`}>
           <FiFolder size={17} stroke-width={2} aria-hidden="true" />
         </span>
         <Show when={!props.compact}>
@@ -160,12 +161,12 @@ function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boole
       <Show when={!props.compact}>
         <button type="button" aria-label={props.open ? "Collapse projects" : "Expand projects"}
           aria-expanded={props.open} aria-controls={props.controls} onClick={props.onToggle}
-          class="absolute left-0 top-0 grid h-full w-4 place-items-center rounded text-gray-400 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-400">
+          class="absolute left-0 top-0 grid h-full w-4 place-items-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
           <Show when={props.open} fallback={<FiChevronRight size={14} aria-hidden="true" />}><FiChevronDown size={14} aria-hidden="true" /></Show>
         </button>
       </Show>
       <A href="/projects/create" aria-label="Create project" title="Create project"
-        class={`projects-create-action absolute grid place-items-center rounded text-gray-300 hover:bg-gray-600 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-400 ${props.compact ? "right-0 top-0 h-5 w-5 bg-gray-800" : "right-1 top-1 h-8 w-8"}`}>
+        class={`projects-create-action absolute grid place-items-center rounded text-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${props.compact ? "right-0 top-0 h-5 w-5 bg-sidebar" : "right-1 top-1 h-8 w-8"}`}>
         <FiPlus size={16} aria-hidden="true" />
       </A>
       </div>
@@ -184,12 +185,12 @@ function Tab(props: { href: string; label: string; icon: IconTypes; active: bool
         aria-current={props.active ? "page" : undefined}
         title={props.compact ? props.label : undefined}
         class={`flex items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${
-          props.active ? "bg-sky-600 text-white" : "text-gray-300 hover:bg-gray-700"
+          props.active ? "bg-primary/15 text-primary" : "text-foreground hover:bg-secondary"
         } ${props.compact ? "justify-center px-2" : "px-4"}`}
       >
         <span
           class={`grid h-6 w-6 shrink-0 place-items-center rounded ${
-            props.active ? "bg-sky-500/30 text-white" : "bg-gray-700 text-sky-300"
+            props.active ? "bg-primary/10 text-primary" : "bg-card text-muted-foreground"
           }`}
           aria-hidden="true"
         >

@@ -44,15 +44,15 @@ export default function ProjectNavigation(props: { project: { id: number; name: 
     finally { setCreating(false); }
   };
   return <li>
-    <div class={`flex items-center rounded ${props.active ? "bg-sky-500/15 text-sky-300" : "text-gray-300 hover:bg-gray-700"}`}>
+    <div class={`flex items-center rounded ${props.active ? "bg-primary/15 text-primary" : "text-foreground hover:bg-secondary"}`}>
       <button type="button" class="shrink-0 p-1" aria-label={`Threads in ${props.project.name}`} aria-expanded={open()} onClick={() => setOpen(value => !value)}>{open() ? <FiChevronDown size={12} /> : <FiChevronRight size={12} />}</button>
       <A class="min-w-0 flex-1 truncate py-2 pr-2" title={props.project.name} href={`/projects/${props.project.id}`}>{props.project.name}</A>
     </div>
     <Show when={open()}>
-      <ul class="ml-3 border-l border-gray-700 pl-2 text-xs">
-        <For each={state.threads}>{thread => <li><A href={`/projects/${props.project.id}/threads/${thread.id}`} title={thread.title} aria-current={props.active && selected() === thread.id ? "page" : undefined} class={`block truncate rounded px-2 py-2 ${props.active && selected() === thread.id ? "bg-gray-700 text-white" : "text-gray-400 hover:text-white"}`}>{thread.running ? "● " : thread.queued ? "◷ " : ""}{thread.title}</A></li>}</For>
-        <li><button class="flex items-center gap-1 px-2 py-2 text-gray-400 hover:text-white" type="button" disabled={creating()} onClick={() => void create()}><FiPlus size={12} />New thread</button></li>
-        <Show when={error()}><li><button class="px-2 py-1 text-amber-300" type="button" onClick={() => void refresh()}>Could not load threads. Retry</button></li></Show>
+      <ul class="ml-3 border-l border-border pl-2 text-xs">
+        <For each={state.threads}>{thread => <li><A href={`/projects/${props.project.id}/threads/${thread.id}`} title={thread.title} aria-current={props.active && selected() === thread.id ? "page" : undefined} class={`block truncate rounded px-2 py-2 ${props.active && selected() === thread.id ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{thread.running ? "● " : thread.queued ? "◷ " : ""}{thread.title}</A></li>}</For>
+        <li><button class="flex items-center gap-1 px-2 py-2 text-muted-foreground hover:text-foreground" type="button" disabled={creating()} onClick={() => void create()}><FiPlus size={12} />New thread</button></li>
+        <Show when={error()}><li><button class="px-2 py-1 text-warning" type="button" onClick={() => void refresh()}>Could not load threads. Retry</button></li></Show>
       </ul>
     </Show>
   </li>;

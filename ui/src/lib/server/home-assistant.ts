@@ -7,37 +7,40 @@ import { createStatusTools } from "./home-status";
 import { createMonitorTools } from "./monitor-tools";
 import { createGlobalSettingsTools } from "./global-settings-tools";
 import { createHomeProjectTools } from "./home-project-tools";
+import { appendHomeMessage, defaultHomeThreadId, getHomeThread } from "./home-threads";
 import { harnessLimits } from "./settings";
 import type { ThinkingLevel } from "../thinking";
 import { recordTelemetry, durationBucket, countBucket, telemetryTool, telemetryError } from "./telemetry";
 
 type HomeRow = { id: number; role: "user" | "assistant"; content: string; metadata: string; pending: number };
-function homeState(): { entries: FileEntry[]; thinkingLevel: ThinkingLevel } {
-  return JSON.parse(String(sqlite.prepare("SELECT value FROM settings WHERE key = 'home-state'").get()!.value));
+function homeState(threadId: number): { entries: FileEntry[]; thinkingLevel: ThinkingLevel } {
+  return JSON.parse(String(sqlite.prepare("SELECT state FROM home_threads WHERE id = ?").get(threadId)!.state));
 }
-function saveHomeEntries(manager: SessionManager) {
-  sqlite.prepare("UPDATE settings SET value = json_set(value, '$.entries', json(?)), updated_at = ? WHERE key = 'home-state'")
-    .run(JSON.stringify([manager.getHeader()!, ...manager.getEntries()]), Date.now());
+function saveHomeEntries(threadId: number, manager: SessionManager) {
+  sqlite.prepare("UPDATE home_threads SET state = json_set(state, '$.entries', json(?)) WHERE id = ?")
+    .run(JSON.stringify([manager.getHeader()!, ...manager.getEntries()]), threadId);
 }
-export function homeMessages() {
-  return (sqlite.prepare("SELECT id, role, content, metadata, pending FROM home_messages ORDER BY id").all() as HomeRow[]).map(row => ({ id: row.id, role: row.role, content: row.content, metadata: { ...JSON.parse(row.metadata), queued: !!row.pending } }));
+export function homeMessages(threadId = defaultHomeThreadId) {
+  return (sqlite.prepare("SELECT id, role, content, metadata, pending FROM home_messages WHERE thread_id = ? ORDER BY id").all(threadId) as HomeRow[]).map(row => ({ id: row.id, role: row.role, content: row.content, metadata: { ...JSON.parse(row.metadata), queued: !!row.pending } }));
 }
-export function homeSnapshot() {
-  const state = sqlite.prepare("SELECT json_extract(value, '$.thinkingLevel') AS thinking_level FROM settings WHERE key = 'home-state'").get() as { thinking_level: ThinkingLevel };
-  const turn = runtime.homeAssistant?.turn;
-  return { messages: homeMessages(), thinkingLevel: state.thinking_level, running: !!turn, progress: turn ? { text: turn.text, thinking: turn.thinking, tools: turn.tools, status: turn.status } : undefined };
+export function homeSnapshot(threadId = defaultHomeThreadId) {
+  const thread = getHomeThread(threadId)!;
+  const active = runtime.homeAssistant?.turn;
+  const turn = active?.sessionId === threadId ? active : undefined;
+  const messages = homeMessages(threadId);
+  return { thread, messages, thinkingLevel: thread.thinkingLevel, running: !!turn, waiting: !turn && messages.some(message => message.metadata.queued), progress: turn ? { text: turn.text, thinking: turn.thinking, tools: turn.tools, status: turn.status } : undefined };
 }
-export function queueHomeMessage(content: string) {
-  const result = sqlite.prepare("INSERT INTO home_messages (role, content, pending, created_at) VALUES ('user', ?, 1, ?)").run(content, Date.now());
+export function queueHomeMessage(content: string, threadId = defaultHomeThreadId) {
+  const id = appendHomeMessage(threadId, "user", content, {}, true);
   startHomeTurn();
-  return Number(result.lastInsertRowid);
+  return id;
 }
-export function setHomeThinking(level: ThinkingLevel) {
-  sqlite.prepare("UPDATE settings SET value = json_set(value, '$.thinkingLevel', ?), updated_at = ? WHERE key = 'home-state'").run(level, Date.now());
+export function setHomeThinking(level: ThinkingLevel, threadId = defaultHomeThreadId) {
+  sqlite.prepare("UPDATE home_threads SET state = json_set(state, '$.thinkingLevel', ?) WHERE id = ?").run(level, threadId);
 }
-export function stopHomeTurn() {
-  sqlite.prepare("UPDATE home_messages SET pending = 0, metadata = json_set(metadata, '$.cancelled', json('true')) WHERE pending = 1").run();
-  runtime.homeAssistant?.controller.abort();
+export function stopHomeTurn(threadId = defaultHomeThreadId) {
+  sqlite.prepare("UPDATE home_messages SET pending = 0, metadata = json_set(metadata, '$.cancelled', json('true')) WHERE pending = 1 AND thread_id = ?").run(threadId);
+  if (runtime.homeAssistant?.turn.sessionId === threadId) runtime.homeAssistant.controller.abort();
 }
 
 function resources(): ResourceLoader {
@@ -53,13 +56,13 @@ function resources(): ResourceLoader {
 export function startHomeTurn() {
   if (runtime.homeAssistant || runtime.orchestrator.stopping) return;
   const next = transaction(() => {
-    const row = sqlite.prepare("SELECT id, content FROM home_messages WHERE pending = 1 ORDER BY id LIMIT 1").get() as { id: number; content: string } | undefined;
+    const row = sqlite.prepare("SELECT id, content, thread_id FROM home_messages WHERE pending = 1 ORDER BY id LIMIT 1").get() as { id: number; content: string; thread_id: number } | undefined;
     if (row) sqlite.prepare("UPDATE home_messages SET pending = 0 WHERE id = ?").run(row.id);
     return row;
   })();
   if (!next) return;
   const controller = new AbortController();
-  const turn: AssistantTurn = { sessionId: 0, text: "", thinking: "", tools: [], status: "", listeners: new Set() };
+  const turn: AssistantTurn = { sessionId: next.thread_id, text: "", thinking: "", tools: [], status: "", listeners: new Set() };
   runtime.homeAssistant = { controller, turn };
   void runHomeTurn(next.id, next.content, controller.signal, turn).catch(error => {
     console.error("Could not save Webie response", error);
@@ -80,9 +83,9 @@ async function runHomeTurn(requestMessageId: number, message: string, signal: Ab
     const stopForLimit = (reason: string) => { limitReason = reason; void session?.abort(); };
     const { modelRuntime, model, budgets } = await createAssistantModel();
     signal.throwIfAborted();
-    const saved = homeState(), entries = saved.entries;
+    const saved = homeState(turn.sessionId), entries = saved.entries;
     manager = SessionManager.inMemory(process.cwd(), undefined, entries.length ? entries : undefined);
-    const tools = [...createStatusTools(), ...createMonitorTools(), ...createGlobalSettingsTools(), ...createHomeProjectTools(requestMessageId, saved.thinkingLevel)];
+    const tools = [...createStatusTools(), ...createMonitorTools(), ...createGlobalSettingsTools(), ...createHomeProjectTools(requestMessageId, saved.thinkingLevel, turn.sessionId)];
     ({ session } = await createAgentSession({ cwd: process.cwd(), modelRuntime, model, thinkingLevel: saved.thinkingLevel,
       tools: tools.map(tool => tool.name), customTools: tools, resourceLoader: resources(), sessionManager: manager,
       settingsManager: SettingsManager.inMemory({ compaction: budgets.compaction, retry: { enabled: true, maxRetries: 2 }, cacheWarming: "off" }),
@@ -92,7 +95,7 @@ async function runHomeTurn(requestMessageId: number, message: string, signal: Ab
     signal.addEventListener("abort", abort, { once: true }); signal.throwIfAborted();
     if (limits.turnTimeoutSeconds) timer = setTimeout(() => stopForLimit("Reached the configured turn time limit."), limits.turnTimeoutSeconds * 1000);
     unsubscribe = session.subscribe(event => {
-      if (event.type === "entry_appended" || event.type === "turn_end") saveHomeEntries(manager!);
+      if (event.type === "entry_appended" || event.type === "turn_end") saveHomeEntries(turn.sessionId, manager!);
       if (event.type === "message_start" && event.message.role === "assistant") turn.text = "";
       if (event.type === "message_update") {
         const update = event.assistantMessageEvent;
@@ -128,12 +131,12 @@ async function runHomeTurn(requestMessageId: number, message: string, signal: Ab
   } catch (cause) { if (!signal.aborted && !limitReason) error = cause instanceof Error ? cause.message : String(cause); }
   finally {
     clearTimeout(timer); signal.removeEventListener("abort", abort); unsubscribe?.(); session?.dispose();
-    if (manager) saveHomeEntries(manager);
+    if (manager) saveHomeEntries(turn.sessionId, manager);
   }
   let content = turn.text.trim();
   recordTelemetry("turn_completed", { feature: "home", outcome: signal.aborted || limitReason ? "cancelled" : error ? "failed" : "succeeded", duration: durationBucket(Date.now() - started), tools: countBucket(turn.tools.length), retries: countBucket(retries) });
   if (signal.aborted) content += "\n\nStopped.";
   if (limitReason) content += `\n\n${limitReason} Send another message to continue.`;
   if (error) content += `\n\nWebie error: ${error}`;
-  sqlite.prepare("INSERT INTO home_messages (role, content, metadata, created_at) VALUES ('assistant', ?, ?, ?)").run(content.trim(), JSON.stringify({ thinking: turn.thinking.trim(), toolResults: turn.tools, stopped: signal.aborted, error }), Date.now());
+  appendHomeMessage(turn.sessionId, "assistant", content.trim(), { thinking: turn.thinking.trim(), toolResults: turn.tools, stopped: signal.aborted, error });
 }

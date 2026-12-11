@@ -200,7 +200,7 @@ export default function Harness(props: HarnessProps) {
       <div ref={messagesElement} class="llm-messages" onScroll={handleChatScroll}>
         <Show
           when={!props.loading}
-          fallback={<div class="text-sm text-gray-500">Loading messages...</div>}
+          fallback={<div class="text-sm text-muted-foreground">Loading messages...</div>}
         >
           <Show
             when={props.messages?.length || props.pending}
@@ -217,8 +217,8 @@ export default function Harness(props: HarnessProps) {
                 <article class={`llm-message ${message().role}`}>
                   <div class="llm-message-role">
                     {message().role === "user" ? userName() : assistantName()}
-                    <Show when={message().metadata?.queued}><span class="ml-2 text-sky-300">Queued</span></Show>
-                    <Show when={message().metadata?.cancelled}><span class="ml-2 text-gray-400">Cancelled</span></Show>
+                    <Show when={message().metadata?.queued}><span class="ml-2 text-primary">Queued</span></Show>
+                    <Show when={message().metadata?.cancelled}><span class="ml-2 text-muted-foreground">Cancelled</span></Show>
                   </div>
                   <Show when={message().metadata?.toolResults?.length}>
                     <details class="llm-message-meta llm-tool-activities">

@@ -31,7 +31,7 @@ export default function TableView<T>(props: TableViewProps<T>) {
               each={props.items}
               fallback={
                 <tr>
-                  <td class="py-10 text-center text-gray-500" colspan={props.columns.length}>
+                  <td class="py-10 text-center text-muted-foreground" colspan={props.columns.length}>
                     {props.loading
                       ? props.loadingText ?? "Loading..."
                       : props.emptyText ?? "No rows yet."}
