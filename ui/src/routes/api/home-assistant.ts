@@ -7,8 +7,8 @@ export function GET() { startHomeTurn(); return json(homeSnapshot()); }
 export async function POST(event: APIEvent) {
   const value = await body(event);
   if (typeof value?.message !== "string" || !value.message.trim() || value.message.length > 32_000) return json({ error: "A message is required and must be under 32,000 characters." }, 400);
-  queueHomeMessage(value.message.trim());
-  return json(homeSnapshot(), 202);
+  const submittedMessageId = queueHomeMessage(value.message.trim());
+  return json({ ...homeSnapshot(), submittedMessageId }, 202);
 }
 export async function PATCH(event: APIEvent) {
   const value = await body(event);

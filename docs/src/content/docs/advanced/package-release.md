@@ -64,7 +64,7 @@ publishes releases.
 and attaches all artifacts to a GitHub release after both publishes succeed.
 Manual runs through **Actions → Release →
 Run workflow** build and test without publishing. Tags must match the version in
-`pyproject.toml` and root `package.json`, for example `v0.0.2` for version `0.0.2`.
+`pyproject.toml` and root `package.json`, for example `v0.0.3` for version `0.0.3`.
 
 Configure [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/adding-a-publisher/)
 once, without an API token:
@@ -88,11 +88,11 @@ once, without an API token:
 For each release, update `project.version` in `pyproject.toml`, `version` in root
 `package.json`, and `__version__` in `src/webuse/__init__.py`, then run `uv lock`.
 Commit the version changes and workflow. After CI passes, tag that commit
-with the matching version and push the tag. For example, for version `0.0.2`:
+with the matching version and push the tag. For example, for version `0.0.3`:
 
 ```bash
-git tag v0.0.2
-git push origin v0.0.2
+git tag v0.0.3
+git push origin v0.0.3
 ```
 
 The Release workflow checks the tag, runs Python lint and tests, builds both
@@ -148,7 +148,7 @@ manual Release run, extract the artifact ZIP, then authenticate and publish:
 
 ```bash
 npm login
-npm publish ./brimp-webuse-0.0.2.tgz --access public
+npm publish ./brimp-webuse-0.0.3.tgz --access public
 ```
 
 Configure the trusted publisher afterward; subsequent version tags publish both

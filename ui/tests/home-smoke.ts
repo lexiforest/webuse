@@ -11,7 +11,10 @@ import { homeOverview, inspectStatusExecution, listStatusExecutions } from "../s
 import { homeSnapshot, queueHomeMessage, startHomeTurn } from "../src/lib/server/home-assistant";
 import { GET, POST, PATCH, DELETE } from "../src/routes/api/home-assistant";
 import { GET as overview } from "../src/routes/api/home";
+import { GET as projectConversation } from "../src/routes/api/assistant-project";
 import { diagnosticsFixture } from "./diagnostics-fixture";
+import { createHomeProjectTools } from "../src/lib/server/home-project-tools";
+import { createdProjectHref } from "../src/lib/home-project";
 
 const event = (body: unknown) => ({ request: new Request("http://localhost/api/home-assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) }) as APIEvent;
 const originalSettings = getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
@@ -20,15 +23,16 @@ const waitFor = async (check: () => boolean) => {
   while (!check()) { assert.ok(Date.now() < deadline, "Webie did not reach expected state"); await new Promise(resolve => setTimeout(resolve, 10)); }
 };
 const requests: any[] = [];
-let mode: "tools" | "chat" | "hold" | "error" | "settings" = "tools", turn = 0;
+let mode: "tools" | "chat" | "hold" | "error" | "settings" | "create" = "tools", turn = 0;
+const crawlerPrompt = "Crawl https://books.toscrape.com/ and save titles and prices to JSONL. Limit the sample to 3 pages.";
 let finish: (() => void) | undefined;
 globalThis.fetch = async (input, init) => {
   assert.equal(String(input), "http://home.invalid/v1/responses");
   const request = JSON.parse(String(init?.body)); requests.push(request);
-  assert.deepEqual(request.tools.map((tool: any) => tool.name).sort(), ["get_global_settings", "inspect_execution", "list_executions", "monitor_project", "monitor_status", "project_status", "update_global_settings"], "Interactive Webie has settings tools, but no native filesystem, shell, or crawler mutation tools");
+  assert.deepEqual(request.tools.map((tool: any) => tool.name).sort(), ["create_project", "get_global_settings", "inspect_execution", "list_executions", "monitor_project", "monitor_status", "project_status", "update_global_settings"], "Interactive Webie can create projects and edit global settings, without native filesystem, shell, or execution tools");
   assert.ok(!JSON.stringify(request.input).includes("PRIVATE_PROJECT_CONTEXT"));
   assert.ok(!JSON.stringify(request.input).includes("PRIVATE_HOME_SETTINGS_KEY"), "Settings tool results must not expose the configured API key");
-  if (mode === "error") return new Response(JSON.stringify({ error: { message: "Model unavailable" } }), { status: 400 });
+  if (mode === "error" || (mode === "create" && turn === 2)) return new Response(JSON.stringify({ error: { message: "Model unavailable" } }), { status: 400 });
   const chunk = encodedResponseChunks();
   if (mode === "hold") return new Response(new ReadableStream({ start(output) {
     output.enqueue(chunk({ role: "assistant", content: "Checking runs.", reasoning_content: "Read current evidence." }));
@@ -39,9 +43,10 @@ globalThis.fetch = async (input, init) => {
     { name: "get_global_settings", arguments: "{}" },
     { name: "update_global_settings", arguments: JSON.stringify({ runtime: { concurrency: 3 }, harness: { maxToolCalls: 20 } }) },
   ][turn++] : undefined;
-  const tools = settingsTool || (mode === "tools" && turn++ === 0);
+  const createTool = mode === "create" ? (turn++, { name: "create_project", arguments: JSON.stringify({ name: "Webie books", prompt: crawlerPrompt }) }) : undefined;
+  const tools = createTool || settingsTool || (mode === "tools" && turn++ === 0);
   return new Response(new ReadableStream({ start(output) {
-    output.enqueue(chunk({ role: "assistant", ...(tools ? { content: "Let me check project statuses first.", tool_calls: [{ index: 0, id: `status-${turn}`, type: "function", function: settingsTool || { name: "project_status", arguments: "{}" } }] } : { content: "Review the latest execution in [your project](/projects/1)." }) }));
+    output.enqueue(chunk({ role: "assistant", ...(tools ? { content: "Let me check project statuses first.", tool_calls: [{ index: 0, id: `status-${turn}`, type: "function", function: createTool || settingsTool || { name: "project_status", arguments: "{}" } }] } : { content: "Review the latest execution in [your project](/projects/1)." }) }));
     output.enqueue(chunk({}, tools ? "tool_calls" : "stop")); output.close();
   } }), { headers: { "content-type": "text/event-stream" } });
 };
@@ -106,7 +111,7 @@ try {
   assert.match((sqlite.prepare("SELECT json_extract(value, '$.entries') AS entries FROM settings WHERE key = 'home-state'").get() as { entries: string }).entries, /HOME_FIRST/);
   mode = "chat"; queueHomeMessage("HOME_SECOND: create a crawler"); await waitFor(() => !runtime.homeAssistant);
   assert.ok(JSON.stringify(requests.at(-1).input).includes("HOME_FIRST"), "Home restores its own Pi session");
-  assert.deepEqual(store.listProjects(), before.projects, "Home conversation does not create projects");
+  assert.deepEqual(store.listProjects(), before.projects, "A chat response without a creation tool call does not create projects");
   assert.deepEqual(store.listMessages(thread.id), before.messages);
   assert.deepEqual(store.getAssistantState(thread.id), before.state);
   assert.equal(readFileSync(join(project.workspacePath, "crawler.py"), "utf8"), "do not edit");
@@ -143,7 +148,44 @@ try {
   assert.equal((getSettings().llm as { apiKey: string }).apiKey, "PRIVATE_HOME_SETTINGS_KEY");
   assert.equal(homeSnapshot().messages.at(-1)?.metadata.error, undefined);
   assert.deepEqual(homeSnapshot().messages.at(-1)?.metadata.toolResults.map((tool: { name: string; status: string }) => [tool.name, tool.status]), [["get_global_settings", "succeeded"], ["update_global_settings", "succeeded"]]);
-  console.log("Home passed: live statuses, diagnostics, history filters, bounded logs, scoped Pi tools, isolated persistent context, queue/Stop, restart queue, thinking, validation, and model failure.");
+
+  mode = "create"; turn = 0;
+  const projectCount = store.countProjects();
+  const submitted = await POST(event({ message: crawlerPrompt }));
+  assert.equal(submitted.status, 202);
+  const { submittedMessageId } = await submitted.json();
+  assert.ok(Number.isInteger(submittedMessageId));
+  await waitFor(() => !runtime.homeAssistant);
+  assert.equal(store.countProjects(), projectCount + 1, "Repeated creation calls in one turn reuse the project");
+  const handoff = homeSnapshot().messages.find(message => message.metadata.projectCreated?.requestMessageId === submittedMessageId)!;
+  assert.ok(handoff, "The handoff survives a model error after successful creation");
+  const { projectId, sessionId } = handoff.metadata.projectCreated;
+  const href = `/projects/${projectId}/threads/${sessionId}`;
+  assert.ok(handoff.content.includes(href), "The saved conversation retains a link after returning home");
+  assert.equal(store.getSession(sessionId, projectId)?.thinkingLevel, "high");
+  const messages = store.listMessages(sessionId);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].content, crawlerPrompt);
+  assert.equal(messages[0].metadata.pending, true, "The project conversation starts with the queued crawler request");
+  const conversation = await projectConversation({ request: new Request(`http://localhost/api/assistant-project?project_id=${projectId}&session_id=${sessionId}`) } as APIEvent).json();
+  assert.equal(conversation.pendingMessageId, messages[0].id, "Opening the project exposes the prompt for the existing first-turn flow");
+  assert.match(readFileSync(join(store.getProject(projectId)!.workspacePath, "webuse.yaml"), "utf8"), /spiders: \{\}/);
+  assert.ok(homeSnapshot().messages.at(-1)?.metadata.error);
+  const ownRequests = new Set<number>([submittedMessageId]);
+  assert.equal(createdProjectHref(homeSnapshot().messages, ownRequests), href);
+  ownRequests.clear();
+  assert.equal(createdProjectHref(homeSnapshot().messages, ownRequests), undefined, "Returning home or completing navigation does not redirect again");
+  assert.equal(createdProjectHref(homeSnapshot().messages, new Set([submittedMessageId + 1])), undefined, "Other tabs and unrelated requests do not redirect");
+  const [create] = createHomeProjectTools(submittedMessageId, "medium");
+  const invokeCreate = (args: { name: string; prompt: string }, signal?: AbortSignal) => create.execute("create", args, signal, undefined, {} as never);
+  await assert.rejects(() => invokeCreate({ name: "   ", prompt: crawlerPrompt }), /name/i);
+  await assert.rejects(() => invokeCreate({ name: "Invalid prompt", prompt: "   " }), /prompt/i);
+  await assert.rejects(() => invokeCreate({ name: "Invalid prompt", prompt: "x".repeat(32001) }), /prompt/i);
+  await assert.rejects(() => invokeCreate({ name: "Webie books", prompt: crawlerPrompt }), /already exists/i);
+  const aborted = new AbortController(); aborted.abort();
+  await assert.rejects(() => invokeCreate({ name: "Stopped creation", prompt: crawlerPrompt }, aborted.signal), /abort/i);
+  assert.equal(store.countProjects(), projectCount + 1, "Invalid, conflicting, and aborted calls leave no new projects");
+  console.log("Home passed: statuses, settings, persistent context, queue/Stop, project creation and handoff, duplicate/conflict handling, thinking, validation, and model failure.");
 } finally {
   DELETE(); await waitFor(() => !runtime.homeAssistant);
   globalThis.fetch = originalFetch; saveSettings(originalSettings); runtime.orchestrator.stopping = wasStopping;

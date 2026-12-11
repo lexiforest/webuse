@@ -1,6 +1,6 @@
 {
   "name": "@brimp/webuse",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Webuse local UI, Harness, and crawler control plane.",
   "license": "MIT",
   "type": "module",

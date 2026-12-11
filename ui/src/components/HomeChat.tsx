@@ -3,15 +3,17 @@ import { A } from "@solidjs/router";
 import { FiPlus } from "solid-icons/fi";
 import Harness, { type HarnessMessage, type ToolActivity } from "~/components/Harness";
 import type { ThinkingLevel } from "~/lib/thinking";
+import { createdProjectHref, type CreatedHomeProject } from "~/lib/home-project";
 
 type Snapshot = {
-  messages: HarnessMessage[];
+  messages: (HarnessMessage & { metadata?: { projectCreated?: CreatedHomeProject } })[];
   thinkingLevel: ThinkingLevel;
   running: boolean;
   progress?: { text: string; thinking: string; tools: ToolActivity[]; status: string };
 };
 
 export default function HomeChat() {
+  const submittedMessageIds = new Set<number>();
   const [snapshot, setSnapshot] = createSignal<Snapshot>({ messages: [], thinkingLevel: "medium", running: false });
   const [value, setValue] = createSignal("");
   const [loading, setLoading] = createSignal(true);
@@ -21,6 +23,18 @@ export default function HomeChat() {
   const controller = new AbortController();
   let revision = 0, reading = false;
 
+  function applySnapshot(data: Snapshot) {
+    setSnapshot(data);
+    const href = createdProjectHref(data.messages, submittedMessageIds);
+    if (href) {
+      submittedMessageIds.clear();
+      window.dispatchEvent(new Event("webuse:projects-changed"));
+      window.history.pushState(null, "", href);
+      // pushState does not emit popstate; notify the router to render the conversation.
+      window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+    }
+  }
+
   async function refresh() {
     if (reading || action()) return;
     reading = true;
@@ -29,7 +43,7 @@ export default function HomeChat() {
       const response = await fetch("/api/home-assistant", { signal: controller.signal });
       if (!response.ok) throw new Error("Could not refresh Webie. Retrying…");
       const data = await response.json();
-      if (current === revision) { setSnapshot(data); setReadError(undefined); setLoading(false); }
+      if (current === revision) { applySnapshot(data); setReadError(undefined); setLoading(false); }
     } catch (cause) {
       if (!controller.signal.aborted && current === revision) setReadError(String(cause instanceof Error ? cause.message : cause));
     } finally { reading = false; }
@@ -43,7 +57,10 @@ export default function HomeChat() {
       const response = await fetch("/api/home-assistant", { method, signal: controller.signal, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update Webie.");
-      if (!controller.signal.aborted) { setSnapshot(data); setReadError(undefined); return true; }
+      if (!controller.signal.aborted) {
+        if (method === "POST" && Number.isInteger(data.submittedMessageId)) submittedMessageIds.add(data.submittedMessageId);
+        applySnapshot(data); setReadError(undefined); return true;
+      }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not update Webie.");
     } finally { setAction(undefined); }
@@ -68,8 +85,8 @@ export default function HomeChat() {
     </header>
     <Show when={error() || readError()}><div role="alert" class="mb-3 text-sm text-amber-300">{error() || readError()}</div></Show>
     <Harness messages={snapshot().messages} value={value()} onValueChange={setValue} onSubmit={() => void send()}
-      assistantName="Webie" inputLabel="Message to Webie" placeholder="How are my projects doing?"
-      emptyTitle="How are your projects doing?" emptyDescription="Ask about recent runs, failures, or what needs attention."
+      assistantName="Webie" inputLabel="Message to Webie" placeholder="Describe a crawler or ask about your projects…"
+      emptyTitle="What would you like to crawl?" emptyDescription="Describe a new crawler, or ask about recent runs, failures, and settings."
       loading={loading()} submitting={!!action()} busy={snapshot().running} pending={snapshot().running}
       pendingText={snapshot().progress?.status || "Checking project activity…"} streamedText={snapshot().progress?.text}
       streamedThinking={snapshot().progress?.thinking} tools={snapshot().progress?.tools}

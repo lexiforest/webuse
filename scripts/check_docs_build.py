@@ -35,12 +35,15 @@ class Page(HTMLParser):
         self.stack = []
         self.ids = set()
         self.links = []
+        self.images = []
         self.feed(content)
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
         if attrs.get("id"):
             self.ids.add(attrs["id"])
+        if tag == "img" and "src" in attrs:
+            self.images.append(attrs["src"])
         if tag == "a" and "href" in attrs:
             self.links.append(
                 {
@@ -151,6 +154,21 @@ def check_build(directory, base="/"):
             ) and destination.selected != page.selected:
                 errors.append(f"{route}: cross-section sidebar/pagination: {href}")
 
+        for src in page.images:
+            target = urlsplit(
+                urljoin("https://docs.invalid" + base + route.lstrip("/"), src)
+            )
+            if target.netloc != "docs.invalid" or target.scheme not in (
+                "http",
+                "https",
+            ):
+                continue
+            path = unquote(target.path)
+            if not path.startswith(base):
+                errors.append(f"{route}: image outside base: {src}")
+            elif not (root / path[len(base) :]).is_file():
+                errors.append(f"{route}: missing image: {src}")
+
     index_path = root / "llms.txt"
     index = index_path.read_text(encoding="utf-8") if index_path.is_file() else ""
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
@@ -195,7 +213,7 @@ def main():
     if errors:
         raise SystemExit("\n".join(errors))
     print(
-        "Documentation links, navigation, Markdown/skill exports, and version checks passed."
+        "Documentation links, images, navigation, Markdown/skill exports, and version checks passed."
     )
 
 

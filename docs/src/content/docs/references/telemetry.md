@@ -77,7 +77,7 @@ The request is a JSON `POST` with this envelope:
       "event": "tool_completed",
       "day": "2026-11-25",
       "source": "node",
-      "version": "0.0.1",
+      "version": "0.0.3",
       "os": "darwin",
       "arch": "arm64",
       "runtime_major": 22,

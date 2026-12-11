@@ -1,0 +1,38 @@
+import { defineTool } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+import { Check } from "typebox/value";
+import type { ThinkingLevel } from "../thinking";
+import { projectNameError } from "../project-name";
+import { sqlite } from "./db";
+import { store } from "./store";
+import { recordTelemetry } from "./telemetry";
+
+const schema = Type.Object({
+  name: Type.String({ minLength: 1, maxLength: 120 }),
+  prompt: Type.String({ minLength: 1, maxLength: 32_000 }),
+}, { additionalProperties: false });
+
+export function createHomeProjectTools(requestMessageId: number, thinkingLevel: ThinkingLevel) {
+  let created: { projectId: number; sessionId: number; href: string } | undefined;
+  return [defineTool({
+    name: "create_project", label: "Create project",
+    description: "Create a new crawler project when the user asks, and open its first coding conversation. Supply a short project name and a self-contained prompt preserving the user's crawler requirements and relevant context. The prompt is queued for the project Harness; do not claim the crawler is already implemented. The UI opens that conversation automatically. Creates at most one project per home turn; repeated calls return the same project. For changes to an existing project, link to its conversation instead.",
+    parameters: schema,
+    async execute(_id, args, signal) {
+      signal?.throwIfAborted();
+      if (!Check(schema, args) || !args.prompt.trim()) throw new Error("A project name and a non-empty crawler prompt under 32,000 characters are required.");
+      const nameError = projectNameError(args.name);
+      if (nameError) throw new Error(nameError);
+      if (!created) {
+        const project = store.createHarnessProject(args.prompt.trim(), thinkingLevel, args.name);
+        const session = store.getOrCreateSession(project.id)!;
+        created = { projectId: project.id, sessionId: session.id, href: `/projects/${project.id}/threads/${session.id}` };
+        // Persist the handoff before the model continues, including if it fails or is stopped.
+        sqlite.prepare("INSERT INTO home_messages (role, content, metadata, created_at) VALUES ('assistant', ?, ?, ?)")
+          .run(`Created the project. [Continue in its conversation](${created.href}).`, JSON.stringify({ projectCreated: { requestMessageId, projectId: project.id, sessionId: session.id } }), Date.now());
+        recordTelemetry("project_created", { workflow: "harness" });
+      }
+      return { content: [{ type: "text", text: JSON.stringify(created) }], details: {} };
+    },
+  })];
+}

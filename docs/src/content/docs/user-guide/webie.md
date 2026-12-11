@@ -21,6 +21,20 @@ Check books after its next run, or in two hours if it has not finished.
 Cancel the follow-up for books.
 ```
 
+## Create a project in chat
+
+Describe a new crawler in the home conversation:
+
+```text
+Create a books crawler for https://books.toscrape.com/ that saves titles and prices to JSONL.
+```
+
+Webie creates the project and opens its first conversation with your requirements
+queued for the coding Harness. The new conversation uses Webie's selected thinking
+level. A link stays in the home conversation so you can return to the project later.
+The **New project** button remains available for creating a project manually.
+Background monitoring cannot create projects.
+
 ## Global settings in chat
 
 Interactive Webie can read and change global runtime, model, Harness, Prometheus,
