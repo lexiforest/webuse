@@ -40,6 +40,12 @@ textarea {
   font-weight: 500;
 }
 
+.navigation-active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -757,14 +763,18 @@ textarea {
 }
 
 .llm-message-body a {
-  color: var(--primary-hover);
+  color: var(--brand);
   text-decoration: underline;
+}
+
+.llm-message-body a:hover {
+  color: var(--brand-hover);
 }
 
 .llm-message-body code {
   border-radius: 0.25rem;
-  background: var(--secondary);
-  color: var(--foreground);
+  background: var(--info-soft);
+  color: var(--info);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: 0.88em;
   padding: 0.0625rem 0.3125rem;
@@ -857,6 +867,30 @@ textarea {
   cursor: pointer;
 }
 
+.llm-tool-icon {
+  display: inline-block;
+  margin-right: 0.375rem;
+  color: var(--info);
+  vertical-align: -0.125em;
+}
+
+.llm-changed-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.llm-file-chip {
+  max-width: 100%;
+  border-radius: 0.25rem;
+  background: var(--info-soft);
+  color: var(--info);
+  padding: 0.125rem 0.375rem;
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
 .llm-tool-activity {
   margin-top: 0.5rem;
 }
@@ -946,14 +980,19 @@ textarea {
 .llm-send-button {
   min-height: 2.5rem;
   border-radius: 999px;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--brand);
+  color: var(--brand-foreground);
   padding-inline: 1rem;
   font-weight: 700;
 }
 
 .llm-send-button:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: var(--brand-hover);
+}
+
+.llm-send-button:disabled {
+  background: var(--secondary);
+  color: var(--muted-foreground);
 }
 
 .projects-create-action {

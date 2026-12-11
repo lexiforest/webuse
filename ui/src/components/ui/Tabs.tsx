@@ -26,7 +26,7 @@ function TabsList<T extends ValidComponent = "div">(
       class={cn(
         "inline-flex h-9 w-fit shrink-0 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground",
         local.variant === "line" &&
-          "rounded-none bg-transparent p-0 [&_[role=tab]]:h-full [&_[role=tab]]:rounded-none [&_[role=tab]]:border-b-2 [&_[role=tab]]:border-transparent [&_[role=tab]]:bg-transparent [&_[role=tab]]:shadow-none [&_[role=tab][data-selected]]:border-primary",
+          "rounded-none bg-transparent p-0 [&_[role=tab]]:h-full [&_[role=tab]]:rounded-none [&_[role=tab]]:border-b-2 [&_[role=tab]]:border-transparent [&_[role=tab]]:bg-transparent [&_[role=tab]]:shadow-none [&_[role=tab][data-selected]]:border-brand",
         local.class,
       )}
       {...others}
@@ -43,7 +43,7 @@ function TabsTrigger<T extends ValidComponent = "button">(
   return (
     <Primitive.Trigger
       class={cn(
-        "inline-flex h-full shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-3 py-2 text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[selected]:bg-background data-[selected]:text-foreground data-[selected]:shadow-sm",
+        "inline-flex h-full shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-3 py-2 text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[selected]:bg-background data-[selected]:text-brand data-[selected]:shadow-sm",
         local.class,
       )}
       {...others}

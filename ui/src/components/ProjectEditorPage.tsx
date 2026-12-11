@@ -84,7 +84,7 @@ export default function ProjectEditorPage() {
       <Tabs value={activeTab()} onChange={changeTab} class="min-h-0 flex-1" onKeyDown={event => { if (event.key === "Escape") setMenuHidden(false); }}>
         <Show when={!expanded()}>
           <div class="project-chat-menu flex min-w-0 items-center gap-3" classList={{ "project-chat-menu-hidden": menuHidden() }} inert={menuHidden()} aria-hidden={menuHidden()}>
-          <TabsList>
+          <TabsList variant="line">
             <TabsTrigger value="harness">Harness</TabsTrigger>
             <TabsTrigger value="files">{t("Files")}</TabsTrigger>
             <TabsTrigger value="visual">{t("Visual")}</TabsTrigger>

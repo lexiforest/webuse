@@ -154,8 +154,8 @@ function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boole
       <div class="projects-navigation-row relative shrink-0">
       <A href="/projects" aria-label={t("Projects")} aria-current={props.active ? "page" : undefined}
         title={props.compact ? t("Projects") : undefined}
-        class={`relative flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-primary/15 text-primary" : "text-foreground hover:bg-secondary"} ${props.compact ? "justify-center px-2" : "pl-4 pr-10"}`}>
-        <span class={`grid h-6 w-6 shrink-0 place-items-center rounded ${props.active ? "bg-primary/10 text-primary" : "bg-card text-muted-foreground"}`}>
+        class={`relative flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-brand-soft text-brand" : "text-foreground hover:bg-secondary"} ${props.compact ? "justify-center px-2" : "pl-4 pr-10"}`}>
+        <span class={`grid h-6 w-6 shrink-0 place-items-center rounded ${props.active ? "bg-brand/10 text-brand" : "bg-card text-muted-foreground"}`}>
           <FiFolder size={17} stroke-width={2} aria-hidden="true" />
         </span>
         <Show when={!props.compact}>
@@ -190,12 +190,12 @@ function Tab(props: { href: string; label: string; icon: IconTypes; active: bool
         aria-current={props.active ? "page" : undefined}
         title={props.compact ? label(props.label) : undefined}
         class={`flex items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${
-          props.active ? "bg-primary/15 text-primary" : "text-foreground hover:bg-secondary"
+          props.active ? "bg-brand-soft text-brand" : "text-foreground hover:bg-secondary"
         } ${props.compact ? "justify-center px-2" : "px-4"}`}
       >
         <span
           class={`grid h-6 w-6 shrink-0 place-items-center rounded ${
-            props.active ? "bg-primary/10 text-primary" : "bg-card text-muted-foreground"
+            props.active ? "bg-brand/10 text-brand" : "bg-card text-muted-foreground"
           }`}
           aria-hidden="true"
         >

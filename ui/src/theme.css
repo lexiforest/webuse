@@ -8,6 +8,9 @@
   --sidebar: #fafafa;
   --webie-background: #f3f3f3;
   --brand: #2879b8;
+  --brand-hover: #20679f;
+  --brand-foreground: #ffffff;
+  --brand-soft: #eaf3fb;
   --primary: #404040;
   --primary-hover: #262626;
   --primary-foreground: #ffffff;
@@ -22,6 +25,7 @@
   --success: #187344;
   --warning: #875300;
   --info: #7050a0;
+  --info-soft: #f0ebf7;
   --syntax-symbol: #a13273;
   --focus-shadow: rgb(86 139 182 / 0.16);
   --overlay-shadow: rgb(0 0 0 / 0.12);
@@ -35,6 +39,9 @@
   --sidebar: #141414;
   --webie-background: #222222;
   --brand: #80b9e5;
+  --brand-hover: #a6d1ef;
+  --brand-foreground: #132333;
+  --brand-soft: #213447;
   --primary: #d4d4d4;
   --primary-hover: #eeeeee;
   --primary-foreground: #191919;
@@ -49,6 +56,7 @@
   --success: #6ee7a0;
   --warning: #f2c46d;
   --info: #c4b5fd;
+  --info-soft: #322b40;
   --syntax-symbol: #f0a5cf;
   --focus-shadow: rgb(138 185 221 / 0.2);
   --overlay-shadow: rgb(0 0 0 / 0.3);
@@ -63,6 +71,7 @@
   --color-popover-foreground: var(--foreground);
   --color-sidebar: var(--sidebar);
   --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);

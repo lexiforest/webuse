@@ -2,7 +2,7 @@ import { useI18n } from "~/lib/i18n/context";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { For, Index, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from "solid-js";
-import { FiArrowUp, FiSquare } from "solid-icons/fi";
+import { FiArrowUp, FiSquare, FiTool } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
 import MarkdownBody from "~/components/MarkdownBody";
@@ -33,7 +33,7 @@ export type ToolActivity = { id: string; name: string; status: "running" | "succ
 
 function Activity(props: { tool: ToolActivity }) {
   return <div class="llm-tool-activity">
-    <div>{props.tool.name}: {props.tool.status}</div>
+    <div><FiTool class="llm-tool-icon" size={13} aria-hidden="true" />{props.tool.name}: {props.tool.status}</div>
     <Show when={props.tool.preview}><code>{props.tool.preview}</code></Show>
   </div>;
 }
@@ -224,7 +224,7 @@ export default function Harness(props: HarnessProps) {
                   </div>
                   <Show when={message().metadata?.toolResults?.length}>
                     <details class="llm-message-meta llm-tool-activities">
-                      <summary>{t("Tool activity ({{count}})", { count: message().metadata?.toolResults?.length ?? 0 })}</summary>
+                      <summary><FiTool class="llm-tool-icon" size={13} aria-hidden="true" />{t("Tool activity ({{count}})", { count: message().metadata?.toolResults?.length ?? 0 })}</summary>
                       <For each={message().metadata?.toolResults}>{tool => <Activity tool={tool} />}</For>
                     </details>
                   </Show>
@@ -240,7 +240,7 @@ export default function Harness(props: HarnessProps) {
                     <div class="llm-message-meta">{message().metadata?.titleError}</div>
                   </Show>
                   <Show when={message().metadata?.changedFiles?.length}>
-                    <div class="llm-message-meta"> {t("Changed:")} {message().metadata?.changedFiles?.join(", ")}
+                    <div class="llm-message-meta llm-changed-files"><span>{t("Changed:")}</span><For each={message().metadata?.changedFiles}>{path => <span class="llm-file-chip">{path}</span>}</For>
                     </div>
                   </Show>
                 </article>
