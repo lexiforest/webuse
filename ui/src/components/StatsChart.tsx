@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { useTheme } from "~/components/ThemeProvider";
 import { themeColors } from "~/lib/theme";
 import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
@@ -5,6 +6,7 @@ import type { EChartsType } from "echarts/core";
 import type { StatsSnapshot } from "~/lib/stats-data";
 
 export default function StatsChart(props: { buckets: StatsSnapshot["buckets"]; kind: "outcomes" | "records"; bucketMs: number }) {
+  const { t, label } = useI18n();
   const { mode } = useTheme();
   let element!: HTMLDivElement;
   const [chart, setChart] = createSignal<EChartsType>();
@@ -18,7 +20,7 @@ export default function StatsChart(props: { buckets: StatsSnapshot["buckets"]; k
       instance = ec.init(element, undefined, { renderer: "canvas" });
       observer = new ResizeObserver(() => instance?.resize()); observer.observe(element);
       setChart(instance);
-    }).catch(() => setError("Chart unavailable. The values are available in View chart data below."));
+    }).catch(() => setError(t("Chart unavailable. The values are available in View chart data below.")));
     onCleanup(() => { disposed = true; observer?.disconnect(); instance?.dispose(); });
   });
   createEffect(() => {
@@ -28,7 +30,7 @@ export default function StatsChart(props: { buckets: StatsSnapshot["buckets"]; k
     const buckets = props.buckets;
     const fields = props.kind === "outcomes" ? ["succeeded", "failed", "cancelled"] as const : ["records"] as const;
     chart()?.setOption({
-      useUTC: true, animation: false, backgroundColor: "transparent", aria: { enabled: true, label: { description: `${props.kind === "outcomes" ? "Completed executions by outcome" : "Items processed"}, in ${props.bucketMs === 3600000 ? "hourly" : "daily"} UTC buckets. Exact values are available in View chart data below.` } },
+      useUTC: true, animation: false, backgroundColor: "transparent", aria: { enabled: true, label: { description: `${props.kind === "outcomes" ? t("Completed executions by outcome") : t("Items processed")}. ${t("Chart data uses UTC buckets. Exact values are available in View chart data below.")}` } },
       color: props.kind === "outcomes" ? [colors.success, colors.destructive, colors.muted] : [colors.primary],
       textStyle: { color: colors.muted, fontFamily: "inherit" },
       tooltip: { backgroundColor: colors.card, borderColor: colors.border, textStyle: { color: colors.foreground }, trigger: "axis", renderMode: "richText", axisPointer: { type: "shadow" } },
@@ -37,8 +39,8 @@ export default function StatsChart(props: { buckets: StatsSnapshot["buckets"]; k
       xAxis: { type: "time", min: buckets[0]?.at, max: buckets.at(-1)?.at, axisLine: { lineStyle: { color: colors.border } },
         axisLabel: { color: colors.muted, hideOverlap: true, formatter: (value: number) => new Date(value).toISOString().slice(props.bucketMs < 86400000 ? 11 : 5, props.bucketMs < 86400000 ? 16 : 10) } },
       yAxis: { type: "value", min: 0, minInterval: 1, axisLabel: { color: colors.muted }, splitLine: { lineStyle: { color: colors.secondary } } },
-      series: fields.map(field => ({ name: field === "records" ? "Processed" : field[0].toUpperCase() + field.slice(1), type: "bar", stack: "total", barMaxWidth: 28, data: buckets.map(bucket => [bucket.at, bucket[field]]) })),
+      series: fields.map(field => ({ name: field === "records" ? t("Processed") : label(field[0].toUpperCase() + field.slice(1)), type: "bar", stack: "total", barMaxWidth: 28, data: buckets.map(bucket => [bucket.at, bucket[field]]) })),
     }, { notMerge: true });
   });
-  return <div><div ref={element} class="h-64 w-full" role="img" aria-label={props.kind === "outcomes" ? "Completed executions by outcome over time, UTC" : "Items processed over time, UTC"} /><p role="status" class="text-sm text-warning">{error()}</p></div>;
+  return <div><div ref={element} class="h-64 w-full" role="img" aria-label={props.kind === "outcomes" ? t("Completed executions by outcome over time, UTC") : t("Items processed over time, UTC")} /><p role="status" class="text-sm text-warning">{error()}</p></div>;
 }

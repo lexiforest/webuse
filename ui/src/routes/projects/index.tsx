@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { Show } from "solid-js";
 import { A, useNavigate } from "@solidjs/router";
 import { FiBarChart2, FiCloud, FiEdit3, FiPlay } from "solid-icons/fi";
@@ -15,12 +16,13 @@ type ProjectRow = {
 };
 
 export default function Projects() {
+  const { t, label } = useI18n();
   const navigate = useNavigate();
   const list = createPaginatedList<ProjectRow>(() => "/api/projects", "projects");
   const { items: projects, loading, error, setError } = list;
 
   const deleteProject = (id: number) => {
-    if (!window.confirm("Delete this project? This cannot be undone.")) {
+    if (!window.confirm(t("Delete this project? This cannot be undone."))) {
       return;
     }
 
@@ -67,10 +69,10 @@ export default function Projects() {
     <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 class="text-3xl font-bold text-foreground">Projects</h1>
-          <p class="mt-1 text-sm text-muted-foreground">Project source files and local crawl executions</p>
+          <h1 class="text-3xl font-bold text-foreground">{t("Projects")}</h1>
+          <p class="mt-1 text-sm text-muted-foreground">{t("Project source files and local crawl executions")}</p>
         </div>
-        <Button as={A} href="/projects/convert" variant="secondary">Convert a Scrapy project</Button>
+        <Button as={A} href="/projects/convert" variant="secondary">{t("Convert a Scrapy project")}</Button>
       </div>
 
       <section class="rounded-lg border border-border bg-background p-4">
@@ -84,17 +86,17 @@ export default function Projects() {
         <TableView
           items={projects()}
           pagination={list.pagination()} onPageChange={list.setPage} onPageSizeChange={list.setPageSize}
-          columns={["ID", "Name", "Schedule", "Status", "Updated", "Actions"]}
+          columns={["ID", t("Name"), t("Schedule"), t("Status"), t("Updated"), t("Actions")]}
           loading={loading()}
           loadingText="Loading projects..."
-          emptyText="No projects yet."
+          emptyText={t("No projects yet.")}
           itemLabel="projects"
           renderRow={project => (
             <tr class="transition-colors hover:bg-card/70">
               <td>#{project.id}</td>
               <td class="font-medium text-foreground">{project.name}</td>
-              <td>{project.cron || "Manual"}</td>
-              <td>{project.status}</td>
+              <td>{project.cron || t("Manual")}</td>
+              <td>{label(project.status)}</td>
               <td>{project.updatedAt}</td>
               <td class="flex gap-2">
                 <Button
@@ -102,39 +104,29 @@ export default function Projects() {
                   type="button"
                   onClick={() => runProject(project.id)}
                 >
-                  <FiPlay size={13} stroke-width={2} aria-hidden="true" />
-                  Run
-                </Button>
+                  <FiPlay size={13} stroke-width={2} aria-hidden="true" /> {t("Run")} </Button>
                 <Button
                   variant="secondary"
                   type="button"
                   disabled
-                  title="Cloud deployment is coming soon"
+                  title={t("Cloud deployment is coming soon")}
                 >
-                  <FiCloud size={13} stroke-width={2} aria-hidden="true" />
-                  Deploy
-                </Button>
+                  <FiCloud size={13} stroke-width={2} aria-hidden="true" /> {t("Deploy")} </Button>
                 <Button variant="secondary"
                   type="button"
                   onClick={() => navigate(`/executions?project_id=${project.id}`)}
                 >
-                  <FiBarChart2 size={13} stroke-width={2} aria-hidden="true" />
-                  Executions
-                </Button>
+                  <FiBarChart2 size={13} stroke-width={2} aria-hidden="true" /> {t("Executions")} </Button>
                 <Button variant="secondary"
                   type="button"
                   onClick={() => navigate(`/projects/${project.id}/files`)}
                 >
-                  <FiEdit3 size={13} stroke-width={2} aria-hidden="true" />
-                  Edit
-                </Button>
+                  <FiEdit3 size={13} stroke-width={2} aria-hidden="true" /> {t("Edit")} </Button>
                 <Button
                   variant="destructive"
                   type="button"
                   onClick={() => deleteProject(project.id)}
-                >
-                  Delete
-                </Button>
+                > {t("Delete")} </Button>
               </td>
             </tr>
           )}

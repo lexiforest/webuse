@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { For, Show, createMemo, type JSX } from "solid-js";
 
 import { Button } from "~/components/ui/button";
@@ -28,6 +29,7 @@ type ExecutionViewerLayoutProps = {
 };
 
 export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps) {
+  const { t, label } = useI18n();
   const groupedExecutions = createMemo(() => {
     const groups = new Map<string, ExecutionSummary[]>();
     for (const execution of props.executions()) {
@@ -50,11 +52,9 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
 
       <div class="grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[20rem_1fr]">
         <section class="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background p-4">
-          <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Executions
-          </h2>
+          <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground"> {t("Executions")} </h2>
           <div class="min-h-0 flex-1 space-y-4 overflow-auto pr-1">
-            <For each={groupedExecutions()} fallback={<div class="text-sm text-muted-foreground">No executions yet.</div>}>
+            <For each={groupedExecutions()} fallback={<div class="text-sm text-muted-foreground">{t("No executions yet.")}</div>}>
               {group => (
                 <div>
                   <div class="mb-2 truncate text-sm font-medium text-foreground">{group.project}</div>
@@ -69,10 +69,9 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
                             onClick={() => props.onSelectExecution(execution)}
                           >
                             <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                              <span class="flex w-full items-center gap-2"><span class="truncate">Execution #{execution.id}</span><ValidationBadge metadata={execution.metadata} /></span>
+                              <span class="flex w-full items-center gap-2"><span class="truncate">{t("Execution #")}{execution.id}</span><ValidationBadge metadata={execution.metadata} /></span>
                               <span class="text-[0.7rem] font-normal text-muted-foreground">
-                                {execution.status} - {execution.sampleCount} preview samples
-                              </span>
+                                {label(execution.status)} - {execution.sampleCount} {t("preview samples")} </span>
                             </span>
                           </Button>
                         );
@@ -89,7 +88,7 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
           <div class="mb-3 flex min-h-7 shrink-0 items-center justify-between gap-3">
             <h2 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               <Show when={props.selectedExecution()} fallback={props.emptyContentTitle}>
-                {execution => <span class="flex flex-wrap items-center gap-2">Execution #{execution().id} - {execution().project}<ValidationBadge metadata={execution().metadata} /></span>}
+                {execution => <span class="flex flex-wrap items-center gap-2">{t("Execution #")}{execution().id} - {execution().project}<ValidationBadge metadata={execution().metadata} /></span>}
               </Show>
             </h2>
             <Show when={props.selectedExecution()}>

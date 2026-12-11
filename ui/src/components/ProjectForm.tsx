@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { defaultExplorerLayout, type ExplorerLayout } from "~/lib/explorer-layout";
 import { projectSettings } from "~/lib/project-settings";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
@@ -183,6 +184,7 @@ async function readError(response: Response, fallback: string) {
 
 
 export default function ProjectForm(props: ProjectFormProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const initialFileState = initialFiles(props.initialValue);
   const [name, setName] = createSignal(props.initialValue.name);
@@ -222,7 +224,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   const [harnessMessages, setHarnessMessages] = createSignal<HarnessMessage[]>([]);
   const [harnessError, setHarnessError] = createSignal<string>();
   const [harnessSessionId, setHarnessSessionId] = createSignal<number | undefined>(props.sessionId);
-  const [threadTitle, setThreadTitle] = createSignal("New thread");
+  const [threadTitle, setThreadTitle] = createSignal(t("New thread"));
   const [projectBusy, setProjectBusy] = createSignal(false);
   const [thinkingLevel, setThinkingLevel] = createSignal<ThinkingLevel>("medium");
   const [thinkingSaving, setThinkingSaving] = createSignal(false);
@@ -264,7 +266,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   onCleanup(() => workspaceRequest?.abort());
   const reloadWorkspace = async (explicit = false) => {
     if (!props.projectId || projectBusy() || saving()) return;
-    if (explicit && isDirty() && !window.confirm("Discard unsaved editor changes and reload files from disk?")) return;
+    if (explicit && isDirty() && !window.confirm(t("Discard unsaved editor changes and reload files from disk?"))) return;
     if (workspaceRequest && !explicit) return;
     workspaceRequest?.abort();
     const controller = new AbortController();
@@ -318,8 +320,8 @@ export default function ProjectForm(props: ProjectFormProps) {
   const lineNumbers = createMemo(() => codeLines().map((_, index) => index + 1));
 
   const confirmDiscardChanges = () =>
-    window.confirm("You have unsaved project changes. Leave without saving?") &&
-    window.confirm("Unsaved project changes will be lost. Leave anyway?");
+    window.confirm(t("You have unsaved project changes. Leave without saving?")) &&
+    window.confirm(t("Unsaved project changes will be lost. Leave anyway?"));
 
   useBeforeLeave(event => {
     if (event.defaultPrevented) {
@@ -367,7 +369,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     setExpanded(false);
     setHarnessSessionId(sessionId);
     setHarnessInput(""); setHarnessMessages([]); setHarnessError(undefined);
-    setThreadTitle("Loading thread…"); setThinkingLevel("medium"); setThinkingSaving(false);
+    setThreadTitle(t("Loading thread…")); setThinkingLevel("medium"); setThinkingSaving(false);
     setHarnessSending(false); setQueueSubmitting(false);
     setHarnessText(""); setHarnessThinking(""); setHarnessTools([]); setHarnessStatus("");
     setHarnessLoading(true);
@@ -501,7 +503,7 @@ export default function ProjectForm(props: ProjectFormProps) {
 
   const addFile = () => {
     if (projectBusy() || saving()) return;
-    const path = window.prompt("New file path", "spiders/new_spider.py")?.trim();
+    const path = window.prompt(t("New file path"), "spiders/new_spider.py")?.trim();
     if (!path) {
       return;
     }
@@ -537,7 +539,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const promptRenameFile = (path: string) => {
-    const nextPath = window.prompt("Rename file path", path);
+    const nextPath = window.prompt(t("Rename file path"), path);
     if (nextPath === null) {
       return;
     }
@@ -549,7 +551,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     if (files().length <= 1) {
       return;
     }
-    if (!window.confirm(`Delete ${path}?`)) {
+    if (!window.confirm(t("Delete {{path}}?", { path }))) {
       return;
     }
     const next = files().filter(item => item.path !== path);
@@ -566,7 +568,7 @@ export default function ProjectForm(props: ProjectFormProps) {
       return;
     }
     if (!props.projectId) {
-      setHarnessError("Save the project before using Harness.");
+      setHarnessError(t("Save the project before using Harness."));
       return;
     }
 
@@ -711,7 +713,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   const stopHarness = async () => {
     const generation = threadGeneration;
     const current = () => !disposed && generation === threadGeneration;
-    setHarnessStatus("Stopping...");
+    setHarnessStatus(t("Stopping..."));
     try {
       const response = await fetch(`/api/assistant-project?project_id=${props.projectId}&session_id=${harnessSessionId()}`, { method: "DELETE" });
       if (!response.ok) throw new Error("Could not stop the assistant.");
@@ -764,10 +766,10 @@ export default function ProjectForm(props: ProjectFormProps) {
         onAnswer={answerQuestion}
         loading={harnessLoading()}
         disabled={!props.projectId}
-        placeholder={props.projectId ? "Ask about this project" : "Save the project before using Harness"}
-        starter={{ label: "Convert this Scrapy project to Webuse", prompt: conversionStarter }}
-        emptyTitle="No messages yet"
-        emptyDescription="Ask the assistant to inspect, edit, and test this crawler. Python tools run on this computer."
+        placeholder={props.projectId ? t("Ask about this project") : t("Save the project before using Harness")}
+        starter={{ label: t("Convert this Scrapy project to Webuse"), prompt: conversionStarter }}
+        emptyTitle={t("No messages yet")}
+        emptyDescription={t("Ask the assistant to inspect, edit, and test this crawler. Python tools run on this computer.")}
         assistantName="webuse"
         onValueChange={value => {
           setHarnessInput(value);
@@ -818,9 +820,9 @@ export default function ProjectForm(props: ProjectFormProps) {
       >
         <FiFile size={14} stroke-width={2} aria-hidden="true" />
         <span>{node.name}</span>
-        <Show when={!omitted().includes(node.path)} fallback={<span class="ml-auto text-xs text-muted-foreground">Read-only</span>}>
+        <Show when={!omitted().includes(node.path)} fallback={<span class="ml-auto text-xs text-muted-foreground">{t("Read-only")}</span>}>
           <Button variant="secondary"
-            aria-label={`Rename ${node.path}`}
+            aria-label={t("Rename {{path}}", { path: node.path })}
             class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
             size="icon"
             type="button"
@@ -832,7 +834,7 @@ export default function ProjectForm(props: ProjectFormProps) {
             <FiEdit3 size={12} stroke-width={2} aria-hidden="true" />
           </Button>
           <Button
-            aria-label={`Delete ${node.path}`}
+            aria-label={t("Delete {{path}}", { path: node.path })}
             class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
             size="icon"
             variant="destructive"
@@ -903,7 +905,7 @@ export default function ProjectForm(props: ProjectFormProps) {
       <div class="flex min-h-0 flex-1 flex-col gap-4">
         <div class="flex min-h-0 flex-1 flex-col gap-4">
           <Show when={props.projectId && activeTab() !== "harness" && externalChange()}>
-            <div class="shrink-0 text-xs text-warning">Files changed on disk. Reload before saving; your editor changes have been kept.</div>
+            <div class="shrink-0 text-xs text-warning">{t("Files changed on disk. Reload before saving; your editor changes have been kept.")}</div>
           </Show>
 
           <TabsContent value="harness" class="flex min-h-0 flex-1 flex-col">
@@ -915,11 +917,11 @@ export default function ProjectForm(props: ProjectFormProps) {
           <TabsContent value="settings" class="overflow-y-auto px-4 py-6 sm:px-6">
             <div class="grid w-full max-w-lg justify-items-start gap-4">
               <TextField class="w-full" value={name()} required onChange={value => setName(value)}>
-                <TextFieldLabel>Project name</TextFieldLabel>
+                <TextFieldLabel>{t("Project name")}</TextFieldLabel>
                 <TextFieldInput />
               </TextField>
               <Button variant="primary" type="submit" disabled={saving() || projectBusy()}>
-                {saving() ? "Saving..." : props.submitLabel}
+                {saving() ? t("Saving...") : props.submitLabel}
               </Button>
             </div>
           </TabsContent>
@@ -929,7 +931,7 @@ export default function ProjectForm(props: ProjectFormProps) {
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-2 text-sm text-foreground">
                   <Button variant="secondary"
-                    aria-label={fileSidebarOpen() ? "Collapse file sidebar" : "Expand file sidebar"}
+                    aria-label={fileSidebarOpen() ? t("Collapse file sidebar") : t("Expand file sidebar")}
                     size="icon"
                     type="button"
                     onClick={() => setFileSidebarOpen(value => !value)}
@@ -937,11 +939,11 @@ export default function ProjectForm(props: ProjectFormProps) {
                     <FiSidebar size={14} stroke-width={2} aria-hidden="true" />
                   </Button>
                   <span class="min-w-0 truncate font-mono text-xs text-muted-foreground">
-                    {selectedFile()?.path ?? "No file selected"}
+                    {selectedFile()?.path ?? t("No file selected")}
                   </span>
                   <Show when={isDirty()}>
                     <FiAlertCircle
-                      aria-label="Unsaved changes"
+                      aria-label={t("Unsaved changes")}
                       class="shrink-0 text-warning"
                       size={14}
                       stroke-width={2}
@@ -951,7 +953,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 <div class="ml-auto flex min-w-0 items-center gap-2">
                   <Show when={expanded()}><div class="min-w-0 max-w-48"><ModelIndicator /></div></Show>
                   <Button variant="secondary"
-                    aria-label={expanded() ? "Collapse editor" : "Expand editor"}
+                    aria-label={expanded() ? t("Collapse editor") : t("Expand editor")}
                     size="icon"
                     type="button"
                     onClick={toggleExpanded}
@@ -972,10 +974,10 @@ export default function ProjectForm(props: ProjectFormProps) {
                 <Show when={fileSidebarOpen()}>
                   <aside class="project-file-tree">
                     <div class="mb-2 flex items-center justify-between gap-2">
-                      <span class="text-xs font-medium uppercase text-muted-foreground">Files</span>
+                      <span class="text-xs font-medium uppercase text-muted-foreground">{t("Files")}</span>
                       <div class="flex shrink-0 items-center gap-1.5">
                         <Button variant="secondary"
-                          aria-label="Add file"
+                          aria-label={t("Add file")}
                           size="icon"
                           type="button"
                           onClick={addFile}
@@ -983,7 +985,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                           <FiPlus size={13} stroke-width={2} aria-hidden="true" />
                         </Button>
                         <Button variant="secondary"
-                          aria-label="Collapse file sidebar"
+                          aria-label={t("Collapse file sidebar")}
                           size="icon"
                           type="button"
                           onClick={() => setFileSidebarOpen(false)}
@@ -1002,7 +1004,7 @@ export default function ProjectForm(props: ProjectFormProps) {
 
                 <Show when={!fileSidebarOpen()}>
                   <Button variant="secondary"
-                    aria-label="Expand file sidebar"
+                    aria-label={t("Expand file sidebar")}
                     class="project-file-tree-rail"
                     size="icon"
                     type="button"
@@ -1022,7 +1024,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                         <code innerHTML={highlightedContent() + "\n"} />
                       </pre>
                       <textarea
-                        aria-label={selectedFile() ? `Edit ${selectedFile()!.path}` : "File editor"}
+                        aria-label={selectedFile() ? t("Edit {{path}}", { path: selectedFile()!.path }) : t("File editor")}
                         readOnly={projectBusy() || saving()}
                         spellcheck={false}
                         value={selectedContent()}
@@ -1037,7 +1039,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 </div>
 
                 <div
-                  aria-label="Resize Harness"
+                  aria-label={t("Resize Harness")}
                   class={`project-harness-resizer ${resizingHarness() ? "project-harness-resizer-active" : ""}`}
                   role="separator"
                   tabIndex={0}
@@ -1064,8 +1066,8 @@ export default function ProjectForm(props: ProjectFormProps) {
 
         <Show when={props.projectId && activeTab() === "files"}>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <Button variant="secondary" type="button" disabled={saving() || projectBusy()} onClick={() => void reloadWorkspace(true)}>Reload files</Button>
-            <Button variant="primary" type="button" disabled={saving() || projectBusy()} onClick={() => void saveFiles()}>Save files</Button>
+            <Button variant="secondary" type="button" disabled={saving() || projectBusy()} onClick={() => void reloadWorkspace(true)}>{t("Reload files")}</Button>
+            <Button variant="primary" type="button" disabled={saving() || projectBusy()} onClick={() => void saveFiles()}>{t("Save files")}</Button>
           </div>
         </Show>
       </div>

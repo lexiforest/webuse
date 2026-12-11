@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { For, Show, createSignal, createUniqueId } from "solid-js";
 import type { AssistantQuestion, QuestionAnswer } from "~/lib/assistant-question";
 import { Button } from "~/components/ui/button";
@@ -6,6 +7,7 @@ export default function AssistantQuestionCard(props: {
   question: AssistantQuestion;
   onAnswer?: (questionId: string, answer: QuestionAnswer) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const name = createUniqueId();
   const [option, setOption] = createSignal<string>();
   const [text, setText] = createSignal("");
@@ -44,12 +46,12 @@ export default function AssistantQuestionCard(props: {
             <span><span class="font-medium">{choice.label}</span><Show when={choice.description}><span class="mt-1 block text-muted-foreground">{choice.description}</span></Show></span>
           </label>}</For>
         </div>
-        <label class="mt-3 block text-sm" for={`${name}-answer`}>{props.question.options?.length ? "Your own answer or additional details" : "Your answer"}</label>
-        <textarea id={`${name}-answer`} class="mt-1 w-full rounded border border-border bg-background p-2 text-sm" rows={3} maxLength={8000} value={text()} onInput={event => setText(event.currentTarget.value)} />
-        <Show when={option()}><Button variant="secondary" type="button" onClick={() => setOption(undefined)}>Clear selection</Button></Show>
+        <label class="mt-3 block text-sm" for={`${name}-answer`}>{props.question.options?.length ? t("Your own answer or additional details") : t("Your answer")}</label>
+        <textarea id={`${name}-answer`} class="mt-1 w-full rounded border border-input bg-background p-2 text-sm" rows={3} maxLength={8000} value={text()} onInput={event => setText(event.currentTarget.value)} />
+        <Show when={option()}><Button variant="secondary" type="button" onClick={() => setOption(undefined)}>{t("Clear selection")}</Button></Show>
         <div class="mt-3 flex gap-2">
-          <Button type="button" disabled={!option() && !text().trim()} onClick={() => void submit({ status: "answered", option: option(), text: text() })}>{submitting() ? "Sending…" : "Submit answer"}</Button>
-          <Button type="button" variant="secondary" onClick={() => void submit({ status: "cancelled" })}>Skip question</Button>
+          <Button type="button" disabled={!option() && !text().trim()} onClick={() => void submit({ status: "answered", option: option(), text: text() })}>{submitting() ? t("Sending…") : t("Submit answer")}</Button>
+          <Button type="button" variant="secondary" onClick={() => void submit({ status: "cancelled" })}>{t("Skip question")}</Button>
         </div>
       </fieldset>
       <Show when={error()}><p class="mt-2 text-sm text-warning" role="alert">{error()}</p></Show>

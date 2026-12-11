@@ -2,6 +2,18 @@
 title: "Settings"
 ---
 
+## Interface language
+
+Use the globe icon to the right of the theme toggle to choose English, Spanish,
+French, Japanese, Korean, Simplified Chinese, or Traditional Chinese. Webuse starts
+with your browser's language and remembers your choice in that browser, including
+across open tabs. Switching languages keeps the current page and conversation.
+Project names, paths, code, conversation content, and raw server diagnostics are
+shown as provided.
+
+Translations live in `ui/src/lib/i18n/`. Each locale uses the same English message
+keys and `{{placeholder}}` names; `npm test` checks catalog completeness.
+
 ## Global configuration
 
 The Settings page edits `~/.webuse/config.yaml`, including runtime, model,

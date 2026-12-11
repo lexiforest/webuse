@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { useNavigate, useParams } from "@solidjs/router";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
@@ -58,6 +59,7 @@ function highlightJson(value: Record<string, unknown>): JSX.Element[] {
 }
 
 export default function Data() {
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const params = useParams();
   const [executions, setExecutions] = createSignal<Execution[]>([]);
@@ -101,31 +103,31 @@ export default function Data() {
 
   return (
     <ExecutionViewerLayout
-      title="Data"
-      description="A bounded preview and the original output files"
+      title={t("Data")}
+      description={t("A bounded preview and the original output files")}
       executions={executions}
       selectedExecutionId={selectedExecutionId}
       selectedExecution={selectedExecution}
-      emptyContentTitle="Preview & files"
-      emptySelectionText="Select an execution to view data."
+      emptyContentTitle={t("Preview & files")}
+      emptySelectionText={t("Select an execution to view data.")}
       onSelectExecution={execution => navigate(`/executions/${execution.id}/data`)}
     >
       <section class="mb-6 rounded-xl border border-border p-4">
-        <h3 class="mb-2 font-semibold">Files</h3>
-        <p class="mb-3 text-xs text-muted-foreground">Original files in data/{selectedExecutionId()}/. Downloads stream directly from disk.</p>
-        <Show when={growing()}><p class="mb-2 text-xs text-warning">This execution is running. Files may still grow; downloads include bytes present when the download starts.</p></Show>
-        <Show when={fileError()}><p role="alert" class="text-sm text-warning">{fileError()} <Button variant="secondary" onClick={() => void loadFiles()}>Retry</Button></p></Show>
-        <For each={files()} fallback={<p class="text-sm text-muted-foreground">No output files in this execution directory.</p>}>{file => <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm"><a class="break-all text-primary hover:underline" href={`/api/data-files?execution_id=${encodeURIComponent(selectedExecutionId())}&path=${encodeURIComponent(file.path)}`} download={file.path.split("/").at(-1)}>{file.path}</a><span class="text-xs text-muted-foreground">{file.size.toLocaleString()} bytes · {new Date(file.modifiedAt).toLocaleString()}</span></div>}</For>
-        <Show when={truncated()}><p class="text-xs text-warning">File listing limited to 1,000 files, 10,000 entries and 16 directory levels.</p></Show>
+        <h3 class="mb-2 font-semibold">{t("Files")}</h3>
+        <p class="mb-3 text-xs text-muted-foreground">{t("Original files in {{path}}. Downloads stream directly from disk.", { path: `data/${selectedExecutionId()}/` })}</p>
+        <Show when={growing()}><p class="mb-2 text-xs text-warning">{t("This execution is running. Files may still grow; downloads include bytes present when the download starts.")}</p></Show>
+        <Show when={fileError()}><p role="alert" class="text-sm text-warning">{fileError()} <Button variant="secondary" onClick={() => void loadFiles()}>{t("Retry")}</Button></p></Show>
+        <For each={files()} fallback={<p class="text-sm text-muted-foreground">{t("No output files in this execution directory.")}</p>}>{file => <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm"><a class="break-all text-primary hover:underline" href={`/api/data-files?execution_id=${encodeURIComponent(selectedExecutionId())}&path=${encodeURIComponent(file.path)}`} download={file.path.split("/").at(-1)}>{file.path}</a><span class="text-xs text-muted-foreground">{file.size.toLocaleString(locale())} {t("bytes ·")} {new Date(file.modifiedAt).toLocaleString(locale())}</span></div>}</For>
+        <Show when={truncated()}><p class="text-xs text-warning">{t("File listing limited to 1,000 files, 10,000 entries and 16 directory levels.")}</p></Show>
       </section>
-      <h3 class="mb-2 font-semibold">Preview</h3><p class="mb-3 text-xs text-muted-foreground">At most 100 samples / 1 MiB per execution. A preview is not a complete or representative dataset.</p>
-      <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-destructive">{message()} <Button variant="secondary" onClick={() => void list.reload()}>Retry</Button></p>}</Show>
+      <h3 class="mb-2 font-semibold">{t("Preview")}</h3><p class="mb-3 text-xs text-muted-foreground">{t("At most 100 samples / 1 MiB per execution. A preview is not a complete or representative dataset.")}</p>
+      <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-destructive">{message()} <Button variant="secondary" onClick={() => void list.reload()}>{t("Retry")}</Button></p>}</Show>
       <div class="grid min-w-0 gap-3" aria-busy={list.loading()}>
-        <For each={list.items()} fallback={<div class="text-sm text-muted-foreground">No preview provided. Output files may still be available.</div>}>
+        <For each={list.items()} fallback={<div class="text-sm text-muted-foreground">{t("No preview provided. Output files may still be available.")}</div>}>
           {item => (
             <article class="min-w-0 overflow-hidden rounded-lg border border-border bg-background p-2">
               <div class="mb-1.5 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-                <span>{item.spider || "Sample"}</span>
+                <span>{item.spider || t("Sample")}</span>
               </div>
               <pre class="json-output">{highlightJson(item.item)}</pre>
             </article>

@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { A, useNavigate } from "@solidjs/router";
 import { createContext, createSignal, For, onCleanup, onMount, useContext, type ParentProps } from "solid-js";
 import { Button } from "~/components/ui/button";
@@ -10,6 +11,7 @@ const PermissionContext = createContext<{
 const cursorKey = "webuse:harness-completion-cursor";
 
 export function HarnessNotificationsProvider(props: ParentProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [permission, setPermission] = createSignal<NotificationPermission | "unsupported">("unsupported");
   const [notices, setNotices] = createSignal<Completion[]>([]);
@@ -19,7 +21,7 @@ export function HarnessNotificationsProvider(props: ParentProps) {
     catch { refreshPermission(); }
   };
   const dismiss = (id: number) => setNotices(current => current.filter(notice => notice.id !== id));
-  const title = (completion: Completion) => completion.outcome === "failed" ? "Harness needs attention" : "Harness finished";
+  const title = (completion: Completion) => completion.outcome === "failed" ? t("Harness needs attention") : t("Harness finished");
 
   onMount(() => {
     refreshPermission();
@@ -99,7 +101,7 @@ export function HarnessNotificationsProvider(props: ParentProps) {
               <div class="font-medium">{title(notice)}</div>
               <div class="truncate text-muted-foreground">{notice.project} · {notice.thread}</div>
             </A>
-            <Button size="icon" variant="secondary" type="button" aria-label="Dismiss notification" onClick={() => dismiss(notice.id)}>×</Button>
+            <Button size="icon" variant="secondary" type="button" aria-label={t("Dismiss notification")} onClick={() => dismiss(notice.id)}>×</Button>
           </div>
         )}</For>
       </div>
@@ -108,15 +110,16 @@ export function HarnessNotificationsProvider(props: ParentProps) {
 }
 
 export function HarnessNotificationSettings() {
+  const { t } = useI18n();
   const { permission, enable } = useContext(PermissionContext)!;
   return (
     <section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
       <div>
-        <h2 class="font-medium text-foreground">Harness notifications</h2>
-        <p class="mt-1 text-sm text-muted-foreground">Notify when a background turn finishes. Keep a Webuse tab open to receive notifications.</p>
-        <p class="mt-1 text-xs text-muted-foreground">{permission() === "denied" ? "Notifications are blocked. Allow them in your browser's site settings." : permission() === "unsupported" ? "Browser notifications are unavailable here. Completion notices still appear inside Webuse." : permission() === "granted" ? "Browser notifications are enabled." : "Enable browser notifications to be notified outside Webuse."}</p>
+        <h2 class="font-medium text-foreground">{t("Harness notifications")}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">{t("Notify when a background turn finishes. Keep a Webuse tab open to receive notifications.")}</p>
+        <p class="mt-1 text-xs text-muted-foreground">{permission() === "denied" ? t("Notifications are blocked. Allow them in your browser's site settings.") : permission() === "unsupported" ? t("Browser notifications are unavailable here. Completion notices still appear inside Webuse.") : permission() === "granted" ? t("Browser notifications are enabled.") : t("Enable browser notifications to be notified outside Webuse.")}</p>
       </div>
-      <Button variant="secondary" type="button" disabled={permission() !== "default"} onClick={() => void enable()}>Enable notifications</Button>
+      <Button variant="secondary" type="button" disabled={permission() !== "default"} onClick={() => void enable()}>{t("Enable notifications")}</Button>
     </section>
   );
 }

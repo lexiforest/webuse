@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { For, type JSX } from "solid-js";
 import type { PageInfo } from "~/lib/pagination";
 
@@ -17,6 +18,7 @@ type TableViewProps<T> = {
 };
 
 export default function TableView<T>(props: TableViewProps<T>) {
+  const { t } = useI18n();
   return (
     <>
       <div class="overflow-x-auto">
@@ -33,8 +35,8 @@ export default function TableView<T>(props: TableViewProps<T>) {
                 <tr>
                   <td class="py-10 text-center text-muted-foreground" colspan={props.columns.length}>
                     {props.loading
-                      ? props.loadingText ?? "Loading..."
-                      : props.emptyText ?? "No rows yet."}
+                      ? props.loadingText ?? t("Loading...")
+                      : props.emptyText ?? t("No rows yet.")}
                   </td>
                 </tr>
               }

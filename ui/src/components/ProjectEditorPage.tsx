@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { useLocation, useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 
@@ -9,6 +10,7 @@ type ProjectDetail = ProjectFormValue & {
 };
 
 export default function ProjectEditorPage() {
+  const { t } = useI18n();
   const params = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -84,9 +86,9 @@ export default function ProjectEditorPage() {
           <div class="project-chat-menu flex min-w-0 items-center gap-3" classList={{ "project-chat-menu-hidden": menuHidden() }} inert={menuHidden()} aria-hidden={menuHidden()}>
           <TabsList>
             <TabsTrigger value="harness">Harness</TabsTrigger>
-            <TabsTrigger value="files">Files</TabsTrigger>
-            <TabsTrigger value="visual">Visual</TabsTrigger>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="files">{t("Files")}</TabsTrigger>
+            <TabsTrigger value="visual">{t("Visual")}</TabsTrigger>
+            <TabsTrigger value="settings">{t("Settings")}</TabsTrigger>
           </TabsList>
           <Show when={project()}>
             {value => <span class="min-w-0 truncate text-xs text-muted-foreground" title={value().workspaceDisplayPath ?? value().workspacePath}>{value().workspaceDisplayPath ?? value().workspacePath}</span>}
@@ -98,7 +100,7 @@ export default function ProjectEditorPage() {
           keyed
           fallback={
             <div class="rounded-lg border border-border bg-background p-6 text-sm text-muted-foreground">
-              {error() || "Loading project..."}
+              {error() || t("Loading project...")}
             </div>
           }
         >
@@ -113,7 +115,7 @@ export default function ProjectEditorPage() {
               method="PUT"
               projectId={value.id}
               sessionId={value.id === Number(params.id) ? sessionId() : undefined}
-              submitLabel="Save project"
+              submitLabel={t("Save project")}
               tabBasePath={`/projects/${value.id}`}
             />
           )}

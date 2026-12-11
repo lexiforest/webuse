@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { For, createEffect, createSignal } from "solid-js";
 
@@ -12,6 +13,7 @@ type PaginationProps = {
 };
 
 export default function Pagination(props: PaginationProps) {
+  const { t, label, locale } = useI18n();
   const [jump, setJump] = createSignal(String(props.page));
   createEffect(() => setJump(String(props.page)));
   const totalPages = () => Math.max(1, Math.ceil(props.totalItems / props.pageSize));
@@ -22,11 +24,10 @@ export default function Pagination(props: PaginationProps) {
   return (
     <div class="mt-4 flex flex-col gap-3 border-t border-border pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
       <div>
-        Showing {startItem()}-{endItem()} of {props.totalItems} {itemLabel()}
+        {t("Showing {{start}}–{{end}} of {{total}}", { start: startItem().toLocaleString(locale()), end: endItem().toLocaleString(locale()), total: props.totalItems.toLocaleString(locale()) })} {label(itemLabel())}
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <label class="flex items-center gap-2">Per page
-          <select class="rounded border border-border bg-background px-2 py-1.5 text-foreground" value={props.pageSize} disabled={props.loading}
+        <label class="flex items-center gap-2">{t("Per page")} <select class="rounded border border-input bg-background px-2 py-1.5 text-foreground" value={props.pageSize} disabled={props.loading}
             onChange={event => props.onPageSizeChange(Number(event.currentTarget.value))}>
             <For each={[10, 20, 50, 100]}>{size => <option value={size} selected={size === props.pageSize}>{size}</option>}</For>
           </select>
@@ -37,19 +38,16 @@ export default function Pagination(props: PaginationProps) {
           if (!Number.isSafeInteger(value) || value < 1 || value > totalPages()) return;
           props.onPageChange(value);
         }}>
-          <label class="flex items-center gap-2">Page
-            <input class="w-20 rounded border border-border bg-background px-2 py-1.5 text-foreground" type="number" min="1" max={totalPages()} step="1" required
+          <label class="flex items-center gap-2">{t("Page")} <input class="w-20 rounded border border-input bg-background px-2 py-1.5 text-foreground" type="number" min="1" max={totalPages()} step="1" required
               value={jump()} disabled={props.loading} onInput={event => setJump(event.currentTarget.value)} />
           </label>
-          <Button variant="secondary" type="submit" disabled={props.loading}>Go</Button>
+          <Button variant="secondary" type="submit" disabled={props.loading}>{t("Go")}</Button>
         </form>
         <Button variant="secondary"
           type="button"
           disabled={props.loading || props.page <= 1}
           onClick={() => props.onPageChange(Math.max(1, props.page - 1))}
-        >
-          Previous
-        </Button>
+        > {t("Previous")} </Button>
         <span class="min-w-16 text-center text-foreground">
           {props.page} / {totalPages()}
         </span>
@@ -57,9 +55,7 @@ export default function Pagination(props: PaginationProps) {
           type="button"
           disabled={props.loading || props.page >= totalPages()}
           onClick={() => props.onPageChange(Math.min(totalPages(), props.page + 1))}
-        >
-          Next
-        </Button>
+        > {t("Next")} </Button>
       </div>
     </div>
   );

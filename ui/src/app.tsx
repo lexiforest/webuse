@@ -7,6 +7,7 @@ import { SidebarProvider } from "~/components/SidebarProvider";
 import { HarnessNotificationsProvider } from "~/components/HarnessNotifications";
 import Dashboard from "~/layout/dashboard";
 import { ThemeProvider } from "~/components/ThemeProvider";
+import { I18nProvider } from "~/lib/i18n/context";
 import "./app.css";
 
 export default function App() {
@@ -14,7 +15,7 @@ export default function App() {
   return (
     <Router
       root={props => (
-        <ThemeProvider><QueryClientProvider client={queryClient}><ModelStatusProvider><SidebarProvider><HarnessNotificationsProvider><Dashboard><Suspense>{props.children}</Suspense></Dashboard></HarnessNotificationsProvider></SidebarProvider></ModelStatusProvider></QueryClientProvider></ThemeProvider>
+        <I18nProvider><ThemeProvider><QueryClientProvider client={queryClient}><ModelStatusProvider><SidebarProvider><HarnessNotificationsProvider><Dashboard><Suspense>{props.children}</Suspense></Dashboard></HarnessNotificationsProvider></SidebarProvider></ModelStatusProvider></QueryClientProvider></ThemeProvider></I18nProvider>
       )}
     >
       <FileRoutes />

@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 
@@ -6,6 +7,7 @@ type Project = { id: number; name: string; running: number | null; due_at: numbe
 type Status = { config: Config; projects: Project[] };
 
 export default function MonitorControls() {
+  const { t, locale } = useI18n();
   const [status, setStatus] = createSignal<Status>();
   const [projectId, setProjectId] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -36,29 +38,29 @@ export default function MonitorControls() {
   const action = (value: Record<string, unknown>) => void update("POST", { projectId: Number(projectId()), ...value });
   onMount(() => { void refresh(); const timer = setInterval(() => void refresh(), 5000); onCleanup(() => { clearInterval(timer); controller.abort(); }); });
   return <section aria-labelledby="webie-monitoring" class="mb-4 rounded-lg border border-border p-4 text-sm text-foreground">
-    <h2 id="webie-monitoring" class="font-semibold text-foreground">Webie monitoring</h2>
-    <p class="mt-2" role="status">{status() ? status()!.config.enabled ? status()!.projects.some(project => project.running) ? "Checking" : "On" : "Paused" : "Loading…"}</p>
+    <h2 id="webie-monitoring" class="font-semibold text-foreground">{t("Webie monitoring")}</h2>
+    <p class="mt-2" role="status">{status() ? status()!.config.enabled ? status()!.projects.some(project => project.running) ? t("Checking") : t("On") : t("Paused") : t("Loading…")}</p>
     <Show when={status()}>{data => <div class="mt-3 space-y-3">
-      <p class="text-xs text-muted-foreground">Webie checks changed runs and schedules, and posts useful advice in Webie. Checks use your configured model. Monitoring settings apply immediately.</p>
+      <p class="text-xs text-muted-foreground">{t("Webie checks changed runs and schedules, and posts useful advice in Webie. Checks use your configured model. Monitoring settings apply immediately.")}</p>
       <div class="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" disabled={busy()} onClick={() => void update("PATCH", { enabled: !data().config.enabled })}>{data().config.enabled ? "Pause monitoring" : "Resume monitoring"}</Button>
-        <select aria-label="Project to monitor" class="min-w-0 rounded border border-input bg-background px-2 py-1 text-xs" value={projectId()} onChange={event => setProjectId(event.currentTarget.value)}>
-          <option value="">Choose a project</option><For each={data().projects}>{project => <option value={project.id}>{project.name}</option>}</For>
+        <Button variant="secondary" disabled={busy()} onClick={() => void update("PATCH", { enabled: !data().config.enabled })}>{data().config.enabled ? t("Pause monitoring") : t("Resume monitoring")}</Button>
+        <select aria-label={t("Project to monitor")} class="min-w-0 rounded border border-input bg-background px-2 py-1 text-xs" value={projectId()} onChange={event => setProjectId(event.currentTarget.value)}>
+          <option value="">{t("Choose a project")}</option><For each={data().projects}>{project => <option value={project.id}>{project.name}</option>}</For>
         </select>
-        <Button variant="primary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "now" })}>Check now</Button>
-        <Button variant="secondary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "follow_up", minutes: 1440, afterNextRun: true, reason: "Review the next execution and whether previous findings recovered." })}>Check after next run</Button>
+        <Button variant="primary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "now" })}>{t("Check now")}</Button>
+        <Button variant="secondary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "follow_up", minutes: 1440, afterNextRun: true, reason: t("Review the next execution and whether previous findings recovered.") })}>{t("Check after next run")}</Button>
       </div>
       <Show when={selected()}>{project => <div class="space-y-1 text-xs">
-        <p>{project().running ? "Investigating…" : project().due_at !== null ? "Check queued" : project().last_checked ? `Last checked ${new Date(project().last_checked!).toLocaleString()}` : "No completed check yet"}</p>
-        <Show when={project().last_error}><p class="text-warning">{project().last_error} {project().retry_at ? `Next attempt after ${new Date(project().retry_at!).toLocaleTimeString()}.` : ""}</p></Show>
-        <Show when={project().follow_up_at}><p>{project().follow_up_after !== null ? "Follow-up after the next new run finishes, or by " : "Follow-up at "}{new Date(project().follow_up_at!).toLocaleString()}. <Button variant="secondary" disabled={busy()} onClick={() => action({ action: "cancel_follow_up" })}>Cancel follow-up</Button></p></Show>
+        <p>{project().running ? t("Investigating…") : project().due_at !== null ? t("Check queued") : project().last_checked ? t("Last checked {{time}}", { time: new Date(project().last_checked!).toLocaleString(locale()) }) : t("No completed check yet")}</p>
+        <Show when={project().last_error}><p class="text-warning">{project().last_error} {project().retry_at ? t("Next attempt after {{time}}.", { time: new Date(project().retry_at!).toLocaleTimeString(locale()) }) : ""}</p></Show>
+        <Show when={project().follow_up_at}><p>{t(project().follow_up_after !== null ? "Follow-up after the next new run finishes, or by {{time}}." : "Follow-up at {{time}}.", { time: new Date(project().follow_up_at!).toLocaleString(locale()) })} <Button variant="secondary" disabled={busy()} onClick={() => action({ action: "cancel_follow_up" })}>{t("Cancel follow-up")}</Button></p></Show>
       </div>}</Show>
       <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
         <For each={[
-          { key: "pollSeconds", label: "Sweep interval (seconds)", min: 10, max: 3600 },
-          { key: "staleMinutes", label: "Inactivity threshold (minutes)", min: 1, max: 1440 },
-          { key: "timeoutSeconds", label: "Check time limit (seconds)", min: 10, max: 300 },
-          { key: "maxTokens", label: "Check token budget", min: 4096, max: 200000 },
+          { key: "pollSeconds", label: t("Sweep interval (seconds)"), min: 10, max: 3600 },
+          { key: "staleMinutes", label: t("Inactivity threshold (minutes)"), min: 1, max: 1440 },
+          { key: "timeoutSeconds", label: t("Check time limit (seconds)"), min: 10, max: 300 },
+          { key: "maxTokens", label: t("Check token budget"), min: 4096, max: 200000 },
         ] as const}>{field => <label class="text-xs">{field.label}<input class="mt-1 w-full rounded border border-input bg-background px-2 py-1" type="number" min={field.min} max={field.max} step="1" disabled={busy()} value={data().config[field.key]} onChange={event => void update("PATCH", { [field.key]: Number(event.currentTarget.value) })} /></label>}</For>
       </div>
     </div>}</Show>

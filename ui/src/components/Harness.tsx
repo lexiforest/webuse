@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { For, Index, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from "solid-js";
@@ -82,8 +83,9 @@ function renderMarkdown(text: string) {
 }
 
 export default function Harness(props: HarnessProps) {
-  const userName = () => props.userName || "You";
-  const assistantName = () => props.assistantName || "Assistant";
+  const { t } = useI18n();
+  const userName = () => props.userName || t("You");
+  const assistantName = () => props.assistantName || t("Assistant");
   let messagesElement!: HTMLDivElement;
   let progressElement: HTMLDivElement | undefined;
   let userMessageCount = 0;
@@ -200,7 +202,7 @@ export default function Harness(props: HarnessProps) {
       <div ref={messagesElement} class="llm-messages" onScroll={handleChatScroll}>
         <Show
           when={!props.loading}
-          fallback={<div class="text-sm text-muted-foreground">Loading messages...</div>}
+          fallback={<div class="text-sm text-muted-foreground">{t("Loading messages...")}</div>}
         >
           <Show
             when={props.messages?.length || props.pending}
@@ -217,19 +219,19 @@ export default function Harness(props: HarnessProps) {
                 <article class={`llm-message ${message().role}`}>
                   <div class="llm-message-role">
                     {message().role === "user" ? userName() : assistantName()}
-                    <Show when={message().metadata?.queued}><span class="ml-2 text-primary">Queued</span></Show>
-                    <Show when={message().metadata?.cancelled}><span class="ml-2 text-muted-foreground">Cancelled</span></Show>
+                    <Show when={message().metadata?.queued}><span class="ml-2 text-primary">{t("Queued")}</span></Show>
+                    <Show when={message().metadata?.cancelled}><span class="ml-2 text-muted-foreground">{t("Cancelled")}</span></Show>
                   </div>
                   <Show when={message().metadata?.toolResults?.length}>
                     <details class="llm-message-meta llm-tool-activities">
-                      <summary>Tool activity ({message().metadata?.toolResults?.length})</summary>
+                      <summary>{t("Tool activity ({{count}})", { count: message().metadata?.toolResults?.length ?? 0 })}</summary>
                       <For each={message().metadata?.toolResults}>{tool => <Activity tool={tool} />}</For>
                     </details>
                   </Show>
                   <Show when={message().metadata?.thinking}>
                     <details class="llm-message-meta">
-                      <summary>Thinking</summary>
-                      <div class="llm-thinking-content whitespace-pre-wrap" role="region" aria-label="Thinking" tabIndex={0}>{message().metadata?.thinking}</div>
+                      <summary>{t("Thinking")}</summary>
+                      <div class="llm-thinking-content whitespace-pre-wrap" role="region" aria-label={t("Thinking")} tabIndex={0}>{message().metadata?.thinking}</div>
                     </details>
                   </Show>
                   <MarkdownBody html={renderMarkdown(message().content)} />
@@ -238,27 +240,26 @@ export default function Harness(props: HarnessProps) {
                     <div class="llm-message-meta">{message().metadata?.titleError}</div>
                   </Show>
                   <Show when={message().metadata?.changedFiles?.length}>
-                    <div class="llm-message-meta">
-                      Changed: {message().metadata?.changedFiles?.join(", ")}
+                    <div class="llm-message-meta"> {t("Changed:")} {message().metadata?.changedFiles?.join(", ")}
                     </div>
                   </Show>
                 </article>
               )}
             </Index>
-            <Show when={props.waiting}><div class="llm-message-meta" role="status">Waiting for another thread to finish…</div></Show>
+            <Show when={props.waiting}><div class="llm-message-meta" role="status">{t("Waiting for another thread to finish…")}</div></Show>
             <Show when={props.pending}>
               <article class="llm-message assistant pending">
                 <div class="llm-message-role">{assistantName()}</div>
-                <div ref={progressElement} class="llm-thinking-content" role="region" aria-label="Assistant progress" tabIndex={0}>
+                <div ref={progressElement} class="llm-thinking-content" role="region" aria-label={t("Assistant progress")} tabIndex={0}>
                   <div class="llm-message-meta llm-tool-activities" aria-live="polite">
                     <For each={props.tools}>{tool => <Activity tool={tool} />}</For>
                     <Show when={props.pendingText}><div>{props.pendingText}</div></Show>
                   </div>
                   <Show when={props.streamedThinking}>
-                    <div class="llm-message-meta">Thinking</div>
+                    <div class="llm-message-meta">{t("Thinking")}</div>
                     <div class="whitespace-pre-wrap">{props.streamedThinking}</div>
                   </Show>
-                  <Show when={!props.messages?.some(message => message.metadata?.question && !message.metadata.question.answer)}><div class="llm-thinking" aria-label={props.pendingText || "Thinking"}>
+                  <Show when={!props.messages?.some(message => message.metadata?.question && !message.metadata.question.answer)}><div class="llm-thinking" aria-label={props.pendingText || t("Thinking")}>
                     <span />
                     <span />
                     <span />
@@ -275,7 +276,7 @@ export default function Harness(props: HarnessProps) {
 
       <div class="llm-composer">
         <Show when={pickerOpen()}>
-          <div class="llm-file-picker" id={pickerId} role="listbox" aria-label="Project files">
+          <div class="llm-file-picker" id={pickerId} role="listbox" aria-label={t("Project files")}>
             <For each={suggestions()}>{(path, index) => (
               <button id={`${pickerId}-${index()}`} type="button" role="option" aria-selected={index() === selectedIndex()} tabIndex={-1}
                 onMouseDown={event => event.preventDefault()} onClick={() => chooseFile(path)}>{path}</button>
@@ -300,27 +301,27 @@ export default function Harness(props: HarnessProps) {
           aria-activedescendant={pickerOpen() ? `${pickerId}-${selectedIndex()}` : undefined}
           onKeyDown={handleComposerKeyDown}
           placeholder={props.placeholder}
-          aria-label={props.inputLabel || "Message to Harness"}
+          aria-label={props.inputLabel || t("Message to Harness")}
           disabled={props.disabled || props.loading}
         />
         <div class="llm-composer-toolbar">
-          <span class="llm-composer-hint">{props.busy ? "Messages sent now will run next." : props.filePaths ? "@ to reference a file · Enter to send" : "Enter to send · Shift+Enter for a new line"}</span>
+          <span class="llm-composer-hint">{props.busy ? t("Messages sent now will run next.") : props.filePaths ? t("@ to reference a file · Enter to send") : t("Enter to send · Shift+Enter for a new line")}</span>
           <div class="llm-composer-actions">
             <Show when={props.onThinkingLevelChange}>
               <ThinkingLevelButton value={props.thinkingLevel ?? "medium"} disabled={props.disabled || props.loading || props.thinkingSaving} onChange={value => props.onThinkingLevelChange?.(value)} />
             </Show>
             <Show when={(props.pending || props.waiting) && props.onCancel}>
-              <Button variant="secondary" type="button" onClick={() => props.onCancel?.()} aria-label="Stop this thread and cancel its queued messages" title="Stop this thread and cancel its queued messages"><FiSquare size={12} aria-hidden="true" />Stop</Button>
+              <Button variant="secondary" type="button" onClick={() => props.onCancel?.()} aria-label={t("Stop this thread and cancel its queued messages")} title={t("Stop this thread and cancel its queued messages")}><FiSquare size={12} aria-hidden="true" />{t("Stop")}</Button>
             </Show>
             <Button
               class="llm-send-button h-auto border-0 py-2 text-sm"
-              aria-label="Send message"
+              aria-label={t("Send message")}
               disabled={props.disabled || !props.value.trim() || props.submitting || props.thinkingSaving || props.loading}
               type="button"
               onClick={props.onSubmit}
             >
               <FiArrowUp size={17} stroke-width={2.5} aria-hidden="true" />
-              {props.submitting ? "Sending…" : "Send"}
+              {props.submitting ? t("Sending…") : t("Send")}
             </Button>
           </div>
         </div>

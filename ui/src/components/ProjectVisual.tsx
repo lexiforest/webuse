@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { useTheme } from "~/components/ThemeProvider";
 import { themeColors, type ThemeColors } from "~/lib/theme";
 import { Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
@@ -175,6 +176,7 @@ function decorateGraph(svg: string, visual: VisualGraph) {
 }
 
 export default function ProjectVisual(props: ProjectVisualProps) {
+  const { t } = useI18n();
   const { mode } = useTheme();
   const [mounted, setMounted] = createSignal(false);
   const [renderedSvg, setRenderedSvg] = createSignal("");
@@ -290,24 +292,24 @@ export default function ProjectVisual(props: ProjectVisualProps) {
       <div class="project-visual-canvas">
         <div class="project-visual-heading">
           <div>
-            <h2>Crawler workflow</h2>
-            <p>{analyzing() ? "Analyzing Python source…" : "Seeds → page handlers → items → pipelines"}</p>
+            <h2>{t("Crawler workflow")}</h2>
+            <p>{analyzing() ? t("Analyzing Python source…") : t("Seeds → page handlers → items → pipelines")}</p>
           </div>
-          <Button type="button" variant="secondary" disabled title="LLM-generated workflow is not implemented yet">LLM workflow · TODO</Button>
+          <Button type="button" variant="secondary" disabled title={t("LLM-generated workflow is not implemented yet")}>{t("LLM workflow · TODO")}</Button>
         </div>
-        <div ref={viewport} class="project-visual-viewport" classList={{ "is-dragging": dragging() }} tabindex="0" role="region" aria-label="Crawler workflow canvas"
+        <div ref={viewport} class="project-visual-viewport" classList={{ "is-dragging": dragging() }} tabindex="0" role="region" aria-label={t("Crawler workflow canvas")}
           onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
           <Show when={!renderError()} fallback={<div class="project-visual-error" role="alert">{renderError()}</div>}>
-            <Show when={renderedSvg()} fallback={<div class="project-visual-loading">Rendering workflow...</div>}>
-              <div class="project-visual-mermaid" role="img" aria-label="Project workflow graph" style={{ width: `${graphSize().width * zoom()}px`, height: `${graphSize().height * zoom()}px` }} innerHTML={renderedSvg()} />
+            <Show when={renderedSvg()} fallback={<div class="project-visual-loading">{t("Rendering workflow...")}</div>}>
+              <div class="project-visual-mermaid" role="img" aria-label={t("Project workflow graph")} style={{ width: `${graphSize().width * zoom()}px`, height: `${graphSize().height * zoom()}px` }} innerHTML={renderedSvg()} />
             </Show>
           </Show>
         </div>
-        <div class="project-visual-controls" role="group" aria-label="Workflow zoom">
-          <Button size="icon" variant="secondary" type="button" title="Fit workflow" aria-label="Fit workflow" onClick={() => { setManualZoom(undefined); viewport.scrollTo(0, 0); }}><FiMaximize /></Button>
-          <Button size="icon" variant="secondary" type="button" title="Zoom out" aria-label="Zoom out" disabled={zoom() <= 0.2} onClick={() => changeZoom(-0.15)}><FiMinus /></Button>
+        <div class="project-visual-controls" role="group" aria-label={t("Workflow zoom")}>
+          <Button size="icon" variant="secondary" type="button" title={t("Fit workflow")} aria-label={t("Fit workflow")} onClick={() => { setManualZoom(undefined); viewport.scrollTo(0, 0); }}><FiMaximize /></Button>
+          <Button size="icon" variant="secondary" type="button" title={t("Zoom out")} aria-label={t("Zoom out")} disabled={zoom() <= 0.2} onClick={() => changeZoom(-0.15)}><FiMinus /></Button>
           <output aria-live="polite">{Math.round(zoom() * 100)}%</output>
-          <Button size="icon" variant="secondary" type="button" title="Zoom in" aria-label="Zoom in" disabled={zoom() >= 2} onClick={() => changeZoom(0.15)}><FiPlus /></Button>
+          <Button size="icon" variant="secondary" type="button" title={t("Zoom in")} aria-label={t("Zoom in")} disabled={zoom() >= 2} onClick={() => changeZoom(0.15)}><FiPlus /></Button>
         </div>
       </div>
     </div>

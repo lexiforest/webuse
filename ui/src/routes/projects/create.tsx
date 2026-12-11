@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { A, useNavigate } from "@solidjs/router";
 import { Show, createSignal } from "solid-js";
 import { Button } from "~/components/ui/button";
@@ -5,6 +6,7 @@ import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-
 import { projectNameError } from "~/lib/project-name";
 
 export default function NewProject() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [value, setValue] = createSignal("");
   const [creating, setCreating] = createSignal(false);
@@ -36,20 +38,20 @@ export default function NewProject() {
   return <>
     <div class="grid min-h-full flex-1 place-items-center px-3 py-10">
       <section class="w-full max-w-md">
-        <h1 class="mb-6 text-2xl font-semibold tracking-tight">New project</h1>
+        <h1 class="mb-6 text-2xl font-semibold tracking-tight">{t("New project")}</h1>
         <A href="/projects/convert" class="mb-6 block rounded-lg border border-border bg-card p-4 hover:border-primary">
-          <span class="block font-medium text-primary">Convert a Scrapy project →</span>
-          <span class="mt-1 block text-sm text-muted-foreground">Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project.</span>
+          <span class="block font-medium text-primary">{t("Convert a Scrapy project →")}</span>
+          <span class="mt-1 block text-sm text-muted-foreground">{t("Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project.")}</span>
         </A>
-        <h2 class="mb-4 text-sm font-medium text-foreground">Or create a new crawler</h2>
+        <h2 class="mb-4 text-sm font-medium text-foreground">{t("Or create a new crawler")}</h2>
         <form class="grid gap-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
           <TextField value={value()} disabled={creating()} onChange={setValue}>
-            <TextFieldLabel>Project name</TextFieldLabel>
-            <TextFieldInput placeholder="My Crawler" maxLength={120} required />
-            <p class="text-xs text-muted-foreground">Creates a snake_case folder, such as my_crawler. Renaming the project later keeps its folder.</p>
+            <TextFieldLabel>{t("Project name")}</TextFieldLabel>
+            <TextFieldInput placeholder={t("My Crawler")} maxLength={120} required />
+            <p class="text-xs text-muted-foreground">{t("Creates a snake_case folder, such as my_crawler. Renaming the project later keeps its folder.")}</p>
           </TextField>
           <Show when={error()}><div role="alert" class="text-sm text-destructive">{error()}</div></Show>
-          <div class="flex justify-end"><Button disabled={creating() || !value().trim()} type="submit">{creating() ? "Creating…" : "Create project"}</Button></div>
+          <div class="flex justify-end"><Button disabled={creating() || !value().trim()} type="submit">{creating() ? t("Creating…") : t("Create project")}</Button></div>
         </form>
       </section>
     </div>

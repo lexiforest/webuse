@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { useNavigate, useParams } from "@solidjs/router";
 import { For, createEffect, createSignal, onCleanup, onMount } from "solid-js";
@@ -8,6 +9,7 @@ type LogPage = { logs: LogLine[]; cursor: string; endCursor: string; hasMore: bo
 const MAX_LOADED_LOGS = 1000;
 
 export default function Logs() {
+  const { t } = useI18n();
   const params = useParams();
   const navigate = useNavigate();
   const [executions, setExecutions] = createSignal<ExecutionSummary[]>([]);
@@ -75,22 +77,22 @@ export default function Logs() {
 
   return (
     <ExecutionViewerLayout
-      title="Logs" description="Stdout and stderr from active executions"
+      title={t("Logs")} description={t("Stdout and stderr from active executions")}
       executions={executions} selectedExecutionId={selectedExecutionId} selectedExecution={selectedExecution}
-      emptyContentTitle="Log output" emptySelectionText="Select an execution to view logs."
+      emptyContentTitle={t("Log output")} emptySelectionText={t("Select an execution to view logs.")}
       onSelectExecution={execution => navigate(`/executions/${execution.id}/logs`)}
     >
       <div class="space-y-2">
         <form class="flex gap-2" onSubmit={event => { event.preventDefault(); setQuery(search()); }}>
-          <input aria-label="Search logs" class="min-w-0 flex-1 rounded bg-background px-3 py-2 text-sm" placeholder="Search retained logs" maxLength={200} value={search()} onInput={event => setSearch(event.currentTarget.value)} />
-          <Button variant="primary" type="submit">Search</Button>
-          <Button variant="secondary" type="button" onClick={() => void loadLogs("latest")}>Latest / follow</Button>
+          <input aria-label={t("Search logs")} class="min-w-0 flex-1 rounded bg-background px-3 py-2 text-sm" placeholder={t("Search retained logs")} maxLength={200} value={search()} onInput={event => setSearch(event.currentTarget.value)} />
+          <Button variant="primary" type="submit">{t("Search")}</Button>
+          <Button variant="secondary" type="button" onClick={() => void loadLogs("latest")}>{t("Latest / follow")}</Button>
         </form>
         {notice() && <div class="text-sm text-warning">{notice()}</div>}
         {error() && <div role="alert" class="text-sm text-destructive">{error()}</div>}
-        {hasOlder() && <Button variant="secondary" disabled={loading()} onClick={() => { setFollowing(false); void loadLogs("older"); }}>Load older logs / continue search</Button>}
-        <div class="text-xs text-muted-foreground">{following() ? "Following new output." : "Viewing history. Select Latest / follow to resume."} Up to 1,000 lines displayed.</div>
-        <For each={logs()} fallback={<div class="text-sm text-muted-foreground">No matching logs in this batch.</div>}>
+        {hasOlder() && <Button variant="secondary" disabled={loading()} onClick={() => { setFollowing(false); void loadLogs("older"); }}>{t("Load older logs / continue search")}</Button>}
+        <div class="text-xs text-muted-foreground">{following() ? t("Following new output.") : t("Viewing history. Select Latest / follow to resume.")} {t("Up to 1,000 lines displayed.")}</div>
+        <For each={logs()} fallback={<div class="text-sm text-muted-foreground">{t("No matching logs in this batch.")}</div>}>
           {line => (
             <div class="grid gap-3 rounded bg-background px-3 py-2 font-mono text-xs text-foreground md:grid-cols-[72px_72px_1fr]">
               <span class="text-muted-foreground">{line.time}</span>
@@ -99,7 +101,7 @@ export default function Logs() {
             </div>
           )}
         </For>
-        {loading() && <div class="text-sm text-muted-foreground">Loading logs...</div>}
+        {loading() && <div class="text-sm text-muted-foreground">{t("Loading logs...")}</div>}
       </div>
     </ExecutionViewerLayout>
   );

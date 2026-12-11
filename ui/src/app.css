@@ -28,6 +28,12 @@ textarea {
   letter-spacing: 0;
 }
 
+@layer base {
+  :focus-visible {
+    outline-color: var(--focus);
+  }
+}
+
 .webuse-button:not(.llm-send-button) {
   font-size: 0.75rem;
   line-height: 1rem;
@@ -174,7 +180,7 @@ textarea {
 }
 
 .highlighted-editor:focus-within {
-  border-color: var(--primary);
+  border-color: var(--focus);
   box-shadow: 0 0 0 2px var(--focus-shadow);
 }
 
@@ -359,7 +365,7 @@ textarea {
 }
 
 .project-visual-viewport:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: -3px;
 }
 
@@ -531,7 +537,7 @@ textarea {
 }
 
 .project-llm-input:focus {
-  border-color: var(--primary);
+  border-color: var(--focus);
   box-shadow: 0 0 0 2px var(--focus-shadow);
 }
 
@@ -817,7 +823,7 @@ textarea {
 .llm-column-resizer:hover,
 .llm-column-resizer:focus-visible {
   background: var(--selection);
-  outline: 1px solid var(--primary);
+  outline: 1px solid var(--focus);
 }
 
 .llm-message-body th,
@@ -902,7 +908,7 @@ textarea {
 .llm-composer:focus-within {
   grid-template-columns: minmax(0, 1fr);
   padding: 0.75rem;
-  border-color: var(--primary);
+  border-color: var(--focus);
   box-shadow: 0 0 0 2px var(--focus-shadow);
 }
 

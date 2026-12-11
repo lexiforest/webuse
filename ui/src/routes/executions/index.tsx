@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { A, useSearchParams } from "@solidjs/router";
 import { Show } from "solid-js";
 import { FiActivity, FiDatabase, FiFileText } from "solid-icons/fi";
@@ -18,6 +19,7 @@ type Execution = {
 };
 
 export default function Executions() {
+  const { t, label } = useI18n();
   const [searchParams] = useSearchParams();
   const projectId = () => String(searchParams.project_id ?? "");
   const executionsUrl = () => {
@@ -59,11 +61,11 @@ export default function Executions() {
     <>
       <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 class="text-3xl font-bold text-foreground">Executions</h1>
+          <h1 class="text-3xl font-bold text-foreground">{t("Executions")}</h1>
           <p class="mt-1 text-sm text-muted-foreground">
             {projectId()
               ? `Execution queue and history for project #${projectId()}`
-              : "Execution queue and history"}
+              : t("Execution queue and history")}
           </p>
         </div>
       </div>
@@ -79,42 +81,34 @@ export default function Executions() {
         <TableView
           items={executions()}
           pagination={list.pagination()} onPageChange={list.setPage} onPageSizeChange={list.setPageSize}
-          columns={["ID", "Project", "Status", "Started", "Duration", "Preview samples", "Actions"]}
+          columns={["ID", t("Project"), t("Status"), t("Started"), t("Duration"), t("Preview samples"), t("Actions")]}
           loading={loading()}
           loadingText="Loading executions..."
-          emptyText="No executions yet."
+          emptyText={t("No executions yet.")}
           itemLabel="executions"
           renderRow={execution => (
             <tr>
               <td><span class="inline-flex items-center gap-2">#{execution.id}<ValidationBadge metadata={execution.metadata} /></span></td>
               <td class="font-medium text-foreground">{execution.project}</td>
-              <td>{execution.status}</td>
+              <td>{label(execution.status)}</td>
               <td>{execution.startedAt}</td>
               <td>{execution.duration}</td>
               <td>{execution.sampleCount}</td>
               <td class="flex gap-2">
                 <Button variant="secondary" as={A} href={`/executions/${execution.id}/monitor`}>
-                  <FiActivity size={13} stroke-width={2} aria-hidden="true" />
-                  Monitor
-                </Button>
+                  <FiActivity size={13} stroke-width={2} aria-hidden="true" /> {t("Monitor")} </Button>
                 <Button variant="secondary" as={A} href={`/executions/${execution.id}/logs`}>
-                  <FiFileText size={13} stroke-width={2} aria-hidden="true" />
-                  Logs
-                </Button>
+                  <FiFileText size={13} stroke-width={2} aria-hidden="true" /> {t("Logs")} </Button>
                 <Button variant="secondary" as={A} href={`/executions/${execution.id}/data`}>
-                  <FiDatabase size={13} stroke-width={2} aria-hidden="true" />
-                  Data
-                </Button>
+                  <FiDatabase size={13} stroke-width={2} aria-hidden="true" /> {t("Data")} </Button>
                 <Show when={execution.status === "running" && execution.metadata?.checkpointCapable === true}>
-                  <Button variant="secondary" type="button" onClick={() => void controlExecution(execution.id, "pause")}>Pause</Button>
+                  <Button variant="secondary" type="button" onClick={() => void controlExecution(execution.id, "pause")}>{t("Pause")}</Button>
                 </Show>
                 <Show when={execution.status === "paused"}>
-                  <Button variant="secondary" type="button" onClick={() => void controlExecution(execution.id, "resume")}>Resume</Button>
+                  <Button variant="secondary" type="button" onClick={() => void controlExecution(execution.id, "resume")}>{t("Resume")}</Button>
                 </Show>
                 <Show when={["queued", "running", "pausing", "paused"].includes(execution.status)}>
-                  <Button variant="destructive" type="button" onClick={() => cancelExecution(execution.id)}>
-                    Cancel
-                  </Button>
+                  <Button variant="destructive" type="button" onClick={() => cancelExecution(execution.id)}> {t("Cancel")} </Button>
                 </Show>
               </td>
             </tr>

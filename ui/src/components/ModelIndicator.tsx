@@ -1,3 +1,4 @@
+import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { A } from "@solidjs/router";
 import { createContext, createSignal, onCleanup, onMount, useContext, type Accessor, type ParentProps } from "solid-js";
@@ -47,13 +48,14 @@ export function ModelStatusProvider(props: ParentProps) {
 }
 
 export default function ModelIndicator() {
+  const { t } = useI18n();
   const { status, loading } = useContext(ModelStatusContext)!;
   return (
-    <Button as={A} variant="secondary" href="/settings#model" aria-label="Configure model" title={status()?.message || "Configure model access"}
+    <Button as={A} variant="secondary" href="/settings#model" aria-label={t("Configure model")} title={status()?.message || t("Configure model access")}
       class="max-w-full bg-background hover:bg-card">
       <span aria-hidden="true" class={`h-2 w-2 shrink-0 rounded-full ${status()?.connected ? status()?.limits?.contextWindow ? "bg-success" : "bg-warning" : "bg-muted-foreground"}`} />
       <span class="truncate" aria-live="polite">
-        {loading() ? "Checking models…" : status()?.connected ? status()!.model : `Disconnected${status()?.model ? ` · ${status()!.model}` : ""}`}
+        {loading() ? t("Checking models…") : status()?.connected ? status()!.model : `${t("Disconnected")}${status()?.model ? ` · ${status()!.model}` : ""}`}
       </span>
     </Button>
   );
