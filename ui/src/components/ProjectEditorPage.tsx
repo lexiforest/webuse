@@ -22,7 +22,7 @@ export default function ProjectEditorPage() {
   const [menuHidden, setMenuHidden] = createSignal(false);
   const tabFromPath = (): ProjectFormTab => {
     const view = location.pathname.split("/")[3];
-    return view === "files" || view === "settings" || view === "visual" ? view : "harness";
+    return view === "files" || view === "settings" || view === "visual" || view === "run" ? view : "harness";
   };
   const [activeTab, setActiveTab] = createSignal<ProjectFormTab>(tabFromPath());
   createEffect(() => { setActiveTab(tabFromPath()); setMenuHidden(false); });
@@ -88,6 +88,7 @@ export default function ProjectEditorPage() {
             <TabsTrigger value="harness">Harness</TabsTrigger>
             <TabsTrigger value="files">{t("Files")}</TabsTrigger>
             <TabsTrigger value="visual">{t("Visual")}</TabsTrigger>
+            <TabsTrigger value="run">{t("Run")}</TabsTrigger>
             <TabsTrigger value="settings">{t("Settings")}</TabsTrigger>
           </TabsList>
           <Show when={project()}>

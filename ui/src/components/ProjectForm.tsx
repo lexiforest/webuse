@@ -1,4 +1,5 @@
 import { useI18n } from "~/lib/i18n/context";
+import ProjectRun from "~/components/ProjectRun";
 import { defaultExplorerLayout, type ExplorerLayout } from "~/lib/explorer-layout";
 import { projectSettings } from "~/lib/project-settings";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
@@ -67,7 +68,7 @@ type ProjectFormProps = {
   tabBasePath?: string;
 };
 
-export type ProjectFormTab = "harness" | "settings" | "files" | "visual";
+export type ProjectFormTab = "harness" | "settings" | "files" | "visual" | "run";
 
 type ProjectSaveResponse = {
   version?: string;
@@ -86,7 +87,7 @@ type FileTreeNode = {
 };
 
 function normalizeTab(value: unknown): ProjectFormTab | undefined {
-  return value === "harness" || value === "settings" || value === "files" || value === "visual" ? value : undefined;
+  return value === "harness" || value === "settings" || value === "files" || value === "visual" || value === "run" ? value : undefined;
 }
 
 function isConfigObject(value: unknown): value is Record<string, unknown> {
@@ -891,8 +892,12 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   return (
+    <>
+    <TabsContent value="run" class="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+      <Show when={props.projectId}>{id => <ProjectRun projectId={id()} unsaved={isDirty()} busy={saving() || projectBusy()} />}</Show>
+    </TabsContent>
     <form
-      class={`flex min-h-0 flex-1 flex-col overflow-hidden ${
+      class={`${activeTab() === "run" ? "hidden" : "flex"} min-h-0 flex-1 flex-col overflow-hidden ${
         expanded() ? "fixed inset-2 z-50 rounded-lg border border-border bg-background p-4 shadow-2xl" : ""
       } ${activeTab() === "harness" && !expanded() ? "-mx-3" : ""}`}
       onSubmit={submitProject}
@@ -1072,5 +1077,6 @@ export default function ProjectForm(props: ProjectFormProps) {
         </Show>
       </div>
     </form>
+    </>
   );
 }

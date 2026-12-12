@@ -473,5 +473,10 @@
   "Run locally from the `ui/` directory:": "Run locally from the `ui/` directory:",
   "Open the local URL printed by Vite, then use the preview command with the generated config file.": "Open the local URL printed by Vite, then use the preview command with the generated config file.",
   "Hourly buckets in UTC; edge buckets may be partial.": "Hourly buckets in UTC; edge buckets may be partial.",
-  "Daily buckets in UTC; edge buckets may be partial.": "Daily buckets in UTC; edge buckets may be partial."
+  "Daily buckets in UTC; edge buckets may be partial.": "Daily buckets in UTC; edge buckets may be partial.",
+  "Could not start execution.": "Could not start execution.",
+  "Run the current saved project files on this computer.": "Run the current saved project files on this computer.",
+  "Save your file changes before running the project.": "Save your file changes before running the project.",
+  "Wait for the current project operation to finish before running.": "Wait for the current project operation to finish before running.",
+  "Starting…": "Starting…"
 }

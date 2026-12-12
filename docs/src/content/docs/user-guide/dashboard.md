@@ -60,8 +60,13 @@ Scrapy without conversion, configure a [custom command](#custom-commands).
 
 ## 2. Run the Crawler
 
-On the **Projects** page, click **Run** beside your crawler. Webuse opens the
-**Executions** page, where the new execution appears. The list updates automatically.
+Open your project's **Run** tab, then click **Run** to queue the saved project
+files. The tab shows that project's execution history with **Monitor**, **Logs**,
+and **Data** links. Save pending file changes first. Opening the tab does not
+start a crawl.
+
+You can also click **Run** beside your crawler on the **Projects** page. This
+opens the **Executions** page. Both execution lists update automatically.
 
 Follow its **Status**:
 

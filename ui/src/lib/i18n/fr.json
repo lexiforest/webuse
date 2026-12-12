@@ -168,7 +168,7 @@
   "Preview samples": "Échantillons d’aperçu",
   "Actions": "Actions",
   "Execution queue and history": "File et historique des exécutions",
-  "Execution queue and history for project #{{id}}": "File et historique du projet #{{id}}",
+  "Execution queue and history for project #{{id}}": "File et historique des exécutions du projet n° {{id}}",
   "Queued": "En attente",
   "Cancelled": "Annulé",
   "Running": "En cours",
@@ -473,5 +473,10 @@
   "Run locally from the `ui/` directory:": "Exécutez localement depuis `ui/` :",
   "Open the local URL printed by Vite, then use the preview command with the generated config file.": "Ouvrez l’URL locale affichée par Vite, puis utilisez la commande d’aperçu avec la configuration générée.",
   "Hourly buckets in UTC; edge buckets may be partial.": "Intervalles horaires en UTC ; les intervalles aux extrémités peuvent être partiels.",
-  "Daily buckets in UTC; edge buckets may be partial.": "Intervalles journaliers en UTC ; les intervalles aux extrémités peuvent être partiels."
+  "Daily buckets in UTC; edge buckets may be partial.": "Intervalles journaliers en UTC ; les intervalles aux extrémités peuvent être partiels.",
+  "Could not start execution.": "Impossible de démarrer l’exécution.",
+  "Run the current saved project files on this computer.": "Exécutez les fichiers enregistrés du projet sur cet ordinateur.",
+  "Save your file changes before running the project.": "Enregistrez vos fichiers avant d’exécuter le projet.",
+  "Wait for the current project operation to finish before running.": "Attendez la fin de l’opération en cours sur le projet avant de l’exécuter.",
+  "Starting…": "Démarrage…"
 }

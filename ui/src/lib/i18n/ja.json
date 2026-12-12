@@ -473,5 +473,10 @@
   "Run locally from the `ui/` directory:": "`ui/`ディレクトリからローカル実行：",
   "Open the local URL printed by Vite, then use the preview command with the generated config file.": "Viteが表示するローカルURLを開き、生成した設定でプレビューコマンドを使用してください。",
   "Hourly buckets in UTC; edge buckets may be partial.": "UTCの1時間単位で集計します。両端の区間は一部のみの場合があります。",
-  "Daily buckets in UTC; edge buckets may be partial.": "UTCの1日単位で集計します。両端の区間は一部のみの場合があります。"
+  "Daily buckets in UTC; edge buckets may be partial.": "UTCの1日単位で集計します。両端の区間は一部のみの場合があります。",
+  "Could not start execution.": "実行を開始できませんでした。",
+  "Run the current saved project files on this computer.": "保存済みのプロジェクトファイルをこのコンピューターで実行します。",
+  "Save your file changes before running the project.": "プロジェクトを実行する前にファイルの変更を保存してください。",
+  "Wait for the current project operation to finish before running.": "現在のプロジェクト操作が完了してから実行してください。",
+  "Starting…": "開始中…"
 }

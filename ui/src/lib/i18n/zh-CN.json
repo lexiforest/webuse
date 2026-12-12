@@ -473,5 +473,10 @@
   "Run locally from the `ui/` directory:": "从 `ui/` 目录在本地运行：",
   "Open the local URL printed by Vite, then use the preview command with the generated config file.": "打开 Vite 输出的本地 URL，然后使用生成的配置文件运行预览命令。",
   "Hourly buckets in UTC; edge buckets may be partial.": "按 UTC 小时分桶；边缘分桶可能不完整。",
-  "Daily buckets in UTC; edge buckets may be partial.": "按 UTC 天分桶；边缘分桶可能不完整。"
+  "Daily buckets in UTC; edge buckets may be partial.": "按 UTC 天分桶；边缘分桶可能不完整。",
+  "Could not start execution.": "无法启动执行。",
+  "Run the current saved project files on this computer.": "在此电脑上运行当前已保存的项目文件。",
+  "Save your file changes before running the project.": "运行项目前请先保存文件更改。",
+  "Wait for the current project operation to finish before running.": "请等待当前项目操作完成后再运行。",
+  "Starting…": "正在启动…"
 }
