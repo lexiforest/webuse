@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { initializeProjectGit } from "../src/lib/server/project-git";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
 import { cloneWorkspace, lockWorkspace, readWorkspaceFile, projectDirectory, workspaceRoot } from "../src/lib/server/workspace";
@@ -16,6 +17,38 @@ assert.throws(() => store.createProject({ name: "Invalid", files: [{ path: "../e
 const afterFailure = store.createProject({ name: "After failure", files: [] });
 assert.ok(afterFailure.id > project.id + 1, "Failed creation must not reuse a filesystem identity");
 const root = project.workspacePath;
+assert.ok(existsSync(join(root, ".git")), "New projects have a Git repository");
+const git = (cwd: string, ...args: string[]) => spawnSync("git", args, { cwd, encoding: "utf8" });
+assert.notEqual(git(root, "rev-parse", "--verify", "HEAD").status, 0, "Creation does not commit");
+assert.equal(git(root, "ls-files").stdout, "", "Creation does not stage files");
+for (const path of [".env", ".env.local", "nested/.env.production", ".venv/pyvenv.cfg", "__pycache__/crawler.pyc", "state/checkpoint", "data/items.jsonl", "logs/run.log", "output/items.csv"]) {
+  assert.equal(git(root, "check-ignore", path).status, 0, path);
+}
+for (const path of ["crawler.py", "webuse.yaml", ".env.example", ".env.sample", ".env.template"]) {
+  assert.equal(git(root, "check-ignore", path).status, 1, path);
+}
+const customIgnore = "private/\n!data/\n";
+const customProject = store.createProject({ name: "Custom Git", files: [{ path: ".gitignore", content: customIgnore }] });
+const originalIgnore = readFileSync(join(customProject.workspacePath, ".gitignore"), "utf8");
+assert.ok(originalIgnore.endsWith(customIgnore));
+initializeProjectGit(customProject.workspacePath);
+assert.equal(readFileSync(join(customProject.workspacePath, ".gitignore"), "utf8"), originalIgnore);
+assert.equal(git(customProject.workspacePath, "check-ignore", "private/file").status, 0);
+assert.equal(git(customProject.workspacePath, "check-ignore", "data/items.jsonl").status, 1);
+const nested = join(customProject.workspacePath, "nested");
+mkdirSync(nested);
+initializeProjectGit(nested);
+assert.equal(existsSync(join(nested, ".git")), false, "Reuse the containing repository");
+const originalPath = process.env.PATH;
+try {
+  process.env.PATH = "";
+  assert.throws(() => store.createProject({ name: "Missing Git", files: [] }), /Git is required/);
+  assert.equal(existsSync(projectDirectory("missing_git")), false, "Failed init removes the new workspace");
+  assert.ok(!store.listProjects().some(project => project.name === "Missing Git"), "Failed init removes metadata");
+} finally {
+  if (originalPath === undefined) delete process.env.PATH;
+  else process.env.PATH = originalPath;
+}
 assert.equal(sqlite.prepare("SELECT workspace_path FROM projects WHERE id = ?").get(project.id)?.workspace_path, "workspace");
 assert.equal(root, join(workspaceRoot, "workspace"), "New workspace folders use snake_case");
 for (const [name, folder] of [
@@ -148,7 +181,7 @@ const gitSource = join(workspaceRoot, "git-source");
 const gitInit = spawnSync("git", ["init", "--bare", gitSource], { encoding: "utf8" });
 assert.equal(gitInit.status, 0, gitInit.stderr);
 const imported = store.createProject({ name: "Git import", files: [] });
-rmSync(join(imported.workspacePath, "webuse.yaml")); // Git clone requires an empty destination.
+rmSync(imported.workspacePath, { recursive: true }); // Git clone needs a destination without scaffold files or Git metadata.
 await cloneWorkspace(imported.id, gitSource, imported.workspacePath);
 writeFileSync(join(imported.workspacePath, "crawler.py"), "editable clone");
 const importedSaved = store.getProject(imported.id)!;

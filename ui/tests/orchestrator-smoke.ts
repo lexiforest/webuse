@@ -25,7 +25,7 @@ assert.throws(transaction(() => {
   sqlite.prepare("UPDATE projects SET project_name = 'rollback' WHERE id = ?").run(project.id);
   throw new Error("rollback test");
 }), /rollback test/);
-assert.equal(store.getProject(project.id)!.files.length, 1);
+assert.deepEqual(store.getProject(project.id)!.files.map(file => file.path), [".gitignore", "webuse.yaml"]);
 assert.equal(store.getProject(project.id)!.name, "Smoke");
 assert.equal(sqlite.isTransaction, false);
 const execution = store.createJob(project.id);

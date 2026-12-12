@@ -36,7 +36,10 @@ running it. Manual and scheduled executions use the current files on disk.
 
 Projects have no Type setting: YAML and Python files can coexist in the same
 workspace, and the crawl command determines how they run. **Create project**
-creates a named workspace. Built-in Git import is currently hidden;
+creates a named workspace with a Git repository and `.gitignore` rules for
+environment secrets, caches, environments, crawl data, state, and logs. If the
+workspace is inside an existing repository, Webuse uses that repository.
+Creation does not stage or commit files. Built-in Git import is currently hidden;
 previously imported workspaces remain usable.
 
 ### Convert an existing Scrapy project
@@ -48,7 +51,9 @@ shows the destination and files to copy, including exclusions.
 
 **Convert with agent** copies the files into a new workspace and opens Harness
 with the conversion request. The original folder stays unchanged. Git history,
-installed environments, caches, and `.env` secrets are excluded; supply credentials
+installed environments, caches, and `.env` secrets are excluded. The new workspace
+gets a fresh Git repository unless it belongs to a parent repository; copied
+`.gitignore` rules are retained. Supply credentials
 through runtime configuration. The agent checks all spiders and supporting code
 using the migration skill, with focused validation rather than a required full
 crawl. Review its changes, blockers, and unverified behavior before execution.

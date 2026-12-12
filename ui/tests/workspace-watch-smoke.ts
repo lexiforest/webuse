@@ -135,7 +135,7 @@ const project = store.createProject({ name: "Watched editor", files: [{ path: "c
 const get = (query = "") => GET({ request: new Request(`http://local/api/projects?id=${project.id}&watch=1${query}`) } as APIEvent);
 try {
   const first = await get().json();
-  assert.equal(first.project.files[0].content, "a");
+  assert.equal(first.project.files.find((file: { path: string }) => file.path === "crawler.py").content, "a");
   assert.deepEqual(await get(`&since=${first.version}`).json(), { unchanged: true, version: first.version });
   // Metadata changes must not disappear behind a file-only revision.
   store.updateProjectSettings(project.id, { crawlCommand: "echo changed" });
@@ -146,7 +146,7 @@ try {
   assert.throws(() => store.saveWorkspace(project.id, project.files, project.revision), /changed on disk/,
     "Saves check disk even before a watcher event is delivered");
   const forced = await get(`&since=${metadata.version}&force=1`).json();
-  assert.equal(forced.project.files[0].content, "external edit");
+  assert.equal(forced.project.files.find((file: { path: string }) => file.path === "crawler.py").content, "external edit");
   const saved = store.saveWorkspace(project.id, [{ path: "crawler.py", content: "saved" }], forced.project.revision)!;
   assert.equal((await get(`&since=${forced.version}`).json()).project.files[0].content, "saved", "UI writes invalidate immediately");
   const renamed = store.updateProject(project.id, { ...saved, name: "Watched renamed" })!;

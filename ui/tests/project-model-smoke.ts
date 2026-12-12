@@ -27,7 +27,7 @@ try {
   assert.equal((await saveExplorer(explorerEvent({ expandedFolders: ["../invalid"], sidebarOpen: true }))).status, 400);
   assert.equal((await saveExplorer(explorerEvent(layout, 999999))).status, 404);
   assert.equal(project.crawlCommand, "python crawler.py");
-  assert.equal(project.files.length, 2);
+  assert.deepEqual(project.files.map((file: { path: string }) => file.path), [".gitignore", "crawler.py", "webuse.yaml"]);
   assert.equal(session.thinkingLevel, "medium");
   store.appendMessage(session.id, "user", "Keep this conversation");
   store.saveMonitoringPanels(project.id, ["http", "errors"]);

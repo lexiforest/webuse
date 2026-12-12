@@ -53,7 +53,7 @@ try {
     }
     assert.throws(() => store.updateProject(project.id, { ...project, name: "renamed" }), /busy/);
     assert.notEqual(store.getProject(project.id)!.revision, project.revision, "Settings updates write webuse.yaml");
-    assert.equal(readFileSync(join(project.workspacePath, "runner.cjs"), "utf8"), project.files[0].content);
+    assert.equal(readFileSync(join(project.workspacePath, "runner.cjs"), "utf8"), project.files.find(file => file.path === "runner.cjs")!.content);
     assert.equal(store.getProject(other.id)!.crawlCommand, "");
     await invoke("update_project_settings", { cron: "" });
     assert.deepEqual({ ...cronState() }, { cron: "", next_run_at: null });

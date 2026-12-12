@@ -64,7 +64,8 @@ try {
   assert.ok(project.omitted.includes("fixtures/response.bin"));
   assert.equal(existsSync(join(project.workspacePath, ".env")), false);
   assert.equal(readFileSync(join(project.workspacePath, ".env.example"), "utf8"), "SECRET=\n");
-  assert.equal(existsSync(join(project.workspacePath, ".git")), false);
+  assert.equal(existsSync(join(project.workspacePath, ".git/HEAD")), true, "Converted projects get a fresh repository");
+  assert.equal(existsSync(join(project.workspacePath, ".git/ignored")), false, "Source Git metadata is not copied");
   assert.equal(inspectConversionSource(source).revision, preview.revision, "Copy leaves the original source unchanged");
   if (process.platform !== "win32") assert.equal(lstatSync(join(project.workspacePath, "books/spiders/books.py")).mode & 0o777, 0o755);
   const messages = store.listMessages(session.id);

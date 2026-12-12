@@ -1,7 +1,52 @@
 import argparse
+import shutil
+import subprocess
 from pathlib import Path
 
 from .utils import print_jsonl
+
+
+PROJECT_GITIGNORE = """.webuse/
+.scrapy/
+state/
+selectors.json
+data/
+logs/
+output/
+*.sqlite
+*.sqlite-*
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+"""
+
+
+def _initialize_git(target: Path, git: str) -> None:
+    root = target.resolve()
+    if any((parent / ".git").exists() for parent in (root, *root.parents)):
+        return
+    try:
+        subprocess.run(
+            [git, "init", "--quiet"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise SystemExit(f"Could not initialize Git in {target}: {exc}") from exc
 
 
 def project_config_yaml(project_name: str) -> str:
@@ -57,13 +102,7 @@ module, such as `spiders/books.py`.
 Configure item processing in each spider's `pipelines` section, or its
 Python `pipelines` attribute.
 """,
-        ".gitignore": """.webuse/
-state/
-selectors.json
-data/
-*.sqlite
-*.sqlite-*
-""",
+        ".gitignore": PROJECT_GITIGNORE,
         "__init__.py": "",
         "spiders/__init__.py": "",
         "webuse.yaml": project_config_yaml(project_name),
@@ -88,7 +127,22 @@ def create_command(args: argparse.Namespace) -> int:
         if path.exists() and not args.force:
             raise SystemExit(f"refusing to overwrite existing file: {path}")
 
+    git = shutil.which("git")
+    if git is None:
+        raise SystemExit(
+            "Git is required to create projects. Install Git and add it to PATH."
+        )
+    ignore = target / ".gitignore"
+    if ignore.exists():
+        existing = ignore.read_text(encoding="utf-8")
+        files[".gitignore"] = (
+            existing
+            if PROJECT_GITIGNORE in existing
+            else PROJECT_GITIGNORE + "\n" + existing
+        )
+
     target.mkdir(parents=True, exist_ok=True)
+    _initialize_git(target, git)
     (target / ".webuse").mkdir(exist_ok=True)
     (target / "spiders").mkdir(exist_ok=True)
 

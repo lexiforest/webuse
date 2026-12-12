@@ -9,6 +9,16 @@ description: "Install the Python framework and optional local UI."
 | --- | --- |
 | Python framework and crawler CLI | Python 3.11.4+; Node.js is not required. |
 | Local UI through `webuse serve` | Python package plus Node.js 22.19+ on PATH; npm is not required. |
+| Project development through Harness or the CLI | Git on PATH for project version control. |
+
+Install Git before developing projects and verify it is available in the terminal
+where you launch Webuse:
+
+```bash
+git --version
+```
+
+The Docker image built from `ops/Dockerfile` already includes Git.
 
 On Windows, rendered-page inspection is not available yet. For Harness and model-backed
 extraction, see [Model compatibility](../settings/#model-compatibility).
@@ -46,8 +56,9 @@ For source development, use the
 ## npm UI server (Optional)
 
 The npm package `@brimp/webuse` provides the `webuse-serve` command. It requires
-Node.js 22.19+. The UI can start without Python; crawling and Python-based
-Harness tools require a separate Python installation with Webuse.
+Node.js 22.19+ and Git on PATH for project development. The UI can start without
+Python; crawling and Python-based Harness tools require a separate Python
+installation with Webuse.
 
 ```bash
 npm install -g @brimp/webuse

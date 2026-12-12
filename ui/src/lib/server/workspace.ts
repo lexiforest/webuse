@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { runtime } from "./runtime";
 import { workspaceNameError } from "../project-name";
+import { initializeProjectGit } from "./project-git";
 
 export type ProjectFile = { path: string; content: string };
 type Entry = { path: string; hash: string; mode: number; size: number };
@@ -175,7 +176,10 @@ export function initializeWorkspace(name: string, files: ProjectFile[]) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new WorkspaceConflict("A project folder with this name already exists. Choose another name.");
     throw error;
   }
-  try { writeWorkspace(root, files, readWorkspace(root).revision); }
+  try {
+    writeWorkspace(root, files, readWorkspace(root).revision);
+    initializeProjectGit(root);
+  }
   catch (error) { rmSync(root, { recursive: true, force: true }); throw error; }
   return root;
 }
@@ -233,6 +237,7 @@ export function initializeConversionWorkspace(name: string, source: { directory:
       writeFileSync(target, data, { flag: "wx", mode: entry.mode });
       chmodSync(target, entry.mode);
     }
+    initializeProjectGit(root);
   } catch (error) { rmSync(root, { recursive: true, force: true }); throw error; }
   return root;
 }
