@@ -52,7 +52,7 @@ export const sections = [
           { slug: "user-guide/troubleshooting" },
           { slug: "user-guide/persistent-operation" },
           { slug: "user-guide/settings" },
-          { slug: "user-guide/webie" },
+          { slug: "user-guide/monitoring-agent" },
           { slug: "advanced/state" },
           { slug: "user-guide/faq" },
         ],

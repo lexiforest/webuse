@@ -6,7 +6,7 @@
   --foreground: #262626;
   --card: #fafafa;
   --sidebar: #fafafa;
-  --webie-background: #f3f3f3;
+  --workspace-background: #f3f3f3;
   --brand: #2879b8;
   --brand-hover: #20679f;
   --brand-foreground: #ffffff;
@@ -37,7 +37,7 @@
   --foreground: #eeeeee;
   --card: #242424;
   --sidebar: #141414;
-  --webie-background: #222222;
+  --workspace-background: #222222;
   --brand: #80b9e5;
   --brand-hover: #a6d1ef;
   --brand-foreground: #132333;

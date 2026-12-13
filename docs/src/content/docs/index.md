@@ -52,7 +52,7 @@ render JavaScript, or run an existing crawler. For framework differences, see
 - [Troubleshoot a crawl](./user-guide/troubleshooting/)
 - [Keep crawlers running](./user-guide/persistent-operation/)
 - [Settings](./user-guide/settings/)
-- [Webie](./user-guide/webie/)
+- [Monitoring agent](./user-guide/monitoring-agent/)
 - [Crawl State](./advanced/state/)
 - [Frequently Asked Questions](./user-guide/faq/)
 

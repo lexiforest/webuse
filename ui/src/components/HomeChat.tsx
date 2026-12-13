@@ -67,7 +67,7 @@ export default function HomeChat(props: { threadId: string; draft?: string; save
     try {
       const response = await fetch(endpoint, { signal: controller.signal });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not refresh Webie. Retrying…");
+      if (!response.ok) throw new Error(data.error || "Could not refresh Webuse. Retrying…");
       if (current === revision) { applySnapshot(data); setReadError(undefined); setLoading(false); }
     } catch (cause) {
       if (!controller.signal.aborted && current === revision) setReadError(String(cause instanceof Error ? cause.message : cause));
@@ -81,13 +81,13 @@ export default function HomeChat(props: { threadId: string; draft?: string; save
     try {
       const response = await fetch(endpoint, { method, signal: controller.signal, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not update Webie.");
+      if (!response.ok) throw new Error(data.error || "Could not update Webuse.");
       if (!controller.signal.aborted) {
         if (method === "POST" && Number.isInteger(data.submittedMessageId)) submittedMessageIds.add(data.submittedMessageId);
         applySnapshot(data); setReadError(undefined); return true;
       }
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not update Webie.");
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not update Webuse.");
     } finally { setAction(undefined); }
     return false;
   }
@@ -104,10 +104,10 @@ export default function HomeChat(props: { threadId: string; draft?: string; save
     onCleanup(() => { clearInterval(timer); controller.abort(); });
   });
 
-  return <section aria-label={t("Webie workspace conversation")} class="home-chat project-harness-full -mx-3 flex min-h-0 min-w-0 flex-1 flex-col pb-2 pt-3 md:pt-12">
+  return <section aria-label={t("Webuse workspace conversation")} class="home-chat project-harness-full -mx-3 flex min-h-0 min-w-0 flex-1 flex-col pb-2 pt-3 md:pt-12">
     <header class="relative mb-5 flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
-        <h1 class="text-sm font-semibold text-foreground">Webie <span class="font-normal text-muted-foreground">{t("· Workspace")}</span></h1>
+        <h1 class="text-sm font-semibold text-foreground">{t("Overview")} <span class="font-normal text-muted-foreground">{t("· Home(Not In Project)")}</span></h1>
         <p class="mt-1 max-w-72 truncate text-xs text-muted-foreground">{snapshot().thread?.title || t("All projects, settings, and monitoring")}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -118,10 +118,10 @@ export default function HomeChat(props: { threadId: string; draft?: string; save
     </header>
     <Show when={error() || readError()}><div role="alert" class="mb-3 text-sm text-warning">{error() || readError()}</div></Show>
     <Harness messages={snapshot().messages} value={value()} onValueChange={setValue} onSubmit={() => void send()}
-      assistantName="Webie" inputLabel={t("Message to Webie")} placeholder={t("Describe a crawler or ask about your projects…")}
+      assistantName="Webuse" inputLabel={t("Message to Webuse")} placeholder={t("Describe a crawler or ask about your projects…")}
       emptyTitle={t("What would you like to crawl?")} emptyDescription={t("Describe a new crawler, or ask about recent runs, failures, and settings.")}
       loading={loading()} disabled={!snapshot().thread} submitting={!!action()} busy={snapshot().running || snapshot().waiting} pending={snapshot().running || snapshot().waiting}
-      pendingText={snapshot().waiting ? t("Waiting for another Webie conversation…") : snapshot().progress?.status || t("Checking project activity…")} streamedText={snapshot().progress?.text}
+      pendingText={snapshot().waiting ? t("Waiting for another Webuse conversation…") : snapshot().progress?.status || t("Checking project activity…")} streamedText={snapshot().progress?.text}
       streamedThinking={snapshot().progress?.thinking} tools={snapshot().progress?.tools}
       thinkingLevel={snapshot().thinkingLevel} thinkingSaving={!!action()}
       onThinkingLevelChange={level => void update("PATCH", { thinkingLevel: level })}

@@ -22,7 +22,7 @@ const event = (body: unknown, threadId?: number | string) => ({ request: new Req
 const originalSettings = getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;
 const waitFor = async (check: () => boolean) => {
   const deadline = Date.now() + 5000;
-  while (!check()) { assert.ok(Date.now() < deadline, "Webie did not reach expected state"); await new Promise(resolve => setTimeout(resolve, 10)); }
+  while (!check()) { assert.ok(Date.now() < deadline, "Webuse did not reach expected state"); await new Promise(resolve => setTimeout(resolve, 10)); }
 };
 const requests: any[] = [];
 let mode: "tools" | "chat" | "hold" | "error" | "settings" | "create" = "tools", turn = 0;
@@ -31,7 +31,7 @@ let finish: (() => void) | undefined;
 globalThis.fetch = async (input, init) => {
   assert.equal(String(input), "http://home.invalid/v1/responses");
   const request = JSON.parse(String(init?.body)); requests.push(request);
-  assert.deepEqual(request.tools.map((tool: any) => tool.name).sort(), ["create_project", "get_global_settings", "inspect_execution", "list_executions", "monitor_project", "monitor_status", "project_status", "update_global_settings"], "Interactive Webie can create projects and edit global settings, without native filesystem, shell, or execution tools");
+  assert.deepEqual(request.tools.map((tool: any) => tool.name).sort(), ["create_project", "get_global_settings", "inspect_execution", "list_executions", "monitor_project", "monitor_status", "project_status", "update_global_settings"], "Webuse can create projects and edit global settings, without native filesystem, shell, or execution tools");
   assert.ok(!JSON.stringify(request.input).includes("PRIVATE_PROJECT_CONTEXT"));
   assert.ok(!JSON.stringify(request.input).includes("PRIVATE_HOME_SETTINGS_KEY"), "Settings tool results must not expose the configured API key");
   if (mode === "error" || (mode === "create" && turn === 2)) return new Response(JSON.stringify({ error: { message: "Model unavailable" } }), { status: 400 });
@@ -45,7 +45,7 @@ globalThis.fetch = async (input, init) => {
     { name: "get_global_settings", arguments: "{}" },
     { name: "update_global_settings", arguments: JSON.stringify({ runtime: { concurrency: 3 }, harness: { maxToolCalls: 20 } }) },
   ][turn++] : undefined;
-  const createTool = mode === "create" ? (turn++, { name: "create_project", arguments: JSON.stringify({ name: "Webie books", prompt: crawlerPrompt }) }) : undefined;
+  const createTool = mode === "create" ? (turn++, { name: "create_project", arguments: JSON.stringify({ name: "Webuse books", prompt: crawlerPrompt }) }) : undefined;
   const tools = createTool || settingsTool || (mode === "tools" && turn++ === 0);
   return new Response(new ReadableStream({ start(output) {
     output.enqueue(chunk({ role: "assistant", ...(tools ? { content: "Let me check project statuses first.", tool_calls: [{ index: 0, id: `status-${turn}`, type: "function", function: createTool || settingsTool || { name: "project_status", arguments: "{}" } }] } : { content: "Review the latest execution in [your project](/projects/1)." }) }));
@@ -127,7 +127,7 @@ try {
   queueHomeMessage("HOME_CANCELLED");
   const projectController = new AbortController(); runtime.assistants.set(project.id, projectController);
   DELETE(); await waitFor(() => !runtime.homeAssistant);
-  assert.equal(projectController.signal.aborted, false, "Stopping Webie leaves project agents running"); runtime.assistants.delete(project.id);
+  assert.equal(projectController.signal.aborted, false, "Stopping Webuse leaves project agents running"); runtime.assistants.delete(project.id);
   assert.ok(homeSnapshot().messages.some(message => message.content === "HOME_CANCELLED" && message.metadata.cancelled));
   assert.ok(!requests.some(request => JSON.stringify(request.input.at(-1)).includes("HOME_CANCELLED")));
 
@@ -219,7 +219,7 @@ try {
   assert.ok(creationSnapshot().messages.at(-1)?.metadata.error);
   const ownRequests = new Set<number>([submittedMessageId]);
   assert.equal(createdProjectHref(creationSnapshot().messages, ownRequests), href);
-  assert.equal(createdProjectHref(homeSnapshot().messages, ownRequests), undefined, "Project handoffs stay in their originating Webie conversation");
+  assert.equal(createdProjectHref(homeSnapshot().messages, ownRequests), undefined, "Project handoffs stay in their originating Webuse conversation");
   ownRequests.clear();
   assert.equal(createdProjectHref(creationSnapshot().messages, ownRequests), undefined, "Returning home or completing navigation does not redirect again");
   assert.equal(createdProjectHref(creationSnapshot().messages, new Set([submittedMessageId + 1])), undefined, "Other tabs and unrelated requests do not redirect");
@@ -228,7 +228,7 @@ try {
   await assert.rejects(() => invokeCreate({ name: "   ", prompt: crawlerPrompt }), /name/i);
   await assert.rejects(() => invokeCreate({ name: "Invalid prompt", prompt: "   " }), /prompt/i);
   await assert.rejects(() => invokeCreate({ name: "Invalid prompt", prompt: "x".repeat(32001) }), /prompt/i);
-  await assert.rejects(() => invokeCreate({ name: "Webie books", prompt: crawlerPrompt }), /already exists/i);
+  await assert.rejects(() => invokeCreate({ name: "Webuse books", prompt: crawlerPrompt }), /already exists/i);
   const aborted = new AbortController(); aborted.abort();
   await assert.rejects(() => invokeCreate({ name: "Stopped creation", prompt: crawlerPrompt }, aborted.signal), /abort/i);
   assert.equal(store.countProjects(), projectCount + 1, "Invalid, conflicting, and aborted calls leave no new projects");

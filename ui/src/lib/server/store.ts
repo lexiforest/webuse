@@ -159,12 +159,12 @@ export const store = {
     }
     return this.getProject(id)!;
   },
-  createHarnessProject(prompt: string, thinkingLevel: ThinkingLevel = "medium", projectName?: string) {
+  createHarnessProject(prompt: string, thinkingLevel: ThinkingLevel = "medium", projectName?: string, origin?: "home") {
     const name = projectName?.trim() || provisionalTitle(prompt);
     const project = this.createProject({ name, files: [{ path: "webuse.yaml", content: `name: ${JSON.stringify(name)}\nspiders: {}\n` }] });
     const session = this.getOrCreateSession(project.id)!;
     this.setAssistantThinking(session.id, thinkingLevel);
-    this.appendMessage(session.id, "user", prompt, { pending: true });
+    this.appendMessage(session.id, "user", prompt, { pending: true, origin });
     return project;
   },
   updateProject(id: number, input: ProjectInput) {
@@ -396,7 +396,8 @@ export const store = {
   appendMessage(sessionId: number, role: "user" | "assistant", content: string, metadata: Record<string, unknown> = {}) {
     const now = Date.now();
     if (role === "user" && !sqlite.prepare("SELECT 1 FROM assistant_messages WHERE session_id = ? AND role = 'user' LIMIT 1").get(sessionId)) metadata = { titlePending: true, ...metadata };
-    sqlite.prepare("INSERT INTO assistant_messages (session_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?)").run(sessionId, role, content, JSON.stringify(metadata), now);
+    const result = sqlite.prepare("INSERT INTO assistant_messages (session_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?)").run(sessionId, role, content, JSON.stringify(metadata), now);
     sqlite.prepare("UPDATE assistant_sessions SET updated_at = ? WHERE id = ?").run(now, sessionId);
+    return Number(result.lastInsertRowid);
   },
 };

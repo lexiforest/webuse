@@ -10,6 +10,7 @@ export default defineConfig({
   site,
   base,
   trailingSlash: "always",
+  redirects: { "/user-guide/webie/": "/user-guide/monitoring-agent/" },
   markdown: { rehypePlugins: [[rehypeImageBase, { base }]] },
   integrations: [
     starlight({

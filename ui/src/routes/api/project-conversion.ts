@@ -23,7 +23,7 @@ export async function POST(event: APIEvent) {
     const project = store.createProject({ name, files: [] }, { directory: snapshot.directory, revision: value.revision as string });
     const session = store.getOrCreateSession(project.id)!;
     const prompt = conversionPrompt(value.behavior as "preserve" | "adapt");
-    store.appendMessage(session.id, "user", prompt, { pending: true });
+    store.appendMessage(session.id, "user", prompt, { pending: true, origin: "conversion" });
     return json({ project, session }, 201);
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : String(error) }, error instanceof WorkspaceConflict ? 409 : 400);

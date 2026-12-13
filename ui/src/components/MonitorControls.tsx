@@ -37,11 +37,11 @@ export default function MonitorControls() {
   }
   const action = (value: Record<string, unknown>) => void update("POST", { projectId: Number(projectId()), ...value });
   onMount(() => { void refresh(); const timer = setInterval(() => void refresh(), 5000); onCleanup(() => { clearInterval(timer); controller.abort(); }); });
-  return <section aria-labelledby="webie-monitoring" class="mb-4 rounded-lg border border-border p-4 text-sm text-foreground">
-    <h2 id="webie-monitoring" class="font-semibold text-foreground">{t("Webie monitoring")}</h2>
+  return <section aria-labelledby="monitoring-agent" class="mb-4 rounded-lg border border-border p-4 text-sm text-foreground">
+    <h2 id="monitoring-agent" class="font-semibold text-foreground">{t("Monitoring agent")}</h2>
     <p class="mt-2" role="status">{status() ? status()!.config.enabled ? status()!.projects.some(project => project.running) ? t("Checking") : t("On") : t("Paused") : t("Loading…")}</p>
     <Show when={status()}>{data => <div class="mt-3 space-y-3">
-      <p class="text-xs text-muted-foreground">{t("Webie checks changed runs and schedules, and posts useful advice in Webie. Checks use your configured model. Monitoring settings apply immediately.")}</p>
+      <p class="text-xs text-muted-foreground">{t("Webuse checks for changes to runs and schedules and posts advice in the workspace chat. Checks use your configured model. Monitoring settings apply immediately.")}</p>
       <div class="flex flex-wrap items-center gap-2">
         <Button variant="secondary" disabled={busy()} onClick={() => void update("PATCH", { enabled: !data().config.enabled })}>{data().config.enabled ? t("Pause monitoring") : t("Resume monitoring")}</Button>
         <select aria-label={t("Project to monitor")} class="min-w-0 rounded border border-input bg-background px-2 py-1 text-xs" value={projectId()} onChange={event => setProjectId(event.currentTarget.value)}>

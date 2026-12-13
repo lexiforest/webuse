@@ -146,11 +146,16 @@ for (const invalid of [false, true]) {
     const messages = db.prepare("SELECT * FROM home_messages").all();
     migrateHomeThreads(db);
     const first = db.prepare("SELECT * FROM home_threads WHERE id = 1").get()!;
-    assert.equal(first.title, "Webie");
+    assert.equal(first.title, "Webuse");
     assert.deepEqual(JSON.parse(String(first.state)), { entries: [{ id: "saved-context" }], thinkingLevel: "high" });
     assert.deepEqual(db.prepare("SELECT * FROM home_messages").all().map(row => ({ ...row })), messages.map(row => ({ ...row, thread_id: 1 })));
     assert.equal(db.prepare("SELECT * FROM settings WHERE key='home-state'").get(), undefined);
     assert.throws(() => db.exec("INSERT INTO home_messages(thread_id) VALUES(999)"), /FOREIGN KEY/);
+    db.exec(`UPDATE home_threads SET title='Webie' WHERE id=1;
+      INSERT INTO home_threads VALUES(2, 'Webie', '{}', 1, 1)`);
+    migrateHomeThreads(db);
+    assert.deepEqual(db.prepare("SELECT * FROM home_threads WHERE id=1").get(), first);
+    assert.equal(db.prepare("SELECT title FROM home_threads WHERE id=2").get()!.title, "Webie");
     db.exec("UPDATE home_threads SET title='Preserved title' WHERE id=1");
     migrateHomeThreads(db);
     assert.equal(db.prepare("SELECT title FROM home_threads WHERE id=1").get()!.title, "Preserved title");

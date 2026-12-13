@@ -27,6 +27,7 @@ is not automatically the environment of a supervised process.
 | --- | --- | --- |
 | SQLite database | `~/.webuse/webuse.db` | Projects, executions, conversations, and metadata. |
 | Global configuration | `~/.webuse/config.yaml` | Model, Harness, and monitoring settings. |
+| Memory | `~/.webuse/memory/` | Shared preferences, expertise, and techniques in Markdown. |
 | Project workspaces | `~/webuse-projects/` | Code, project configuration, state, logs, and output. |
 | External metrics storage | Your Prometheus storage | Historical charts, when configured. |
 

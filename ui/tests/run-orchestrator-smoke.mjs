@@ -13,6 +13,7 @@ const outputDir = resolve("node_modules/.cache/webuse");
 const output = resolve(outputDir, "orchestrator-smoke.mjs");
 const peerOutput = resolve(outputDir, "orchestrator-peer.mjs");
 const assistantOutput = resolve(outputDir, "assistant-smoke.mjs");
+const memoryOutput = resolve(outputDir, "memory-smoke.mjs");
 const threadsOutput = resolve(outputDir, "threads-smoke.mjs");
 const homeOutput = resolve(outputDir, "home-smoke.mjs");
 const globalSettingsOutput = resolve(outputDir, "global-settings-smoke.mjs");
@@ -44,6 +45,7 @@ process.env.WEBUSE_CONFIG_PATH = `${prefix}-config.yaml`;
 process.env.WEBUSE_DB_PATH = `${prefix}.sqlite`;
 process.env.WEBUSE_TELEMETRY = "0";
 process.env.WEBUSE_TEST_DIR = `${prefix}-executions`;
+process.env.WEBUSE_MEMORY_DIR = resolve(process.env.WEBUSE_TEST_DIR, "memory");
 // Isolate the retired path used only for startup migration.
 process.env.WEBUSE_WORK_DIR = `${prefix}-legacy-executions`;
 process.env.WEBUSE_WORKSPACE_DIR = `${prefix}-workspaces`;
@@ -121,6 +123,8 @@ try {
   await import(`${modelConfigOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/model-limits-smoke.ts"], outfile: modelLimitsOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${modelLimitsOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/memory-smoke.ts"], outfile: memoryOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
+  await import(`${memoryOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/assistant-smoke.ts"], outfile: assistantOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
   await import(`${assistantOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/threads-smoke.ts"], outfile: threadsOutput, bundle: true, platform: "node", format: "esm", packages: "external", loader: { ".md": "text" } });
@@ -152,6 +156,7 @@ try {
     rm(output, { force: true }),
     rm(peerOutput, { force: true }),
     rm(assistantOutput, { force: true }),
+    rm(memoryOutput, { force: true }),
     rm(budgetOutput, { force: true }),
     rm(askUserOutput, { force: true }),
     rm(codemodeOutput, { force: true }),

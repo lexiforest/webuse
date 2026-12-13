@@ -14,6 +14,7 @@ services:
       PORT: 2951
       WEBUSE_DB_PATH: /opt/webuse/webuse.db
       WEBUSE_WORKSPACE_DIR: /opt/webuse/projects
+      WEBUSE_MEMORY_DIR: /opt/webuse/memory
       WEBUSE_CONFIG_PATH: /opt/webuse/config.yaml
       WEBUSE_PYTHON_COMMAND: /app/.venv/bin/python
       WEBUSE_LOCAL_MODEL_HOST: host.docker.internal

@@ -155,9 +155,9 @@ Settings edits this file directly. Python and Harness read the same model fields
 with environment variables taking precedence. Local model discovery is the last
 fallback. `WEBUSE_CONFIG_PATH` overrides the global file location.
 
-Global config includes runtime, model, Harness, monitoring, Webie, and telemetry
-preferences. Availability
-checks use `/models`; the selected model must also support streaming tool calls.
+Global config includes runtime, model, Harness, Prometheus, monitoring agent,
+memory, and telemetry preferences. Availability checks use `/models`. The selected
+model must also support streaming tool calls.
 Set `WEBUSE_LOCAL_MODEL_HOST` to change the discovery host (default `127.0.0.1`).
 
 ## Pi assistant
@@ -283,8 +283,8 @@ bundle has no platform-specific SQLite addon.
 - Preserve portable code/providers and make all user data downloadable at any time.
 
 The dashboard polls text logs, queries Prometheus, displays response diagnostics
-and bounded data previews, and provides Webie monitoring advice. Push-based crawler
-log streaming and cloud export remain separate work.
+and bounded data previews, and shows advice from the monitoring agent.
+Push-based crawler log streaming and cloud export remain separate work.
 Managed proxies, CAPTCHA solving, browser rendering, Defuddle extraction, and an
 integrated LLM API for agentic crawlers and analysis will be configured in cloud
 environments and described through preloaded skills.

@@ -27,7 +27,7 @@ Its local revision token invalidates older queues and is never transmitted.
 | --- | --- |
 | `project_created` | Workflow: UI, Harness, CLI, or custom command |
 | `feature_used` | Named UI feature |
-| `turn_completed` | Harness/Webie, outcome, duration bucket, tool/retry count buckets |
+| `turn_completed` | Harness/workspace chat, outcome, duration bucket, tool/retry count buckets |
 | `tool_completed` | Built-in tool name, outcome, duration bucket, error category |
 | `crawl_started` | Workflow and sample/manual/scheduled kind |
 | `crawl_completed` | Workflow, kind, outcome, duration bucket, whether records were produced |

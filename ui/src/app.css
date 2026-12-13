@@ -608,7 +608,7 @@ textarea {
 }
 
 .home-chat {
-  background: var(--webie-background);
+  background: var(--workspace-background);
 }
 
 .home-history > summary::-webkit-details-marker {

@@ -10,7 +10,7 @@ Visit [Webuse Cloud](https://impersonate.pro/webuse) for hosted service informat
 ## Available locally
 
 The open-source package provides the Python framework, Harness, the dashboard,
-fixed schedules, execution logs and output downloads, and Webie monitoring.
+fixed schedules, execution logs and output downloads, and background monitoring.
 Local use does not require a Cloud account. You can supply your own model
 credentials, proxy settings, browser code, and other service integrations.
 

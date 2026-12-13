@@ -131,7 +131,7 @@ export function observeMonitorProject(id: number, now = Date.now()) {
 
 export function requestMonitorCheck(id: number, now = Date.now()) {
   ensureProject(id);
-  if (!monitorConfig().enabled) throw new Error("Enable Webie monitoring first.");
+  if (!monitorConfig().enabled) throw new Error("Enable the monitoring agent first.");
   transaction(() => { enqueue(id, "user_requested", now, true); sqlite.prepare("UPDATE project_monitoring SET retry_at = 0 WHERE project_id = ?").run(id); })();
 }
 export function scheduleMonitorFollowUp(id: number, minutes: number, afterNextRun: boolean, reason: string, now = Date.now()) {

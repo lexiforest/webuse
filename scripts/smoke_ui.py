@@ -213,6 +213,7 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
         OPENAI_API_KEY="local-smoke-unused",
         NO_PROXY="127.0.0.1,localhost",
         WEBUSE_CONFIG_PATH=str(directory / "config.yaml"),
+        WEBUSE_MEMORY_DIR=str(directory / "memory"),
         WEBUSE_WORKSPACE_DIR=str(directory / "workspaces"),
         WEBUSE_TELEMETRY="0",
     )
@@ -288,6 +289,24 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
                     )
                     result.raise_for_status()
                     return result.json()
+
+                memory = api("GET", "/api/memory")
+                assert Path(memory["directory"]) == directory / "memory"
+                memory["notes"]["preferences"] = "- Prefer JSONL.\n"
+                saved = api(
+                    "PUT",
+                    "/api/memory",
+                    json={"revision": memory["revision"], "notes": memory["notes"]},
+                )
+                note = directory / "memory" / "preferences.md"
+                assert saved["notes"] == memory["notes"]
+                assert note.read_text(encoding="utf-8") == "- Prefer JSONL.\n"
+                api(
+                    "PUT",
+                    "/api/memory",
+                    json={"revision": saved["revision"], "clear": True},
+                )
+                assert not note.exists()
 
                 config = (
                     f"name: smoke\nspiders:\n  smoke:\n    start_urls:\n      - {target}\n"

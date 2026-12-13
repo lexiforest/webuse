@@ -1,19 +1,19 @@
 ---
-title: Webie monitoring
+title: Monitoring agent
 description: Background crawler checks, useful advice, and follow-ups.
 ---
 
-Webie's background monitor checks projects while the local server is running.
+The monitoring agent checks projects while the local server is running.
 It uses the configured model and posts advice in the home conversation when it finds a new actionable
 issue, a higher-severity problem, or evidence of recovery. It does not edit files,
 run crawlers, or change crawl schedules.
 
 The model must meet the [monitoring compatibility requirements](../settings/#model-compatibility).
 
-Open **Settings → Webie monitoring** to pause or resume checks, select a project,
+Open **Settings → Monitoring agent** to pause or resume checks, select a project,
 choose **Check now**, or **Check after next run**. The latter waits for a new
 execution to finish, with a 24-hour fallback deadline. You can cancel that follow-up.
-You can also ask Webie:
+You can also ask Webuse:
 
 ```text
 Check the books project now.
@@ -23,15 +23,19 @@ Cancel the follow-up for books.
 
 ## Workspace conversations
 
-The homepage is labeled **Webie · Workspace** and uses a subtly different gray background.
+The homepage is labeled **Overview · Home(Not In Project)** and uses a subtly different gray background.
 Project conversations show the project path in the menu bar. Use the theme switch beside the model indicator to choose
 light or dark mode; your browser remembers the choice.
 Use **New conversation** for fresh context and **History** to return to an earlier
-Webie conversation. Each keeps its own messages and thinking level; switching
+Webuse conversation. Each keeps its own messages and thinking level; switching
 does not stop a response, and **Stop** affects only the selected conversation.
-Webie handles queued requests one at a time across its conversations.
+Webuse handles queued requests one at a time across its conversations.
 
-Existing history is preserved in the original **Webie** conversation, which also
+Home and project chats share [Memory](../settings/#memory) by
+default. Each conversation keeps its own message history. Review the shared
+Markdown notes or disable memory in **Settings**.
+
+Existing history is preserved in the original **Webuse** conversation, which also
 continues to receive background monitoring updates. Find it in **History**.
 
 ## Create a project in chat
@@ -42,15 +46,15 @@ Describe a new crawler in the home conversation:
 Create a books crawler for https://books.toscrape.com/ that saves titles and prices to JSONL.
 ```
 
-Webie creates the project and opens its first conversation with your requirements
-queued for the coding Harness. The new conversation uses Webie's selected thinking
+Webuse creates the project and opens its first conversation with your requirements
+queued for the coding Harness. The new conversation uses Webuse's selected thinking
 level. A link stays in the home conversation so you can return to the project later.
 The **New project** button remains available for creating a project manually.
 Background monitoring cannot create projects.
 
 ## Global settings in chat
 
-Interactive Webie can read and change global runtime, model, Harness, Prometheus,
+Webuse can read and change global runtime, model, Harness, Prometheus,
 background-monitor, and telemetry settings when you ask. For example:
 
 ```text
@@ -63,7 +67,7 @@ Limit Harness turns to 20 tool calls.
 Unspecified settings stay unchanged. Model and Harness changes apply to subsequent
 turns. Changing the model or endpoint clears old token-limit overrides unless you
 provide new ones. Changing the endpoint also clears its saved API key; enter keys
-in **Settings**, not chat. Webie sees only whether a key is configured.
+in **Settings**, not chat. Webuse sees only whether a key is configured.
 
 The background monitor has no settings-mutation tools. Browser notification
 permissions require the browser UI, and the database path is fixed at startup.

@@ -7,8 +7,8 @@ import { defaultHomeThreadId, getHomeThread } from "~/lib/server/home-threads";
 function selectedThread(event?: APIEvent): number | Response {
   const raw = event ? new URL(event.request.url).searchParams.get("thread_id") : null;
   const id = raw === null ? defaultHomeThreadId : Number(raw);
-  if (!Number.isSafeInteger(id) || id < 1) return json({ error: "A valid Webie conversation id is required." }, 400);
-  return getHomeThread(id) ? id : json({ error: "Webie conversation not found." }, 404);
+  if (!Number.isSafeInteger(id) || id < 1) return json({ error: "A valid Webuse conversation id is required." }, 400);
+  return getHomeThread(id) ? id : json({ error: "Webuse conversation not found." }, 404);
 }
 
 export function GET(event?: APIEvent) {

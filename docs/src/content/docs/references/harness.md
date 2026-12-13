@@ -51,7 +51,7 @@ See [Global agents.md](../../user-guide/settings/#global-agentsmd) for setup.
 ## Tools
 
 Configure the model using the [compatibility table](../../user-guide/settings/#model-compatibility).
-Harness, Webie, and monitoring keep conversation history locally. For direct
+Harness, workspace chat, and monitoring keep conversation history locally. For direct
 Google Gemini endpoints, Pi's native adapter removes an `/openai` suffix from
 Google's versioned base URL.
 
@@ -73,6 +73,7 @@ These tools are called by the model; you can request their work in ordinary chat
 | `read`, `grep`, `find_files`, `ls` | Read and search files with Pi's native tools. `find_files` names Pi's file finder to avoid provider web-search name conflicts. |
 | `write`, `edit` | Change project files on disk immediately. |
 | `bash` | Run shell commands in the project workspace. |
+| `remember` | Save or correct a general crawling preference, skill or technique on explicit request when [Memory](../../user-guide/settings/#memory) is enabled. |
 | `codemode` | Run JavaScript in Pi's QuickJS runtime to coordinate tools and filter results. Direct tool calls remain available. |
 | `workspace_info` | Discover files, project settings, Python interpreter, Webuse version, local docs, capabilities, and limits. |
 | `ask_user` | Ask a question with optional choices and wait for a submitted answer or cancellation. Free-text answers are always available. |

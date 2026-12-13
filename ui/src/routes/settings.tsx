@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectVa
 import type { ModelStatus } from "~/components/ModelIndicator";
 import { HarnessNotificationSettings } from "~/components/HarnessNotifications";
 import MonitorControls from "~/components/MonitorControls";
+import MemorySettings from "~/components/MemorySettings";
 import TelemetrySettings from "~/components/TelemetrySettings";
 
 import { Button } from "~/components/ui/button";
@@ -184,6 +185,7 @@ export default function Settings() {
       </Show>
 
       <HarnessNotificationSettings />
+      <MemorySettings />
       <MonitorControls />
       <form onSubmit={save}>
         <div class="space-y-4">

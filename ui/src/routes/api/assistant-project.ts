@@ -52,14 +52,16 @@ export async function POST(event: APIEvent) {
   if (running) return json({ error: "Another turn is using this project's workspace." }, 409);
   if (!Array.isArray(value?.files) || typeof value?.revision !== "string") return json({ error: "Workspace files and revision are required." }, 400);
   try { store.saveWorkspace(projectId, files, value.revision); } catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, error instanceof WorkspaceConflict ? 409 : 400); }
+  let requestId: number;
   if (pendingMessageId !== undefined) {
     const pending = store.claimPendingMessage(session.id, Number(pendingMessageId));
     if (!pending) return json({ error: "This message has already been started or does not belong to this thread." }, 409);
     message = pending;
+    requestId = Number(pendingMessageId);
   } else {
-    store.appendMessage(session.id, "user", message);
+    requestId = store.appendMessage(session.id, "user", message);
   }
-  const turn = startAssistantTurn({ projectId, sessionId: session.id, selectedPath: typeof value?.selectedPath === "string" ? value.selectedPath : undefined, message });
+  const turn = startAssistantTurn({ projectId, sessionId: session.id, requestId, selectedPath: typeof value?.selectedPath === "string" ? value.selectedPath : undefined, message });
   return observeAssistantTurn(turn, event.request.signal);
 }
 

@@ -16,6 +16,7 @@ not automatically substituted into arbitrary YAML strings.
 | `WEBUSE_UI_DATA_DIR` | Default for `webuse serve --data-dir`; otherwise `~/.webuse`. Explicit CLI value wins. |
 | `WEBUSE_DB_PATH` | Database path; otherwise `<data-dir>/webuse.db` through the Python launcher. |
 | `WEBUSE_WORKSPACE_DIR` | Project root; normally `~/webuse-projects`, independently of `--data-dir`. |
+| `WEBUSE_MEMORY_DIR` | Directory for [Memory](../../user-guide/settings/#memory). Defaults to `~/.webuse/memory` or `/opt/webuse/memory` in the Docker image. |
 | `WEBUSE_PYTHON_COMMAND` | Worker interpreter. The Python launcher defaults it to its own interpreter. |
 | `WEBUSE_CONCURRENCY` | Default control-plane execution concurrency, otherwise 4; saved runtime settings may override it. Not HTTP concurrency inside one crawl. |
 | `WEBUSE_POLL_MS` | Queue polling interval in milliseconds; defaults to 1000, minimum 250. |

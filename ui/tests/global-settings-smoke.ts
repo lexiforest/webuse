@@ -38,6 +38,9 @@ try {
   assert.ok(!JSON.stringify(read).includes("PRIVATE_SETTINGS_KEY"));
   assert.ok(!JSON.stringify(read).includes("PRIVATE_URL_KEY"));
   assert.equal(read.effective.runtime.databasePath, store.databasePath);
+  assert.deepEqual(read.memory, { enabled: true });
+  assert.deepEqual((await update({ memory: { enabled: false } })).memory, { enabled: false });
+  assert.deepEqual((await invoke("get_global_settings")).memory, { enabled: false });
 
   const changed = await update({ runtime: { concurrency: 3 } });
   assert.equal(savedSettings().runtime.concurrency, "3");
@@ -55,6 +58,7 @@ try {
     { harness: { maxToolCalls: -1 } }, { harness: { globalAgentsMd: 42 } },
     { monitoring: { prometheusUrl: "http://user:secret@metrics.invalid" } },
     { runtime: { concurrency: 4 }, monitor: { pollSeconds: 1 } },
+    { memory: { enabled: true }, runtime: { concurrency: 4 } }, { memory: { enabled: 1 } },
     { telemetry: { enabled: true }, runtime: { concurrency: 4 } }, { unknown: true },
   ]) {
     await assert.rejects(update(patch));
@@ -99,7 +103,7 @@ try {
   assert.equal(consent.telemetry.consent, false);
   assert.equal(parse(readFileSync(process.env.WEBUSE_CONFIG_PATH!, "utf8")).telemetry.enabled, false);
 
-  // The Settings API and Webie share the same URL/concurrency validation.
+  // The Settings API and Webuse share the same URL/concurrency validation.
   for (const settings of [{ runtime: { concurrency: "0" } }, { llm: { baseUrl: "file:///tmp/model" } }]) {
     const response = await PUT({ request: new Request("http://local/api/settings", { method: "PUT", body: JSON.stringify({ settings }) }) } as APIEvent);
     assert.equal(response.status, 400);

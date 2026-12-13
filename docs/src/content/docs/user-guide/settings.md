@@ -17,7 +17,7 @@ keys and `{{placeholder}}` names; `npm test` checks catalog completeness.
 ## Global configuration
 
 The Settings page edits `~/.webuse/config.yaml`, including runtime, model,
-Harness, Prometheus, Webie, and telemetry settings. File writes are atomic and
+Harness, Prometheus, monitoring agent, memory, and telemetry settings. File writes are atomic and
 preserve unrelated keys. Model and Harness changes apply on the next turn;
 new crawler processes read the updated defaults.
 
@@ -32,11 +32,62 @@ also applies to CLI use. **View telemetry payload** shows pending events and the
 last attempted batch without sending anything. See [Usage telemetry](../../references/telemetry/)
 for collected fields, environment overrides, and the receiving-endpoint contract.
 
-## Webie monitoring
+## Memory
 
-In **Settings → Webie monitoring**, pause or resume background checks, adjust the
+Memory is on by default for new and existing installations. Ask Webuse in a
+home or project chat to save or correct a preference immediately.
+
+```text
+Remember that I prefer JSONL for crawler output.
+Actually, change my default output preference to CSV.
+```
+
+Webuse also reviews new exchanges daily at 3 AM server time, once chats have
+been idle for ten minutes. If the server was offline, it catches up when idle.
+When Pi compacts a conversation, Webuse marks that thread's completed exchanges
+for an earlier review once the chat finishes. **Summarize now** runs a review
+on demand. With no pending exchanges, no model call is needed.
+
+Reviews send short chat excerpts, question card answers and selected notes to
+the configured model and may incur charges. They skip old history on upgrade,
+stopped or failed turns, tool traces and model reasoning.
+
+Webuse saves plain Markdown in `~/.webuse/memory/` on the server.
+
+| File | What Webuse remembers |
+| --- | --- |
+| `daily/YYYY-MM-DD.md` | Observations and the conversations they came from, grouped by review date. |
+| `preferences.md` | General choices such as a preferred browser or output format. |
+| `expertise.md` | Crawling skills you have demonstrated or described. |
+| `techniques.md` | Approaches that worked and may help with other crawlers. |
+
+Webuse checks the latest 30 daily files for repeated preferences. An inferred
+preference needs support from two distinct conversations. Explicit requests
+take effect immediately. Each home and project turn receives up to 2,000
+characters from the end of each of the three long-term files. Daily notes stay
+out of normal chat prompts. Your explicit requests and project instructions
+take precedence. Keep credentials out of the notes. Anyone sharing the same
+Webuse server shares its memory.
+
+Open **Settings → Memory → Review and edit memory** to edit the three
+long-term files or clear a section by saving it empty. You can also edit the
+Markdown files directly. **Clear memory** removes the three files, dated daily
+notes and pending summaries while keeping chat history.
+
+Turn off **Learn and use memory across chats** to stop learning and recall
+while keeping the files. You can also ask Webuse to turn memory off or set
+the following in `~/.webuse/config.yaml`.
+
+```yaml
+memory:
+  enabled: false
+```
+
+## Monitoring agent
+
+In **Settings → Monitoring agent**, pause or resume background checks, adjust the
 sweep interval and check budgets, or request a project check. Changes apply
-immediately. Advice appears in Webie. See [Webie monitoring](../webie/) for triggers
+immediately. Advice appears in the workspace chat. See [Monitoring agent](../monitoring-agent/) for triggers
 and follow-ups.
 
 ## Model configuration
@@ -55,7 +106,7 @@ Click **Save & Apply**. Check the endpoint against the feature you will use:
 
 | Feature | Required API | Model behavior |
 | --- | --- | --- |
-| Harness, interactive Webie, and background monitoring | OpenAI-compatible Responses (`POST /responses`); Gemini models on direct Google endpoints use the native Gemini API. | Streaming responses and function calls. |
+| Harness, workspace chat, and background monitoring | OpenAI-compatible Responses (`POST /responses`); Gemini models on direct Google endpoints use the native Gemini API. | Streaming responses and function calls. |
 | Python/CLI LLM selection and structured extraction | OpenAI-compatible Chat Completions (`POST /chat/completions`). | Complete text responses containing the requested JSON; streaming and function calls are not required. |
 | `AgenticSpider` with its default model adapter | OpenAI-compatible Chat Completions (`POST /chat/completions`). | Non-streaming responses with function calls. |
 | CSS selection and ordinary crawling | No model API required. | No model calls unless project code explicitly uses a model. |

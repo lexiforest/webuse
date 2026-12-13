@@ -24,7 +24,7 @@ export function createHomeProjectTools(requestMessageId: number, thinkingLevel: 
       const nameError = projectNameError(args.name);
       if (nameError) throw new Error(nameError);
       if (!created) {
-        const project = store.createHarnessProject(args.prompt.trim(), thinkingLevel, args.name);
+        const project = store.createHarnessProject(args.prompt.trim(), thinkingLevel, args.name, "home");
         const session = store.getOrCreateSession(project.id)!;
         created = { projectId: project.id, sessionId: session.id, href: `/projects/${project.id}/threads/${session.id}` };
         // Persist the handoff before the model continues, including if it fails or is stopped.

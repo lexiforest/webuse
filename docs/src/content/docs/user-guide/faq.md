@@ -86,11 +86,11 @@ Harness and Python model calls require different API protocols.
 
 ## Will the LLM monitor my crawlers?
 
-Yes. [Webie monitoring](../webie/) investigates execution evidence and posts
+Yes. The [monitoring agent](../monitoring-agent/) investigates execution evidence and posts
 advice while the local server is running. Background checks use read-only tools;
 they do not edit code, run crawlers, or change schedules.
 
-Interactive Webie can change global settings when you ask. Use the project's
+Webuse can change global settings when you ask. Use the project's
 Harness to fix code or operate a crawler. Fixed cron schedules are available;
 LLM-controlled scheduling of future executions remains planned.
 

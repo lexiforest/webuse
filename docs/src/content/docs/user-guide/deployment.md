@@ -87,6 +87,7 @@ The image includes version-matched Markdown docs for Harness. Both the image and
 WEBUSE_DB_PATH: /opt/webuse/webuse.db
 WEBUSE_WORKSPACE_DIR: /opt/webuse/projects
 WEBUSE_CONFIG_PATH: /opt/webuse/config.yaml
+WEBUSE_MEMORY_DIR: /opt/webuse/memory
 ```
 
 Compose mounts `webuse-data` at `/opt/webuse` and publishes the UI on port

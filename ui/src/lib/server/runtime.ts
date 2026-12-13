@@ -21,6 +21,13 @@ type RuntimeState = {
   logWriters: Map<number, ExecutionLogWriter>;
   projectSchedules: Map<number, { cron: string; nextRunAt: number }>;
   homeAssistant?: { controller: AbortController; turn: AssistantTurn };
+  memory?: {
+    generation: number;
+    controller?: AbortController;
+    timer?: ReturnType<typeof setInterval>;
+    retryAt?: number;
+    failed: boolean;
+  };
   monitor: {
     stopping: boolean; cursor: number; sweepAt: number;
     timer?: ReturnType<typeof setInterval>; controller?: AbortController; task?: Promise<void>;

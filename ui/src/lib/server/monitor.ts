@@ -36,14 +36,14 @@ export async function monitorTick(investigate = investigateMonitor) {
   await state.task;
 }
 
-function kick() { void monitorTick().catch(() => { console.error("Webie monitor check failed; retrying on the next tick."); }); }
+function kick() { void monitorTick().catch(() => { console.error("Monitoring check failed; retrying on the next tick."); }); }
 export function ensureMonitor() {
   if (state.stopping || runtime.orchestrator.stopping) return;
   if (!state.timer) {
     recoverMonitor();
     state.sweepAt = 0; state.cursor = 0;
     state.notify = id => {
-      try { queueMonitorEvent(id); } catch { console.error("Webie could not queue an execution check; the next sweep will retry."); }
+      try { queueMonitorEvent(id); } catch { console.error("The monitoring agent could not queue an execution check; the next sweep will retry."); }
     };
     state.timer = setInterval(kick, 1000); state.timer.unref();
   }
