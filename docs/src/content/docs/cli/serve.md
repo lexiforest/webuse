@@ -3,7 +3,7 @@ title: "webuse serve"
 description: "Start the local UI."
 ---
 
-Start the UI, Harness, scheduler, and crawler process management together. Released
+Start the UI, Webuse Agent, scheduler, and crawler process management together. Released
 packages include the compiled UI and control plane:
 
 ```bash
@@ -19,13 +19,13 @@ browser, `--host` changes the bind address (default `127.0.0.1`), and
 
 Crawlers use the same Python interpreter as the launcher unless
 `WEBUSE_PYTHON_COMMAND` is set. `WEBUSE_DB_PATH` overrides the database path.
-Execution checkpoints and diagnostics live in `PROJECT/.webuse/executions/<id>/`;
-output and logs live in `PROJECT/data/<id>/` and `PROJECT/logs/<id>/`.
-This command does not probe Python model providers; configure Harness in the UI
-Settings. See [Harness](../../user-guide/harness/)
-for Harness, [Dashboard](../../user-guide/dashboard/) for executions and schedules, and
-[Harness Internals](../../advanced/harness-internals/#source-development) for
-source development.
+Crawl databases live in `PROJECT/.webuse/state/` by default.
+Execution checkpoints and diagnostics live in `PROJECT/.webuse/executions/<id>/`.
+Output and logs live in `PROJECT/data/<id>/` and `PROJECT/.webuse/logs/<id>/`.
+This command does not probe Python model providers. Configure the agent's model in
+**Settings**. See [Build with the Agent](../../user-guide/webuse-agent/) for a walkthrough,
+[Dashboard](../../user-guide/dashboard/) for executions and schedules, and
+[Agent Internals](../../advanced/agent-internals/#source-development) for source development.
 
 ## Arguments and options
 

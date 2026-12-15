@@ -64,15 +64,9 @@ export default function ExecutionList(props: { projectId?: string | number; refr
 
   return (
     <>
-      <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 class="text-3xl font-bold text-foreground">{t("Executions")}</h1>
-          <p class="mt-1 text-sm text-muted-foreground">
-            {projectId()
-              ? t("Execution queue and history for project #{{id}}", { id: projectId() })
-              : t("Execution queue and history")}
-          </p>
-        </div>
+      <div class="mb-6 flex flex-wrap items-baseline gap-3">
+        <h1 class="text-3xl font-bold text-foreground">{t("Executions")}</h1>
+        <Show when={projectId()}>{id => <span class="text-sm text-muted-foreground">{t("Project")} #{id()}</span>}</Show>
       </div>
 
       <section class="rounded-lg border border-border bg-background p-4">

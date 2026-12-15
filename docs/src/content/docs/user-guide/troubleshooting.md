@@ -30,7 +30,7 @@ sample before changing the crawler or its infrastructure.
 
 Use the same URL, credentials, request settings, and environment as the failing
 crawl. A successful `fetch` with different cookies or proxy settings does not
-explain a failing crawler. Likewise, Harness's inspection request is not a
+explain a failing crawler. Likewise, the agent's inspection request is not a
 reproduction of the project's HTTP client.
 
 For the catalog fixture, compare a direct selector check with a bounded crawl:
@@ -50,7 +50,7 @@ and [validate its records](../validate-data/).
 
 | Symptom | Check |
 | --- | --- |
-| `webuse serve` says compiled UI is missing | Editable installs skip the UI build. Use a released package or the [source development workflow](../../advanced/harness-internals/#source-development). |
+| `webuse serve` says compiled UI is missing | Editable installs skip the UI build. Use a released package or the [source development workflow](../../advanced/agent-internals/#source-development). |
 | Port cannot be opened | Stop the process already using it or select another `--port`; check the server's startup output. |
 | Project disappears after restart | Confirm the same database and workspace paths are in use, including mounted volumes. |
 | Schedule did not run | Keep the service running and computer awake; cron uses UTC. Invalid configuration or an active/paused execution can prevent a new scheduled job. |

@@ -1,17 +1,23 @@
 import { For, Show, createSignal, onMount } from "solid-js";
 import { Button } from "~/components/ui/button";
+import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
+import { MarkdownTextArea, TextField, TextFieldLabel } from "~/components/ui/text-field";
 import { useI18n } from "~/lib/i18n/context";
 import { memorySections, type MemoryNotes, type MemorySnapshot } from "~/lib/assistant-memory";
 
-const labels = { preferences: "Preferences", expertise: "Crawling expertise", techniques: "Proven techniques" } as const;
+const fields = {
+  preferences: { label: "Preferences", description: "Your preferred tools, output formats, and workflows." },
+  expertise: { label: "User expertise", description: "Skills you already have, so the agent can tailor its explanations." },
+  techniques: { label: "Proven techniques", description: "Methods that worked in past crawls and may be useful again." },
+} as const;
 
-export default function MemorySettings() {
+export function createMemorySettings() {
   const { t } = useI18n();
   const [saved, setSaved] = createSignal<MemorySnapshot>();
   const [notes, setNotes] = createSignal<MemoryNotes>({ preferences: "", expertise: "", techniques: "" });
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
-  const dirty = () => memorySections.some(key => notes()[key] !== saved()?.notes[key]);
+  const dirty = () => !!saved() && memorySections.some(key => notes()[key] !== saved()?.notes[key]);
 
   async function request(change?: object) {
     if (busy()) return;
@@ -31,19 +37,26 @@ export default function MemorySettings() {
   }
   onMount(() => { void request(); });
 
+  async function save() {
+    const snapshot = saved();
+    if (!snapshot || !dirty()) return;
+    await request({ notes: notes(), revision: snapshot.revision });
+    if (error()) throw new Error(error());
+  }
+  return { saved, notes, setNotes, busy, error, dirty, request, save };
+}
+
+export default function MemorySettings(props: { memory: ReturnType<typeof createMemorySettings>; saving: boolean }) {
+  const { t } = useI18n();
+  const { saved, notes, setNotes, error, dirty, request } = props.memory;
+  const busy = () => props.saving || props.memory.busy();
+
   return <section class="mb-4 space-y-3 rounded-lg border border-border p-4 text-sm text-foreground" aria-labelledby="memory">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 id="memory" class="font-semibold">{t("Memory")}</h2>
       <Show when={saved()}>{state =>
-        <label class="flex items-center gap-2">
-          <input type="checkbox" checked={state().enabled} disabled={busy() || dirty()}
-            onChange={event => {
-              const enabled = event.currentTarget.checked;
-              event.currentTarget.checked = state().enabled;
-              void request({ enabled });
-            }} />
-          {t("Learn and use memory across chats")}
-        </label>
+        <SettingsCheckbox label={t("Learn and use memory across chats")} checked={state().enabled} disabled={busy() || dirty()}
+          onChange={enabled => void request({ enabled })} />
       }</Show>
     </div>
     <p class="text-muted-foreground">{t("Webuse reviews new chats daily while idle and after context compaction. Ask Webuse to remember a preference right away. Turning memory off keeps your notes and stops learning and recall.")}</p>
@@ -51,19 +64,18 @@ export default function MemorySettings() {
       <details>
         <summary class="cursor-pointer font-medium">{t("Review and edit memory")}</summary>
         <p class="my-2 break-all font-mono text-xs text-muted-foreground">{state().directory}</p>
-        <div class="grid gap-3 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3">
           <For each={memorySections}>{key =>
-            <label class="grid gap-1">
-              <span>{t(labels[key])}</span>
-              <textarea class="min-h-32 w-full resize-y rounded-md border border-input bg-background p-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                disabled={busy()} value={notes()[key]}
-                onInput={event => setNotes({ ...notes(), [key]: event.currentTarget.value })} />
-              <span class="text-xs text-muted-foreground">{key}.md</span>
-            </label>
+            <TextField disabled={busy()} value={notes()[key]} onChange={value => setNotes({ ...notes(), [key]: value })}>
+              <TextFieldLabel>{t(fields[key].label)}</TextFieldLabel>
+              <MarkdownTextArea aria-describedby={`memory-${key}-help`} />
+              <span id={`memory-${key}-help`} class="max-w-2xl text-xs text-muted-foreground">
+                <code>{key}.md</code> — {t(fields[key].description)}
+              </span>
+            </TextField>
           }</For>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <Button type="button" disabled={busy() || !dirty()} onClick={() => void request({ notes: notes(), revision: state().revision })}>{t("Save")}</Button>
           <Button type="button" variant="secondary" disabled={busy() || dirty() || !state().enabled || !state().pending || state().updating}
             onClick={() => void request({ summarize: true })}>{t("Summarize now")} ({state().pending})</Button>
           <Button type="button" variant="secondary" disabled={busy()}

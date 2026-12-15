@@ -14,7 +14,7 @@ export const GET: APIRoute = ({ site }) => {
     "",
     "## Agent setup",
     "",
-    `- [Using documentation with coding agents](${url("user-guide/agents/index.md")})`,
+    `- [Using documentation with coding agents](${url("user-guide/with-codex/index.md")})`,
     ...agentSkills.map((skill) => `- [${skill.name}](${url(`skills/${skill.name}/SKILL.md`)})`),
     "",
     "## Documentation",

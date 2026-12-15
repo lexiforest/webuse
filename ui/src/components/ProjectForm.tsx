@@ -1,6 +1,7 @@
 import { useI18n } from "~/lib/i18n/context";
 import ProjectRun from "~/components/ProjectRun";
 import { defaultExplorerLayout, type ExplorerLayout } from "~/lib/explorer-layout";
+import { runtimeRoot } from "~/lib/runtime-paths";
 import { projectSettings } from "~/lib/project-settings";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { useBeforeLeave, useNavigate } from "@solidjs/router";
@@ -51,6 +52,9 @@ export type ProjectFormValue = {
   workspacePath?: string;
   workspaceDisplayPath?: string;
   omitted?: string[];
+  logPaths?: string[];
+  runtimePaths?: string[];
+  emptyFolders?: string[];
   explorerLayout?: ExplorerLayout;
 };
 
@@ -82,7 +86,6 @@ type FileTreeNode = {
   name: string;
   path: string;
   type: "folder" | "file";
-  file?: ProjectFile;
   children: FileTreeNode[];
 };
 
@@ -127,7 +130,7 @@ function sortTree(nodes: FileTreeNode[]) {
   }
 }
 
-function buildFileTree(files: ProjectFile[]) {
+function buildFileTree(files: ProjectFile[], emptyFolders: string[]) {
   const root: FileTreeNode = {
     name: "",
     path: "",
@@ -135,17 +138,17 @@ function buildFileTree(files: ProjectFile[]) {
     children: [],
   };
 
-  for (const file of files) {
-    const parts = file.path.split("/");
+  function insert(entry: string, type: FileTreeNode["type"]) {
+    const parts = entry.split("/");
     let parent = root;
 
     for (let index = 0; index < parts.length; index += 1) {
       const name = parts[index];
       const path = parts.slice(0, index + 1).join("/");
-      const isFile = index === parts.length - 1;
+      const isFile = type === "file" && index === parts.length - 1;
 
       if (isFile) {
-        parent.children.push({ name, path, type: "file", file, children: [] });
+        parent.children.push({ name, path, type: "file", children: [] });
         continue;
       }
 
@@ -160,6 +163,8 @@ function buildFileTree(files: ProjectFile[]) {
     }
   }
 
+  for (const file of files) insert(file.path, "file");
+  for (const folder of emptyFolders) insert(folder, "folder");
   sortTree(root.children);
   return root.children;
 }
@@ -192,8 +197,12 @@ export default function ProjectForm(props: ProjectFormProps) {
   const [files, setFiles] = createSignal<ProjectFile[]>(initialFileState);
   const [revision, setRevision] = createSignal(props.initialValue.revision);
   const [omitted, setOmitted] = createSignal(props.initialValue.omitted ?? []);
+  const runtimeFiles = (value: ProjectFormValue) => [...(value.logPaths ?? []), ...(value.runtimePaths ?? [])];
+  const [runtimePaths, setRuntimePaths] = createSignal(runtimeFiles(props.initialValue));
+  const [emptyFolders, setEmptyFolders] = createSignal(props.initialValue.emptyFolders ?? []);
+  const readOnlyPaths = createMemo(() => new Set([...omitted(), ...runtimePaths()]));
   const [externalChange, setExternalChange] = createSignal(false);
-  const [selectedPath, setSelectedPath] = createSignal(files()[0]?.path ?? omitted()[0] ?? "webuse.yaml");
+  const [selectedPath, setSelectedPath] = createSignal(files()[0]?.path ?? omitted()[0] ?? runtimePaths()[0] ?? "webuse.yaml");
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [explorerLayout, setExplorerLayout] = createSignal(props.initialValue.explorerLayout ?? defaultExplorerLayout());
@@ -282,6 +291,8 @@ export default function ProjectForm(props: ProjectFormProps) {
       if (!response.ok) throw new Error(await readError(response, "Could not reload workspace."));
       const data = await response.json() as ProjectSaveResponse;
       if (disposed || controller.signal.aborted || data.unchanged || !data.project || projectBusy() || saving() || loadedRevision !== revision()) return;
+      setRuntimePaths(runtimeFiles(data.project));
+      setEmptyFolders(data.project.emptyFolders ?? []);
       if (!explicit && isDirty()) {
         if (data.project.revision !== revision()) setExternalChange(true);
         return;
@@ -306,11 +317,11 @@ export default function ProjectForm(props: ProjectFormProps) {
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
     finally { setSaving(false); }
   };
-  const visibleFiles = createMemo(() => [...files(), ...omitted().map(path => ({ path, content: "" }))]);
-  const fileTree = createMemo(() => buildFileTree(visibleFiles()));
+  const visibleFiles = createMemo(() => [...files(), ...Array.from(readOnlyPaths(), path => ({ path, content: "" }))]);
+  const fileTree = createMemo(() => buildFileTree(visibleFiles(), emptyFolders()));
 
   const selectedFile = () => visibleFiles().find(file => file.path === selectedPath()) ?? visibleFiles()[0];
-  const selectedReadOnly = () => omitted().includes(selectedFile()?.path ?? "");
+  const selectedReadOnly = () => readOnlyPaths().has(selectedFile()?.path ?? "");
   const selectedContent = () => selectedFile()?.content ?? "";
   const highlightedContent = createMemo(() => highlightCode(selectedFile()?.path ?? "", selectedContent()));
   let lineNumberRef: HTMLDivElement | undefined;
@@ -508,6 +519,8 @@ export default function ProjectForm(props: ProjectFormProps) {
     if (!path) {
       return;
     }
+    const reserved = runtimeRoot(path);
+    if (reserved) return setError(`${t("Read-only")}: ${reserved}`);
     if (visibleFiles().some(file => file.path === path)) {
       setError(`File already exists: ${path}`);
       return;
@@ -518,7 +531,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const renameFile = (path: string, nextPathValue: string) => {
-    if (omitted().includes(path) || projectBusy() || saving()) return;
+    if (readOnlyPaths().has(path) || projectBusy() || saving()) return;
     const nextPath = nextPathValue.trim();
     if (!nextPath) {
       return;
@@ -526,6 +539,8 @@ export default function ProjectForm(props: ProjectFormProps) {
     if (nextPath === path) {
       return;
     }
+    const reserved = runtimeRoot(nextPath);
+    if (reserved) return setError(`${t("Read-only")}: ${reserved}`);
     if (visibleFiles().some(file => file.path === nextPath)) {
       setError(`File already exists: ${nextPath}`);
       return;
@@ -548,7 +563,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   };
 
   const deleteFile = (path: string) => {
-    if (omitted().includes(path) || projectBusy() || saving()) return;
+    if (readOnlyPaths().has(path) || projectBusy() || saving()) return;
     if (files().length <= 1) {
       return;
     }
@@ -569,7 +584,7 @@ export default function ProjectForm(props: ProjectFormProps) {
       return;
     }
     if (!props.projectId) {
-      setHarnessError(t("Save the project before using Harness."));
+      setHarnessError(t("Save the project before using the agent."));
       return;
     }
 
@@ -748,7 +763,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     <>
       <Show when={props.projectId && harnessSessionId()} keyed>{sessionId => <ThreadBar projectId={props.projectId!} sessionId={sessionId} title={threadTitle()} running={harnessSending()} disabled={harnessLoading()} onTitle={setThreadTitle} />}</Show>
       <Harness
-        filePaths={visibleFiles().map(file => file.path)}
+        filePaths={[...files().map(file => file.path), ...omitted()]}
         onChatScroll={props.onChatScroll}
         messages={harnessMessages()}
         value={harnessInput()}
@@ -767,10 +782,9 @@ export default function ProjectForm(props: ProjectFormProps) {
         onAnswer={answerQuestion}
         loading={harnessLoading()}
         disabled={!props.projectId}
-        placeholder={props.projectId ? t("Ask about this project") : t("Save the project before using Harness")}
+        placeholder={props.projectId ? t("Ask about this project") : t("Save the project before using the agent")}
         starter={{ label: t("Convert this Scrapy project to Webuse"), prompt: conversionStarter }}
         emptyTitle={t("No messages yet")}
-        emptyDescription={t("Ask the assistant to inspect, edit, and test this crawler. Python tools run on this computer.")}
         assistantName="webuse"
         onValueChange={value => {
           setHarnessInput(value);
@@ -821,7 +835,7 @@ export default function ProjectForm(props: ProjectFormProps) {
       >
         <FiFile size={14} stroke-width={2} aria-hidden="true" />
         <span>{node.name}</span>
-        <Show when={!omitted().includes(node.path)} fallback={<span class="ml-auto text-xs text-muted-foreground">{t("Read-only")}</span>}>
+        <Show when={!readOnlyPaths().has(node.path)} fallback={<span class="ml-auto text-xs text-muted-foreground">{t("Read-only")}</span>}>
           <Button variant="secondary"
             aria-label={t("Rename {{path}}", { path: node.path })}
             class="project-tree-file-action opacity-0 focus:opacity-100 group-hover:opacity-100"
@@ -1044,7 +1058,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 </div>
 
                 <div
-                  aria-label={t("Resize Harness")}
+                  aria-label={t("Resize agent panel")}
                   class={`project-harness-resizer ${resizingHarness() ? "project-harness-resizer-active" : ""}`}
                   role="separator"
                   tabIndex={0}
@@ -1054,7 +1068,7 @@ export default function ProjectForm(props: ProjectFormProps) {
                 <aside class="project-harness">
                   <div class="flex items-center gap-2 border-b border-border px-3 py-2 text-sm font-medium text-foreground">
                     <FiMessageSquare size={14} stroke-width={2} aria-hidden="true" />
-                    <span>Harness</span>
+                    <span>{t("Agent")}</span>
                   </div>
                   <div class="flex min-h-0 flex-1 flex-col p-3">
                     {renderHarness()}

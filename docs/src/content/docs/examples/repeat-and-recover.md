@@ -7,6 +7,8 @@ Use the original [catalog project](../catalog/) and keep the fixture site
 running. If you tried the selector-repair recipe, restore the original catalog
 URL and `.price` selector first.
 
+[Resume and schedule the crawl with Webuse Agent](../#resume-and-schedule-a-crawl).
+
 ## Finish a partial crawl
 
 From the checkout root:
@@ -51,7 +53,7 @@ webuse crawl --spider catalog --max-requests 2 -o observation-2.jsonl
 
 ## Repeat on a schedule
 
-Copy the catalog project into a [registered dashboard workspace](../../user-guide/existing-code/#create-a-dashboard-workspace).
+Copy the catalog project into a [registered dashboard workspace](../../user-guide/dashboard#create-a-dashboard-workspace).
 Keep `crawl_command` empty for the default Webuse runner. Configured pipelines
 require Pydantic items. Create `spiders/product.py`:
 
@@ -89,5 +91,5 @@ cookies changed during a run, Python variables, and model memory are not restore
 
 Do not run two processes against the same checkpoint. Webuse dashboard pause
 and resume apply to full executions with the default runner and SQLite state,
-not custom commands or Harness samples. See [Crawl State](../../advanced/state/)
+not custom commands or agent samples. See [Crawl State](../../advanced/state/)
 for dedupe windows and recovery behavior.

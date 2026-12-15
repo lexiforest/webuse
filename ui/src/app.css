@@ -20,17 +20,20 @@ body {
   background: var(--background);
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  letter-spacing: 0;
-}
-
 @layer base {
+  button, input, select, textarea {
+    font: inherit;
+    letter-spacing: 0;
+  }
+
   :focus-visible {
     outline-color: var(--focus);
+  }
+}
+
+@layer components {
+  .webuse-field {
+    @apply h-9 min-w-0 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground transition-colors ring-offset-background placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[invalid]:border-destructive;
   }
 }
 
@@ -601,14 +604,13 @@ textarea {
   font-weight: 650;
 }
 
-.llm-empty p {
-  margin: 0.25rem 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.45;
+main:has(> .home-chat) {
+  background: var(--workspace-background);
 }
 
-.home-chat {
-  background: var(--workspace-background);
+main:has(> #settings-form) {
+  padding-bottom: 0;
+  scroll-padding-bottom: 4rem;
 }
 
 .home-history > summary::-webkit-details-marker {

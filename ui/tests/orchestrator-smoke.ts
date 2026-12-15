@@ -70,7 +70,7 @@ fs.writeFileSync(process.env.WEBUSE_DIAGNOSTICS_PATH, JSON.stringify(${JSON.stri
     assert.equal(store.getJob(live.id)!.status, "succeeded");
     assert.deepEqual(store.getJob(live.id)!.metadata.diagnostics, diagnosticsFixture, "Diagnostics must survive successful completion without changing status");
     assert.deepEqual(JSON.parse(readFileSync(join(project.workspacePath, ".webuse", "executions", String(live.id), "diagnostics.json"), "utf8")), diagnosticsFixture);
-    assert.equal(store.getProject(project.id)!.files.some(file => file.path.startsWith(".webuse/executions/")), false, "Runtime state is excluded from the code explorer");
+    assert.equal(store.getProject(project.id)!.files.some(file => file.path.startsWith(".webuse/executions/")), false, "Runtime state is excluded from editable files");
     assert.equal(store.getJob(live.id)!.sampleCount, 0, "Output files must not be imported");
     assert.deepEqual(JSON.parse(readFileSync(join(project.workspacePath, "data", String(live.id), "live.jsonl"), "utf8")), { value: "edited after enqueue" });
     assert.equal(readFileSync(join(project.workspacePath, "runtime.txt"), "utf8"), "written in workspace");

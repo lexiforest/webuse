@@ -136,12 +136,10 @@ export default function Dashboard(props: ParentProps) {
         </div>
       </aside>
 
-      <main class="min-h-0 min-w-0 flex-grow overflow-auto bg-background">
-        <div class="flex h-full min-h-full w-full flex-col px-3">
-          <div class="fixed right-3 top-3 z-40 hidden items-center gap-2 md:flex"><div class="min-w-0 max-w-48"><ModelIndicator /></div><ThemeToggle /><LanguageSelect /></div>
-          <UsageTelemetry />
-          {props.children}
-        </div>
+      <main class="flex min-h-0 min-w-0 flex-grow flex-col overflow-auto bg-background px-3 py-2">
+        <div class="fixed right-3 top-3 z-40 hidden items-center gap-2 md:flex"><div class="min-w-0 max-w-48"><ModelIndicator /></div><ThemeToggle /><LanguageSelect /></div>
+        <UsageTelemetry />
+        {props.children}
       </main>
     </div>
   );

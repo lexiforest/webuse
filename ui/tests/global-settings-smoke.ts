@@ -90,6 +90,16 @@ try {
 
   await update({ harness: { maxToolCalls: 0, turnTimeoutSeconds: "", globalAgentsMd: "New instructions" }, monitoring: { prometheusUrl: "http://new-metrics.invalid:9090/" } });
   assert.deepEqual(savedSettings().harness, { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "New instructions" });
+  const instructions = join(directory, "AGENTS.md");
+  assert.equal(readFileSync(instructions, "utf8"), "New instructions");
+  const submit = (globalAgentsMd: string) => PUT({ request: new Request("http://local/api/settings", {
+    method: "PUT", body: JSON.stringify({ previousInstructions: "Before external edit", settings: {
+      ...savedSettings(), harness: { ...savedSettings().harness, globalAgentsMd },
+    } }),
+  }) } as APIEvent);
+  assert.equal((await submit("Before external edit")).status, 200);
+  assert.equal((await submit("Conflicting edit")).status, 400);
+  assert.equal(readFileSync(instructions, "utf8"), "New instructions");
   assert.equal(savedSettings().monitoring.prometheusUrl, "http://new-metrics.invalid:9090");
   runtime.monitor.controller = new AbortController();
   const paused = await update({ monitor: { enabled: false, maxTokens: 16000 } });

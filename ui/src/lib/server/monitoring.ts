@@ -65,7 +65,7 @@ export async function executionPanel(job: Job, panel: PanelId, range: ReturnType
     const page = store.readLogs(job.id, { start: range.start * 1000, end: range.end * 1000 });
     return { ...base, columns: ["Time", "Stream", "Message"], rows: [...page.logs].reverse().map(row => [new Date(row.createdAt).toISOString(), row.stream, row.message]), message: `Up to 100 recent retained log lines in the selected interval.${page.hasMore ? " Older matches may exist beyond this batch (up to 100 lines / 1 MiB scanned). Use the Logs view to continue searching." : ""} stderr is a stream, not an error classification.` };
   }
-  if (panel === "llm") return { ...base, message: "Crawler LLM usage is not instrumented yet. Harness conversation usage is separate from this execution." };
+  if (panel === "llm") return { ...base, message: "Crawler LLM usage is not instrumented yet. Agent conversation usage is separate from this execution." };
   if (panel === "insights") {
     const diagnostics = parseDiagnostics(job.metadata.diagnostics);
     const findings = job.status === "failed" ? ["Execution failed. Inspect the logs and exit details."] : [];

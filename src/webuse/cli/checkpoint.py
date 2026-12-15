@@ -8,14 +8,28 @@ from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
 from ..execution import execution_id
+from ..state_paths import REQUEST_DB, STATE_DIR, migrate_state_file
+
+
+def update_checkpoint_paths(value: dict, project_dir: Path) -> None:
+    legacy = project_dir / "state" / REQUEST_DB.name
+    current = project_dir / REQUEST_DB
+    if legacy.exists() or not current.is_file():
+        return
+    for entry in (value, *value["checkpoints"].values()):
+        if entry.get("path") == str(legacy):
+            entry["path"] = str(current)
 
 
 class ExecutionCheckpoint:
     def __init__(self, project_dir: Path, names: list[str], *, resume: bool):
         value = os.environ.get("WEBUSE_CHECKPOINT_PATH")
         key = hashlib.sha256(json.dumps(names).encode()).hexdigest()[:16]
+        self.project_dir = project_dir
         self.path = (
-            Path(value) if value else project_dir / "state" / f"crawl-{key}.json"
+            Path(value)
+            if value
+            else migrate_state_file(project_dir / STATE_DIR / f"crawl-{key}.json")
         )
         self.expected = None
         self.value = {
@@ -51,6 +65,10 @@ class ExecutionCheckpoint:
         )
 
     def ready(self, name, **state):
+        # The spider opens (and may migrate) its database after we load the manifest.
+        if self.expected and state.get("path") == str(self.project_dir / REQUEST_DB):
+            update_checkpoint_paths(self.expected, self.project_dir)
+            update_checkpoint_paths(self.value, self.project_dir)
         previous = self.expected["checkpoints"].get(name) if self.expected else None
         if previous:
             for key in ("run_id", "path", "namespace"):

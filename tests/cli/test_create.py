@@ -36,6 +36,8 @@ def test_create_command_scaffolds_project(tmp_path, capsys):
         ".venv/pyvenv.cfg",
         "__pycache__/crawler.pyc",
         "state/checkpoint",
+        ".webuse/state/crawl-test.json",
+        ".webuse/logs/1/000000000001.log",
         "data/items.jsonl",
         "logs/run.log",
         "output/items.csv",

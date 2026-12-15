@@ -3,6 +3,7 @@ import { json } from "~/lib/server/http";
 import { clearModelCache, modelStatus } from "~/lib/server/models";
 
 export async function GET(event: APIEvent) {
-  if (new URL(event.request.url).searchParams.has("refresh")) clearModelCache();
-  return json(await modelStatus());
+  const params = new URL(event.request.url).searchParams;
+  if (params.has("refresh")) clearModelCache();
+  return json(await modelStatus(params.has("catalog")));
 }

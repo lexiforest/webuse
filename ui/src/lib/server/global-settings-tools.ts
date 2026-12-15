@@ -1,4 +1,4 @@
-import { settingsConfig, updateGlobalConfig, monitorConfigValues } from "./global-config";
+import { saveSettings, updateGlobalConfig, monitorConfigValues } from "./global-config";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { Check } from "typebox/value";
@@ -51,7 +51,7 @@ export function createGlobalSettingsTools() {
       signal?.throwIfAborted();
       return result({ saved: publicSettings(payload.settings), effective: publicSettings(payload.effectiveSettings), monitor: monitorConfig(), memory: { enabled: memoryEnabled() }, telemetry: telemetryStatus(), settingsHref: "/settings" });
     } }),
-    defineTool({ name: "update_global_settings", label: "Update global settings", description: "Change only global settings explicitly requested by the user. Merge supplied fields; preserve omitted fields. monitoring is Prometheus; monitor is the background monitoring agent. Blank runtime values restore defaults, blank Harness limits (or 0) mean unlimited, and blank model limits mean automatic. llm.automatic=true clears saved model settings and uses environment/local discovery; submit it without other llm fields. Changing a model or endpoint clears old token-limit overrides unless supplied; changing the endpoint clears its saved API key (enter a new key in Settings). Model and Harness changes affect subsequent turns. Change memory.enabled (cross-chat learning and recall) or telemetry consent only on explicit request. Submit either setting alone. Does not edit project settings, files, or browser permissions.", parameters: updateSchema, async execute(_id, args, signal) {
+    defineTool({ name: "update_global_settings", label: "Update global settings", description: "Change only global settings explicitly requested by the user. Merge supplied fields; preserve omitted fields. monitoring is Prometheus; monitor is the background monitoring agent. Blank runtime values restore defaults, blank agent limits (or 0) mean unlimited, and blank model limits mean automatic. llm.automatic=true clears saved model settings and uses environment/local discovery; submit it without other llm fields. Changing a model or endpoint clears old token-limit overrides unless supplied; changing the endpoint clears its saved API key (enter a new key in Settings). Changes to model and agent settings affect subsequent turns. Change memory.enabled (cross-chat learning and recall) or telemetry consent only on explicit request. Submit either setting alone. Does not edit project settings, files, or browser permissions.", parameters: updateSchema, async execute(_id, args, signal) {
       signal?.throwIfAborted();
       if (!Check(updateSchema, args)) throw new Error("Invalid settings patch. Use the listed fields and ranges; API keys and databasePath must not be supplied.");
       if (args.memory) {
@@ -94,10 +94,13 @@ export function createGlobalSettingsTools() {
       const changedSettings = !!(args.runtime || args.llm || args.harness || args.monitoring);
       // Validate every section before writing; malformed monitor options must
       // not leave a partially applied runtime/model update.
-      updateGlobalConfig({ ...(changedSettings ? settingsConfig(settings) : {}), ...(monitor ? { monitor: monitorConfigValues(monitor) } : {}) });
-      if (changedSettings) applySettings();
+      const extra = monitor ? { monitor: monitorConfigValues(monitor) } : {};
+      if (changedSettings) {
+        saveSettings(settings, extra);
+        applySettings();
+      } else updateGlobalConfig(extra);
       if (monitor) refreshMonitor();
-      return result({ saved: publicSettings(savedSettings()), monitor: monitorConfig(), credentialsCleared, settingsHref: "/settings", message: "Settings saved and applied. Model and Harness changes take effect on subsequent turns." });
+      return result({ saved: publicSettings(savedSettings()), monitor: monitorConfig(), credentialsCleared, settingsHref: "/settings", message: "Settings saved and applied. Changes to model and agent settings take effect on subsequent turns." });
     } }),
   ];
 }

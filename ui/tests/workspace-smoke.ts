@@ -21,7 +21,7 @@ assert.ok(existsSync(join(root, ".git")), "New projects have a Git repository");
 const git = (cwd: string, ...args: string[]) => spawnSync("git", args, { cwd, encoding: "utf8" });
 assert.notEqual(git(root, "rev-parse", "--verify", "HEAD").status, 0, "Creation does not commit");
 assert.equal(git(root, "ls-files").stdout, "", "Creation does not stage files");
-for (const path of [".env", ".env.local", "nested/.env.production", ".venv/pyvenv.cfg", "__pycache__/crawler.pyc", "state/checkpoint", "data/items.jsonl", "logs/run.log", "output/items.csv"]) {
+for (const path of [".env", ".env.local", "nested/.env.production", ".venv/pyvenv.cfg", "__pycache__/crawler.pyc", ".webuse/state/crawl-test.json", ".webuse/logs/1/000000000001.log", "state/checkpoint", "data/items.jsonl", "logs/run.log", "output/items.csv"]) {
   assert.equal(git(root, "check-ignore", path).status, 0, path);
 }
 for (const path of ["crawler.py", "webuse.yaml", ".env.example", ".env.sample", ".env.template"]) {

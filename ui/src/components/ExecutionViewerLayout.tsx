@@ -16,7 +16,6 @@ export type ExecutionSummary = {
 
 type ExecutionViewerLayoutProps = {
   title: string;
-  description: string;
   action?: JSX.Element;
   executions: () => ExecutionSummary[];
   selectedExecutionId: () => string;
@@ -43,10 +42,7 @@ export default function ExecutionViewerLayout(props: ExecutionViewerLayoutProps)
   return (
     <>
       <div class="mb-6 flex shrink-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 class="text-3xl font-bold text-foreground">{props.title}</h1>
-          <p class="mt-1 text-sm text-muted-foreground">{props.description}</p>
-        </div>
+        <h1 class="text-3xl font-bold text-foreground">{props.title}</h1>
         {props.action}
       </div>
 

@@ -1,6 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Show } from "solid-js";
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { FiBarChart2, FiCloud, FiEdit3, FiPlay } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
@@ -67,13 +67,7 @@ export default function Projects() {
 
   return (
     <>
-      <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 class="text-3xl font-bold text-foreground">{t("Projects")}</h1>
-          <p class="mt-1 text-sm text-muted-foreground">{t("Project source files and local crawl executions")}</p>
-        </div>
-        <Button as={A} href="/projects/convert" variant="secondary">{t("Convert a Scrapy project")}</Button>
-      </div>
+      <h1 class="mb-6 text-3xl font-bold text-foreground">{t("Projects")}</h1>
 
       <section class="rounded-lg border border-border bg-background p-4">
         <Show when={error()}>

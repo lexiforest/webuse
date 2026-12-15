@@ -16,7 +16,7 @@ export function createHomeProjectTools(requestMessageId: number, thinkingLevel: 
   let created: { projectId: number; sessionId: number; href: string } | undefined;
   return [defineTool({
     name: "create_project", label: "Create project",
-    description: "Create a new crawler project when the user asks, and open its first coding conversation. Supply a short project name and a self-contained prompt preserving the user's crawler requirements and relevant context. The prompt is queued for the project Harness; do not claim the crawler is already implemented. The UI opens that conversation automatically. Creates at most one project per home turn; repeated calls return the same project. For changes to an existing project, link to its conversation instead.",
+    description: "Create a new crawler project when the user asks, and open its first coding conversation. Supply a short project name and a self-contained prompt preserving the user's crawler requirements and relevant context. The prompt is queued for the project's coding agent; do not claim the crawler is already implemented. The UI opens that conversation automatically. Creates at most one project per home turn; repeated calls return the same project. For changes to an existing project, link to its conversation instead.",
     parameters: schema,
     async execute(_id, args, signal) {
       signal?.throwIfAborted();

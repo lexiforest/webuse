@@ -1,3 +1,9 @@
+@font-face {
+  font-family: "Webuse Ink";
+  src: url("../assets/fonts/WebuseInk-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+
 :root {
   --webuse-header-height: 3.5rem;
   --webuse-tabs-height: 2.75rem;
@@ -49,4 +55,125 @@
     width: calc(100% - var(--webuse-toc-width));
     min-width: 0;
   }
+}
+
+.sl-markdown-content {
+  --sl-color-bg-inline-code: rgb(59 130 246 / 12%);
+}
+
+.sl-markdown-content blockquote,
+.expressive-code pre[data-language="prompt"] {
+  background-color: rgb(59 130 246 / 8%);
+  border-inline-start: 3px solid rgb(59 130 246 / 50%);
+}
+
+.sl-markdown-content blockquote {
+  padding: 0.75rem 1rem;
+}
+
+.expressive-code pre[data-language="prompt"] {
+  --ec-codeFontFml: "Webuse Ink", Georgia, serif;
+  --ec-codeFontSize: 1.25rem;
+  --ec-codeLineHt: 1.45;
+  --ec-brdWd: 0px;
+  padding-inline-end: 1.75rem;
+}
+
+.webuse-timeline > ol {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.webuse-timeline li {
+  position: relative;
+  padding-inline-start: 2.75rem;
+  margin-top: 0;
+}
+
+.webuse-timeline li::before {
+  content: counter(list-item);
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1.875rem;
+  line-height: 1.875rem;
+  text-align: center;
+  font-weight: 600;
+  color: var(--sl-color-text-accent);
+  background: var(--sl-color-accent-low);
+  border-radius: 50%;
+}
+
+.webuse-timeline li:not(:last-child) {
+  padding-bottom: 1.25rem;
+}
+
+.webuse-timeline li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block: 2.125rem 0.25rem;
+  inset-inline-start: 0.875rem;
+  border-inline-start: 2px solid var(--sl-color-accent-low);
+}
+
+.webuse-timeline li > strong:first-child {
+  display: block;
+}
+
+.webuse-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.webuse-features > article {
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 1rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.webuse-features > article::before {
+  content: "";
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: var(--sl-color-white);
+  mask: var(--feature-icon) center / contain no-repeat;
+}
+
+.webuse-features > article > p {
+  margin: 0.5rem 0 0;
+}
+
+.webuse-features > article > p:first-child {
+  margin-top: 1rem;
+  color: var(--sl-color-white);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+.feature-access {
+  --feature-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 2 3.5 5.5V11Q3.5 18 12 22Q20.5 18 20.5 11V5.5Z M8.5 11.5 11 14 16 9'/%3E%3C/svg%3E");
+}
+
+.feature-browser {
+  --feature-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM2 10H22M6 7h.1M9 7h.1'/%3E%3C/svg%3E");
+}
+
+.feature-resume {
+  --feature-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 5v14M8 5v14M13 5v14l9-7z'/%3E%3C/svg%3E");
+}
+
+.feature-cloudflare {
+  --feature-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 19a5 5 0 0 1-1-9.9A7 7 0 0 1 18.6 10a4.5 4.5 0 0 1-.1 9H6Z M9 12.5l2 2 4-4'/%3E%3C/svg%3E");
+}
+
+.feature-markdown {
+  --feature-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='1.5' y='5' width='21' height='14' rx='2'/%3E%3Cpath d='M5 15V9l3 4 3-4v6M17 9v6m-2.5-2.5L17 15l2.5-2.5'/%3E%3C/svg%3E");
+}
+
+.feature-dashboard {
+  --feature-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 3v17h18M7 15l4-5 4 3 6-8'/%3E%3C/svg%3E");
 }

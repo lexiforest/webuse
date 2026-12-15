@@ -1,69 +1,54 @@
 ---
-title: "Existing Scrapy project"
-description: "Run an unchanged Scrapy crawler with dashboard logs, output files, and schedules."
+title: "Convert a Scrapy spider"
+description: "Convert a two-page Scrapy catalog to Webuse and verify all four product records."
 ---
 
-Run a conventional Scrapy project without converting its spider to Webuse.
-The [complete example](https://github.com/lexiforest/webuse/tree/main/examples/cookbook/scrapy)
-contains:
+The [sample Scrapy project](https://github.com/lexiforest/webuse/tree/main/examples/cookbook/scrapy)
+has one spider, `catalog`. It extracts two products per page and follows the
+next link. Convert it to Webuse and check that both pages still contribute
+records.
 
-```text
-pyproject.toml              # Scrapy dependency
-scrapy.cfg
-crawler/__init__.py
-crawler/settings.py
-crawler/spiders.py          # catalog spider with its own parse callback
-webuse.yaml                 # Optional dashboard command
-```
+## Convert the catalog
 
-## Validate Scrapy directly
+1. [Start the fixture site](../#start-the-fixture-site) on the machine running
+   Webuse. Keep the server running throughout the example.
+2. Start `webuse serve` and [connect a model](../../user-guide/webuse-agent#connect-a-model).
+3. Follow [Convert Scrapy to Webuse](../../user-guide/convert-scrapy). Enter the
+   absolute path to `examples/cookbook/scrapy` in your checkout. Name the new
+   project `Converted Catalog` and choose **Preserve existing behavior**.
+4. Check that the review includes `scrapy.cfg`, `crawler/spiders.py`, and
+   `crawler/settings.py`. Select **Convert with agent**.
 
-Start the [fixture site](../#start-the-fixture-site), then from the checkout root:
+## Review the converted spider
 
-```bash
-cd examples/cookbook/scrapy
-uv sync
-uv run --no-sync scrapy crawl catalog -O products.jsonl
-```
+In **Files**, check that `webuse.yaml` registers `catalog`. The original
+fixture includes a `crawl_command` that launches Scrapy. Make sure the agent
+removed that override so the dashboard runs the converted spider.
 
-`uv sync` installs Scrapy in the example's environment. The crawler follows one
-next link and collects **four records**, IDs `p1` through `p4`. It uses Scrapy's
-own downloader and selectors. For example:
+Check these rules in the generated Python or YAML:
 
-```json
-{"id":"p1","title":"Field notebook","price":"12.50"}
-```
+| Behavior | Expected result |
+| --- | --- |
+| Start page | `http://127.0.0.1:8765/catalog/` |
+| Pagination | Follow `a.next` to the second listing page. |
+| Product | Read one record per `article.product`. |
+| Fields | Read `id` from `data-id`, `title` from `h2`, and `price` from `.price`. |
 
-The standalone command works without a Webuse import or a model.
+For a hand-written Webuse implementation of the same crawler, see
+[Catalog and pagination](../catalog).
 
-## Run through the dashboard
+## Verify the records
 
-Create a workspace using [Run existing code](../../user-guide/existing-code/#create-a-dashboard-workspace).
-Copy this project's source and dependency manifests into it, including
-`scrapy.cfg`, `crawler/`, and the command from `webuse.yaml`. Run `uv sync`
-inside the new workspace before its first execution.
+Ask the agent to run a sample of the converted `catalog` spider limited to
+two requests. Open **Data** and compare the records by ID, in any order.
 
-```yaml
-crawl_command: uv run --no-sync scrapy crawl catalog -O "$WEBUSE_DATA_DIR/products.jsonl"
-```
+| ID | Title | Price |
+| --- | --- | --- |
+| p1 | Field notebook | `"12.50"` |
+| p2 | Travel mug | `"18.00"` |
+| p3 | Desk lamp | `"35.00"` |
+| p4 | Canvas bag | `"22.00"` |
 
-This command uses a POSIX shell and requires `uv` on the server's PATH. It runs
-from the workspace and writes into the execution-specific directory supplied
-by Webuse. `-O` replaces the file for that execution. Click **Run**, then inspect
-**Logs** and download `products.jsonl` from **Data → Files**.
-
-The fixture must be reachable from the machine running the dashboard. Here,
-`127.0.0.1` means that same machine; a container has its own loopback interface.
-
-## Check the integration
-
-Compare the downloaded file with the standalone result: four distinct product
-IDs, with the same titles and prices. A missing Data preview is expected without
-additional instrumentation; the output file is the complete result.
-
-This fixture is naturally bounded to two pages. For a real Scrapy project,
-configure limits in Scrapy before testing. Webuse does not automatically enforce
-`WEBUSE_MAX_REQUESTS` inside a custom command, and custom commands cannot pause
-or resume through Webuse. Add schedules only after validation; keep the server
-running for scheduled jobs. Conversion remains an
-[optional separate workflow](../../user-guide/existing-code/#optional-convert-scrapy-to-webuse).
+If only `p1` and `p2` appear, check the next-page rule. If a price comes
+back as `18` instead of `"18.00"`, the conversion changed the field type.
+Ask the agent to preserve the original price text and rerun the sample.

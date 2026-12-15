@@ -15,7 +15,7 @@ export async function GET() {
 export async function PUT(event: APIEvent) {
   ensureOrchestrator(); const value = await body(event);
   if (!value?.settings || typeof value.settings !== "object") return json({ error: "Settings body is required." }, 400);
-  try { saveAndApplySettings(value.settings); }
+  try { saveAndApplySettings(value.settings, value.previousInstructions); }
   catch (error) { return json({ error: (error as Error).message }, 400); }
   return settingsResponse();
 }

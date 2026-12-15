@@ -581,6 +581,6 @@ See [Async Crawling](../async/) for the corresponding sync and async APIs.
 ## Build with a coding agent
 
 Follow [Build with code](../build-with-code/#use-codex-or-claude) for the crawler
-skill and a bounded first task. For the built-in coding assistant, see
-[Harness](../harness/). To manage executions, logs, records, and schedules,
+skill and a bounded first task. For the built-in coding agent, see
+[Webuse Agent](../webuse-agent/). To manage executions, logs, records, and schedules,
 see [Dashboard](../dashboard/).

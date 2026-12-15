@@ -80,14 +80,10 @@ page before increasing the request limit.
 
 ## Hand the findings to your coding agent
 
-```text
-Build a Webuse crawler for the inspected catalog.
-Each article.product is one item: data-id -> id, h2 -> title, .price -> price.
-Follow only a.next on the same host. Test two requests first.
-Require all three fields and write products.jsonl.
-Compare the IDs, prices, and record count with both pages; report gaps.
+```prompt
+Build a Webuse crawler for the inspected catalog. Each article.product is one item: data-id -> id, h2 -> title, .price -> price. Follow only a.next on the same host. Test two requests first. Require all three fields and write products.jsonl. Compare the IDs, prices, and record count with both pages; report gaps.
 ```
 
 Include the actual URL and your observed selectors when adapting this prompt.
-Continue with [Build with Harness](../harness/) or [Build with code](../build-with-code/),
+Continue with [Build with the Agent](../webuse-agent/) or [Build with code](../build-with-code/),
 then [Validate crawl data](../validate-data/) before a larger run.

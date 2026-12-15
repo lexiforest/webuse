@@ -6,6 +6,8 @@ description: "Extract four products from two listing pages with a YAML crawler."
 Collect `id`, `title`, and `price` from a paginated catalog. This is a
 configuration-only project: no Python spider or model is needed.
 
+[Try the same catalog with Webuse Agent](../#collect-a-catalog).
+
 ## Run the project
 
 Start the [fixture site](../#start-the-fixture-site), then from the checkout root:

@@ -1,14 +1,14 @@
 ---
-title: "Harness Internals"
+title: "Agent Internals"
 description: "Source development and runtime configuration for the local UI and control plane."
 ---
 
 This page covers development of the local UI and control plane. See
-[Harness](../../user-guide/harness/) and [Dashboard](../../user-guide/dashboard/)
+[Webuse Agent](../../user-guide/webuse-agent/) and [Dashboard](../../user-guide/dashboard/)
 for the user workflows.
 
 For tool calls, limits, and session behavior, see the
-[Harness reference](../../references/harness/).
+[Webuse Agent reference](../../references/agent/).
 
 Pi's coding-agent SDK owns the agent loop, streaming, session context, retries,
 and compaction. Webuse owns the UI, project tools, and orchestration.
@@ -57,18 +57,20 @@ python -m webuse.cli crawl PROJECT
 The default Python executable is discovered from the repository virtual
 environment. Set `WEBUSE_PYTHON_COMMAND` to override it. Set
 `WEBUSE_DB_PATH`, `WEBUSE_WORKSPACE_DIR`, and `WEBUSE_CONCURRENCY` to configure
-the control plane. Each project stores execution checkpoints and diagnostics in
-`.webuse/executions/<id>/`, output in `data/<id>/`, and logs in `logs/<id>/`. Five-field cron schedules are evaluated in UTC.
+the control plane. Each project stores crawl databases in `.webuse/state/` by
+default. Execution checkpoints and diagnostics go in `.webuse/executions/<id>/`,
+output in `data/<id>/`, and logs in `.webuse/logs/<id>/`. Five-field cron schedules are
+evaluated in UTC.
 
 This is fixed scheduling. LLM-controlled agentic scheduling is planned and has
 no current UI configuration or command to enable it.
 
 ## Framework and Documentation Discovery
 
-Harness uses the configured crawler Python interpreter for framework discovery
+The agent uses the configured crawler Python interpreter for framework discovery
 in both `npm run dev` and `webuse serve`. `workspace_info.framework` reports its
 Webuse version, interpreter, source directory, documentation root, page index,
-and framework capabilities. Inspect the same information outside Harness with:
+and framework capabilities. Inspect the same information outside Webuse Agent with:
 
 ```bash
 python -m webuse.resources
@@ -82,9 +84,9 @@ Discovery does not contact model providers or expose credentials.
 
 The skill directs the agent to relevant docs first. Targeted framework source
 reads are allowed for unanswered questions and debugging; framework resources
-are read-only to the Harness, while project edits remain in its workspace.
+are read-only to the agent, while project edits remain in its workspace.
 These are agent instructions, not a filesystem sandbox.
-New Harness workspaces start with an empty spider registry. The agent uses
+New agent workspaces start with an empty spider registry. The agent uses
 `webuse gen` to create the documented Python/YAML spider layout instead of
 defaulting to inline rules in the project configuration.
 
@@ -130,7 +132,7 @@ Paths below are relative to `ui/`.
 
 ## Context and Execution
 
-An accepted Harness turn runs independently of its HTTP connection. Disconnecting
+An accepted Webuse Agent turn runs independently of its HTTP connection. Disconnecting
 an observer removes its listener without cancelling Pi. The server keeps a progress
 snapshot for `GET /api/assistant-project`; returning clients poll it while the turn
 is active. **Stop** explicitly aborts the agent. A project retains its workspace
@@ -145,8 +147,8 @@ Node process; this does not provide execution recovery after a server restart or
 push delivery after all browser tabs close.
 
 <figure>
-  <a href="../../diagrams/harness-execution.png">
-    <img src="../../diagrams/harness-execution.png" width="1536" height="1024" loading="lazy" decoding="async" alt="Harness edits working files, then queues an execution. The orchestrator launches a crawler that reads those files, writes JSONL records during execution, and sends logs. The orchestrator imports records incrementally for the UI." />
+  <a href="../../diagrams/agent-execution.png">
+    <img src="../../diagrams/agent-execution.png" width="1536" height="1024" loading="lazy" decoding="async" alt="The agent edits working files, then queues an execution. The orchestrator launches a crawler that reads those files, writes JSONL records during execution, and sends logs. The orchestrator imports records incrementally for the UI." />
   </a>
   <figcaption>Records are collected during execution and retained after success, failure, or cancellation. Stored logs can be viewed while the execution is active.</figcaption>
 </figure>
@@ -158,7 +160,7 @@ credentials out of skill text and generated source. Ambient Pi extensions,
 skills, and credentials are not loaded.
 
 Pi's native file and shell tools operate in the persistent project directory.
-Harness edits persist immediately. Manual, scheduled, and sample executions use the
+The agent’s edits persist immediately. Manual, scheduled, and sample executions use the
 current workspace directly, without source snapshots. Users manage history with
 Git. SQLite stores metadata and Pi session entries; source files stay on disk.
 

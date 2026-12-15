@@ -13,7 +13,8 @@ available options.
 | [`gen`](../../cli/gen/) | Generate and register a spider in an existing project. |
 | [`fetch`](../../cli/fetch/) | Inspect one page and extract values with CSS or a model. |
 | [`crawl`](../../cli/crawl/) | Run registered spiders and save their records. |
-| [`serve`](../../cli/serve/) | Start the UI, Harness, scheduler, and execution manager. |
+| [`serve`](../../cli/serve/) | Start the UI, Webuse Agent, scheduler, and execution manager. |
+| [`mcp`](../../cli/mcp/) | Connect an existing coding agent to the local dashboard. |
 | [`websocket`](../../cli/websocket/) | Send and receive WebSocket messages. |
 | [`telemetry`](../../cli/telemetry/) | Inspect or change usage telemetry preferences. |
 
@@ -28,7 +29,7 @@ webuse crawl --spider books --max-requests 3
 
 Generation creates starter files; customize them to extract the data you need.
 See [Writing Code](../../user-guide/writing-code/) for the complete walkthrough,
-or [Quick Start](../../user-guide/harness/) to build a crawler with Harness.
+or [Build with the Agent](../../user-guide/webuse-agent/) for a guided example.
 
 ## Output conventions
 
@@ -38,6 +39,7 @@ or [Quick Start](../../user-guide/harness/) to build a crawler with Harness.
 | `fetch` | Raw response text; selection/metadata/JSON modes produce structured output. |
 | `crawl` | No built-in stdout record stream; save through `-o` or spider pipelines. |
 | `serve` | Startup information and server output while running. |
+| `mcp` | MCP protocol messages on stdout, diagnostics on stderr. |
 | `websocket` | Compact JSON lines after collecting the requested messages. |
 | `telemetry` | Indented JSON snapshot. |
 

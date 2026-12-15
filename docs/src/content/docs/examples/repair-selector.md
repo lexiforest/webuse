@@ -7,6 +7,8 @@ Use the complete [catalog project](../catalog/) and the same local fixture
 server. The changed fixture keeps the product structure but renames `.price`
 to `.unit-price`.
 
+[Diagnose the missing prices with Webuse Agent](../#repair-missing-prices).
+
 ## Reproduce the failure
 
 From the checkout root, enter the catalog project:

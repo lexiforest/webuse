@@ -20,7 +20,7 @@ the async implementation of the same `type`; the option names are shared.
 | `jsonl` | `path: data/{execution_id}/items.jsonl`, `append: true`. One JSON object per line, flushed per item. |
 | `csv` | `path: items.csv`, `fieldnames: null`, `append: true`. Columns default to the first item's fields; extra fields in later items are ignored. Nested values are JSON-encoded. |
 | `sqlite` | `path: items.sqlite`, `table: items`. Each item is inserted and committed; this is not an upsert by record identity. |
-| `dedupe` | `within: run`, `path: state/item.sqlite`, `timezone: UTC`. Requires `kind` and `id` on each model. |
+| `dedupe` | `within: run`, `path: .webuse/state/item.sqlite`, `timezone: UTC`. Requires `kind` and `id` on each model. |
 | `webhook` | Required `url`; `method: POST`, `headers: null`, `timeout: 10`, `success_statuses: null`, `fail_on_error: true`. Sends the item as JSON. |
 | `assets` | `directory: assets`, `urls_field: asset_urls`, `output_field: assets`, `method: GET`, `headers: null`, `timeout: 30`, `success_statuses: null`, `fail_on_error: true`, `skip_existing: true`. Downloads item-linked URLs and adds asset metadata. |
 
@@ -136,7 +136,7 @@ after downstream processing succeeds. Place it before output pipelines and after
 any cleanup that determines identity.
 
 `within` defaults to `run`; `hour`, `day`, and durations such as `1h` or `24h` use
-the same semantics as request dedupe. The default path is `state/item.sqlite` in
+the same semantics as request dedupe. The default path is `.webuse/state/item.sqlite` in
 the project, and the default timezone is UTC. Override `path` or `timezone` in the
 pipeline entry. See [Crawl State](../../advanced/state/) for schema and retry limits.
 

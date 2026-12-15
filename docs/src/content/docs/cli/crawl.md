@@ -11,7 +11,7 @@ webuse crawl --max-requests 3
 The positional argument is a project directory and defaults to `.`.
 `--spider` selects a registered name from its root config; omitting it runs
 all entries. Root config files, individual spider files, import paths, and URLs
-are not crawl targets. The local harness uses this same directory entry point.
+are not crawl targets. The built-in agent uses this same directory entry point.
 
 `-o` writes records during the crawl through a built-in item pipeline selected
 by extension: `.jsonl`, `.csv`, `.sqlite`, `.sqlite3`, or `.db`.

@@ -10,14 +10,21 @@ run crawlers, or change crawl schedules.
 
 The model must meet the [monitoring compatibility requirements](../settings/#model-compatibility).
 
-Open **Settings → Monitoring agent** to pause or resume checks, select a project,
-choose **Check now**, or **Check after next run**. The latter waits for a new
+In **Settings → Monitoring agent**, use **Enable monitoring** to turn checks
+on or off. Select a project and choose **Check now** or **Check after next run**.
+The latter waits for a new
 execution to finish, with a 24-hour fallback deadline. You can cancel that follow-up.
 You can also ask Webuse:
 
-```text
+```prompt
 Check the books project now.
+```
+
+```prompt
 Check books after its next run, or in two hours if it has not finished.
+```
+
+```prompt
 Cancel the follow-up for books.
 ```
 
@@ -42,29 +49,38 @@ continues to receive background monitoring updates. Find it in **History**.
 
 Describe a new crawler in the home conversation:
 
-```text
+```prompt
 Create a books crawler for https://books.toscrape.com/ that saves titles and prices to JSONL.
 ```
 
 Webuse creates the project and opens its first conversation with your requirements
-queued for the coding Harness. The new conversation uses Webuse's selected thinking
+queued for the coding agent. The new conversation uses Webuse's selected thinking
 level. A link stays in the home conversation so you can return to the project later.
 The **New project** button remains available for creating a project manually.
 Background monitoring cannot create projects.
 
 ## Global settings in chat
 
-Webuse can read and change global runtime, model, Harness, Prometheus,
+Webuse can read and change global runtime, model, Webuse Agent, Prometheus,
 background-monitor, and telemetry settings when you ask. For example:
 
-```text
+```prompt
 Set crawler concurrency to 3.
-Pause background monitoring.
-Set the monitor's token budget to 16000.
-Limit Harness turns to 20 tool calls.
 ```
 
-Unspecified settings stay unchanged. Model and Harness changes apply to subsequent
+```prompt
+Pause background monitoring.
+```
+
+```prompt
+Set the monitor's token budget to 16000.
+```
+
+```prompt
+Limit coding agent turns to 20 tool calls.
+```
+
+Unspecified settings stay unchanged. Model and agent changes apply to subsequent
 turns. Changing the model or endpoint clears old token-limit overrides unless you
 provide new ones. Changing the endpoint also clears its saved API key; enter keys
 in **Settings**, not chat. Webuse sees only whether a key is configured.
@@ -77,7 +93,7 @@ permissions require the browser UI, and the database path is fixed at startup.
 | Trigger | Default behavior |
 | --- | --- |
 | Execution completion or changed access diagnostics | Combine changes for 20 seconds per project |
-| Workspace sweep | Every 60 seconds, check for failures, empty output, record drops, overdue schedules, inactivity, and Harness errors |
+| Workspace sweep | Every 60 seconds, check for failures, empty output, record drops, overdue schedules, inactivity, and coding agent errors |
 | Follow-up | Check at its deadline, or sooner after a new run completes when requested |
 | Check now | Queue an immediate investigation, including unchanged evidence |
 

@@ -8,6 +8,16 @@ from curl_cffi import requests
 
 from .config import load_webuse_config
 
+ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
+
+
+def completion_options(base_url: str | None, **options: Any) -> dict[str, Any]:
+    """Claude's Chat Completions endpoint rejects custom sampling settings."""
+    if (base_url or "").rstrip("/") == ANTHROPIC_BASE_URL:
+        options.pop("temperature", None)
+        options.pop("top_p", None)
+    return options
+
 
 @dataclass(frozen=True)
 class OpenAISettings:
@@ -116,7 +126,7 @@ async def acompletion_content(
         response = await session.post(
             f"{base_url.rstrip('/')}/chat/completions",
             headers=headers,
-            json=payload,
+            json=completion_options(base_url, **payload),
             allow_redirects=False,
         )
         response.raise_for_status()

@@ -108,7 +108,7 @@ export default function HomeChat(props: { threadId: string; draft?: string; save
     <header class="relative mb-5 flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <h1 class="text-sm font-semibold text-foreground">{t("Overview")} <span class="font-normal text-muted-foreground">{t("· Home(Not In Project)")}</span></h1>
-        <p class="mt-1 max-w-72 truncate text-xs text-muted-foreground">{snapshot().thread?.title || t("All projects, settings, and monitoring")}</p>
+        <Show when={snapshot().thread?.title}>{title => <p class="mt-1 max-w-72 truncate text-xs text-muted-foreground">{title()}</p>}</Show>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" disabled={!!action()} onClick={() => void newConversation()}><FiPlus aria-hidden="true" />{t("New conversation")}</Button>
@@ -119,7 +119,7 @@ export default function HomeChat(props: { threadId: string; draft?: string; save
     <Show when={error() || readError()}><div role="alert" class="mb-3 text-sm text-warning">{error() || readError()}</div></Show>
     <Harness messages={snapshot().messages} value={value()} onValueChange={setValue} onSubmit={() => void send()}
       assistantName="Webuse" inputLabel={t("Message to Webuse")} placeholder={t("Describe a crawler or ask about your projects…")}
-      emptyTitle={t("What would you like to crawl?")} emptyDescription={t("Describe a new crawler, or ask about recent runs, failures, and settings.")}
+      emptyTitle={t("What would you like to crawl?")}
       loading={loading()} disabled={!snapshot().thread} submitting={!!action()} busy={snapshot().running || snapshot().waiting} pending={snapshot().running || snapshot().waiting}
       pendingText={snapshot().waiting ? t("Waiting for another Webuse conversation…") : snapshot().progress?.status || t("Checking project activity…")} streamedText={snapshot().progress?.text}
       streamedThinking={snapshot().progress?.thinking} tools={snapshot().progress?.tools}

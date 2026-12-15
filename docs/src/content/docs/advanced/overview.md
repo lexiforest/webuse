@@ -5,7 +5,7 @@ description: "Architecture and ownership boundaries of the Python runtime and lo
 
 Webuse has two main components: a Python crawler runtime and a Node control
 plane. The runtime fetches pages and produces records. The control plane connects
-Harness, project files, schedules, and the dashboard.
+Webuse Agent, project files, schedules, and the dashboard.
 
 <figure>
   <a href="../../diagrams/architecture-overview.png">
@@ -48,12 +48,12 @@ The Node server serves the UI and APIs and runs the orchestrator in the same
 process. The orchestrator owns fixed cron schedules and the job queue, launching
 a Python subprocess through `webuse crawl` for each execution.
 
-Harness, the editor, and crawler jobs share project files on disk. Manual, scheduled,
+Webuse Agent, the editor, and crawler jobs share project files on disk. Manual, scheduled,
 and sample jobs execute those working files directly; users manage code history
 with Git. SQLite stores project metadata, execution records, and Pi conversation
 entries. Pi owns the coding-agent loop; Webuse supplies project tools and the UI.
 
-See [Harness Internals](../harness-internals/) for development, process management,
+See [Agent Internals](../agent-internals/) for development, process management,
 and the agent integration, and [Monitoring Architecture](../monitoring/) for log
 and metric data flow. Released Python packages bundle the Node server and browser
 assets; [Package Release](../package-release/) explains building and verification.

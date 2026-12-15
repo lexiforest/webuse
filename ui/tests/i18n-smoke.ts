@@ -18,6 +18,9 @@ for (const locale of locales) {
   assert.deepEqual(Object.keys(dictionaries[locale]).sort(), Object.keys(dictionaries.en).sort());
   for (const key of Object.keys(dictionaries.en) as (keyof typeof dictionaries.en)[]) {
     assert.ok(dictionaries[locale][key].trim(), `${locale}: ${key}`);
+    if (locale.startsWith("zh-") && /\btokens?\b/i.test(key)) {
+      assert.match(dictionaries[locale][key], /\btoken\b/i, `${locale}: ${key}`);
+    }
     assert.deepEqual(placeholders(dictionaries[locale][key]), placeholders(dictionaries.en[key]), `${locale}: ${key}`);
   }
   // Interpolated user content is literal, including strings that resemble templates.

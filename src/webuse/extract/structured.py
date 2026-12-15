@@ -13,7 +13,12 @@ from referencing import Registry
 from referencing.exceptions import NoSuchResource
 
 from ..exceptions import ExtractionError
-from ..llm import acompletion_content, create_openai_client, openai_defaults
+from ..llm import (
+    acompletion_content,
+    completion_options,
+    create_openai_client,
+    openai_defaults,
+)
 
 
 def _local_only(uri):
@@ -114,8 +119,11 @@ def extract_structured(
         response = client.chat.completions.create(
             model=model or defaults.model or "gpt-4.1-mini",
             messages=messages,
-            temperature=temperature,
-            **kwargs,
+            **completion_options(
+                (base_url or defaults.base_url) if owned else None,
+                temperature=temperature,
+                **kwargs,
+            ),
         )
         return output.parse(response.choices[0].message.content or "")
     finally:

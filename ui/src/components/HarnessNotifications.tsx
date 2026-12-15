@@ -21,7 +21,7 @@ export function HarnessNotificationsProvider(props: ParentProps) {
     catch { refreshPermission(); }
   };
   const dismiss = (id: number) => setNotices(current => current.filter(notice => notice.id !== id));
-  const title = (completion: Completion) => completion.outcome === "failed" ? t("Harness needs attention") : t("Harness finished");
+  const title = (completion: Completion) => completion.outcome === "failed" ? t("Agent needs attention") : t("Agent finished");
 
   onMount(() => {
     refreshPermission();
@@ -115,8 +115,7 @@ export function HarnessNotificationSettings() {
   return (
     <section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
       <div>
-        <h2 class="font-medium text-foreground">{t("Harness notifications")}</h2>
-        <p class="mt-1 text-sm text-muted-foreground">{t("Notify when a background turn finishes. Keep a Webuse tab open to receive notifications.")}</p>
+        <h2 class="font-medium text-foreground">{t("Agent notifications")}</h2>
         <p class="mt-1 text-xs text-muted-foreground">{permission() === "denied" ? t("Notifications are blocked. Allow them in your browser's site settings.") : permission() === "unsupported" ? t("Browser notifications are unavailable here. Completion notices still appear inside Webuse.") : permission() === "granted" ? t("Browser notifications are enabled.") : t("Enable browser notifications to be notified outside Webuse.")}</p>
       </div>
       <Button variant="secondary" type="button" disabled={permission() !== "default"} onClick={() => void enable()}>{t("Enable notifications")}</Button>

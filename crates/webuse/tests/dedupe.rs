@@ -151,10 +151,10 @@ async fn default_state_is_durable_but_new_runs_are_fresh() -> Result<()> {
             1
         );
     }
-    let rows = records(&directory.path().join("state/request.sqlite"))?;
+    let rows = records(&directory.path().join(".webuse/state/request.sqlite"))?;
     assert_eq!(rows.len(), 2);
     assert!(rows.iter().all(|(_, status)| status == "succeeded"));
-    let db = Connection::open(directory.path().join("state/request.sqlite"))?;
+    let db = Connection::open(directory.path().join(".webuse/state/request.sqlite"))?;
     assert_eq!(
         db.query_row("SELECT DISTINCT namespace FROM rust_requests", [], |r| {
             r.get::<_, String>(0)
@@ -165,7 +165,7 @@ async fn default_state_is_durable_but_new_runs_are_fresh() -> Result<()> {
     {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(
-            std::fs::metadata(directory.path().join("state/request.sqlite"))?
+            std::fs::metadata(directory.path().join(".webuse/state/request.sqlite"))?
                 .permissions()
                 .mode()
                 & 0o777,
@@ -182,7 +182,7 @@ async fn default_state_is_durable_but_new_runs_are_fresh() -> Result<()> {
         false,
     )
     .await?;
-    assert!(!disabled.path().join("state").exists());
+    assert!(!disabled.path().join(".webuse/state").exists());
     Ok(())
 }
 
@@ -200,7 +200,7 @@ async fn failed_requests_do_not_consume_a_persistent_window() -> Result<()> {
         let result = run(&crawler, false).await?;
         assert_eq!(result.stats.queued, 1);
         assert_eq!(
-            records(&directory.path().join("state/request.sqlite"))?[0].1,
+            records(&directory.path().join(".webuse/state/request.sqlite"))?[0].1,
             "failed"
         );
     }
@@ -224,7 +224,7 @@ async fn resume_retains_followups_metadata_defaults_and_output_identity() -> Res
     .await?;
     assert_eq!(first.stats.fetched, 1);
     assert!(first.checkpoint_pending);
-    let rows = records(&directory.path().join("state/request.sqlite"))?;
+    let rows = records(&directory.path().join(".webuse/state/request.sqlite"))?;
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[1].1, "enqueued");
     assert_eq!(rows[1].0["depth"], 1);
@@ -335,7 +335,7 @@ async fn cancellation_preserves_in_flight_and_queued_requests() -> Result<()> {
     tokio::time::timeout(Duration::from_secs(5), blocking.started.notified()).await?;
     cancel.cancel();
     assert_eq!(task.await??.close_reason.as_deref(), Some("cancelled"));
-    let statuses: Vec<_> = records(&directory.path().join("state/request.sqlite"))?
+    let statuses: Vec<_> = records(&directory.path().join(".webuse/state/request.sqlite"))?
         .into_iter()
         .map(|(_, status)| status)
         .collect();
@@ -412,14 +412,14 @@ async fn item_dedupe_commits_only_after_downstream_success() -> Result<()> {
             .to_string()
             .contains("writer failed")
     );
-    let db = Connection::open(directory.path().join("state/item.sqlite"))?;
+    let db = Connection::open(directory.path().join(".webuse/state/item.sqlite"))?;
     assert_eq!(
         db.query_row("SELECT count(*) FROM rust_items", [], |r| r
             .get::<_, usize>(0))?,
         0
     );
     assert_eq!(
-        records(&directory.path().join("state/request.sqlite"))?[0].1,
+        records(&directory.path().join(".webuse/state/request.sqlite"))?[0].1,
         "failed"
     );
     let mut config = config;
@@ -441,7 +441,7 @@ async fn item_and_request_run_windows_match_and_resume_reuses_them() -> Result<(
     let first = run(&crawler, false).await?;
     assert_eq!(first.items.len(), 1);
     assert!(run(&crawler, true).await?.items.is_empty());
-    let db = Connection::open(directory.path().join("state/item.sqlite"))?;
+    let db = Connection::open(directory.path().join(".webuse/state/item.sqlite"))?;
     assert_eq!(
         db.query_row("SELECT window FROM rust_items", [], |r| r
             .get::<_, String>(0))?,

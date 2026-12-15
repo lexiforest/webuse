@@ -7,7 +7,7 @@
     "count": ["0", "1", "2_5", "6_20", "gt_20"],
     "error": ["none", "timeout", "permission_denied", "unsupported_platform", "missing_dependency", "other"],
     "tool": ["read", "write", "edit", "bash", "grep", "find", "ls", "workspace_info", "fetch_page", "browser_fetch", "run_python", "run_crawl", "inspect_execution", "codemode", "project_status", "list_executions", "other"],
-    "feature": ["harness", "home", "files", "visual", "dashboard", "create", "gen", "fetch", "crawl", "websocket", "serve"],
+    "feature": ["harness", "home", "files", "visual", "dashboard", "create", "gen", "fetch", "crawl", "websocket", "serve", "mcp"],
     "kind": ["sample", "manual", "scheduled"],
     "records": ["none", "some", "unknown"]
   },

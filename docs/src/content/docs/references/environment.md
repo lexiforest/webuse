@@ -56,7 +56,7 @@ can consume them; they do not create a Cloud deployment API.
 | --- | --- |
 | `WEBUSE_PROJECT_ID`, `WEBUSE_EXECUTION_ID` | Current project and execution identity. |
 | `WEBUSE_DATA_DIR` | Execution output directory for file listing and downloads. |
-| `WEBUSE_SAMPLE` | `true` for a Harness sample, otherwise `false`. |
+| `WEBUSE_SAMPLE` | `true` for a sample run by the agent, otherwise `false`. |
 | `WEBUSE_MAX_REQUESTS` | Sample request limit as text; empty for ordinary runs. Custom commands must enforce it themselves. |
 | `WEBUSE_PREVIEW_URL`, `WEBUSE_PREVIEW_TOKEN` | Bounded preview endpoint and bearer token. Do not log the token. |
 | `WEBUSE_CHECKPOINT_PATH`, `WEBUSE_DIAGNOSTICS_PATH` | Execution checkpoint and response-diagnostics locations. |
@@ -64,4 +64,4 @@ can consume them; they do not create a Cloud deployment API.
 | `WEBUSE_TELEMETRY_OWNER` | Set to `node` so the control plane owns execution usage events. |
 
 Write complete datasets under `WEBUSE_DATA_DIR`; previews are separate and
-bounded. See [Custom commands](../../user-guide/dashboard/#custom-commands).
+bounded. See [Custom crawl commands](../../advanced/custom-commands).

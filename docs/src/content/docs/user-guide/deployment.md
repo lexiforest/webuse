@@ -77,10 +77,10 @@ CMD ["webuse", "crawl", ".", "--spider", "books", "-o", "/data/books.jsonl"]
 
 The repository's `ops/Dockerfile` builds the Debian Trixie control-plane image.
 It includes Bash, Git, ripgrep (`rg`), and fd (`fd`, also available as `fdfind`)
-for Harness tools, along with the browser runtime dependencies. Pi can use these
+for Webuse Agent tools, along with the browser runtime dependencies. Pi can use these
 installed commands without downloading them on first use.
 
-The image includes version-matched Markdown docs for Harness. Both the image and
+The image includes version-matched Markdown docs for Webuse Agent. Both the image and
 `ops/compose.yaml` set these persistent paths:
 
 ```yaml
@@ -169,9 +169,9 @@ The launcher opens a browser and stores data in `~/.webuse`. Use
 `--no-open`, `--data-dir`, and `--port` to change these defaults.
 New projects live in `~/webuse-projects/`; override this with
 `WEBUSE_WORKSPACE_DIR`. Jobs run directly from working files, with outputs in
-`data/<execution-id>/` and logs in `logs/<execution-id>/`. Use Git for code history
+`data/<execution-id>/` and logs in `.webuse/logs/<execution-id>/`. Use Git for code history
 and back up SQLite separately.
-See [Harness Internals](../../advanced/harness-internals/#source-development)
+See [Agent Internals](../../advanced/agent-internals/#source-development)
 for the source development workflow.
 
 The UI defaults to port 2951 for development, preview, and production. Docker

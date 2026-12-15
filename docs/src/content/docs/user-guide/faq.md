@@ -23,8 +23,8 @@ See [Scrapy vs Webuse](../vs-scrapy/) for details. Shortly put:
 * webuse is built from the ground up around `curl_cffi` and Pydantic.
 * webuse supports Python spiders and YAML spider configs.
 
-The local orchestrator can run existing Scrapy projects through a
-[custom command](../dashboard/#custom-commands). Framework conversion is optional.
+[Convert your Scrapy project](../convert-scrapy) to use the Webuse framework.
+To keep running the original spider, see [Custom crawl commands](../../advanced/custom-commands#scrapy-spider).
 
 ## Can I use BeautifulSoup or another parser?
 
@@ -65,7 +65,7 @@ The main reason is impersonation. Many targets care about TLS and HTTP
 fingerprints, not just headers. `curl_cffi` exposes those features while
 still giving webuse sync and async HTTP surfaces.
 
-Harness also provides [`browser_fetch`](../../references/harness/#tools), using
+Webuse Agent also provides [`browser_fetch`](../../references/agent/#tools), using
 [brimp](https://github.com/lexiforest/brimp) with WebKit to inspect JavaScript-rendered
 pages. Crawlers continue to use their configured HTTP or browser code.
 
@@ -82,7 +82,7 @@ the managed offering's portability goals and service information.
 
 Yes. Webuse discovers local services such as Ollama and LM Studio, or you can
 configure an endpoint explicitly. Check [Model compatibility](../settings/#model-compatibility):
-Harness and Python model calls require different API protocols.
+Webuse Agent and Python model calls require different API protocols.
 
 ## Will the LLM monitor my crawlers?
 
@@ -90,8 +90,8 @@ Yes. The [monitoring agent](../monitoring-agent/) investigates execution evidenc
 advice while the local server is running. Background checks use read-only tools;
 they do not edit code, run crawlers, or change schedules.
 
-Webuse can change global settings when you ask. Use the project's
-Harness to fix code or operate a crawler. Fixed cron schedules are available;
+Webuse can change global settings when you ask. Open the project's
+**Agent** tab to fix code or operate a crawler. Fixed cron schedules are available;
 LLM-controlled scheduling of future executions remains planned.
 
 ## What is an agentic crawler?

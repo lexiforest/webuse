@@ -43,6 +43,10 @@ try {
   assert.equal(readFileSync(join(second, "diagnostics.json"), "utf8"), '{"original":true}');
   assert.equal(includedPath(".webuse/executions/1/checkpoint.json"), false);
   assert.equal(includedPath(".webuse/executions"), false);
+  assert.equal(includedPath(".webuse/state"), false);
+  assert.equal(includedPath("spiders/.webuse/state/request.sqlite"), false);
+  assert.equal(includedPath("state/helpers.py"), true);
+  assert.equal(includedPath(".webuse/state/request.sqlite"), false);
   assert.equal(includedPath(".webuse/notes.md"), true);
 
   mkdirSync(join(legacy, "1"), { recursive: true });

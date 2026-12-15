@@ -6,10 +6,12 @@ description: "Render a local page with WebKit and extract the records added by J
 The fixture inserts two quotes after page load. A plain HTTP response contains
 the script, but no `.quote` elements to select.
 
+[Compare HTTP and rendered HTML with Webuse Agent](../#render-javascript).
+
 ## Run the project
 
 Start the [fixture site](../#start-the-fixture-site) and check the
-[browser requirements](../../references/harness/#tools). From the checkout root:
+[browser requirements](../../references/agent/#tools). From the checkout root:
 
 ```bash
 cd examples/cookbook/javascript

@@ -8,12 +8,21 @@ import { addModelSearch, modelTransport } from "./model-search";
 export async function createAssistantModel() {
   const { settings, limits } = await resolvedModel();
   if (!settings.model || !settings.baseUrl) throw new Error("No model found. Start a supported local model server or configure a model in Settings.");
-  if (!settings.apiKey && settings.baseUrl === "https://api.openai.com/v1") throw new Error("Configure an LLM API key in Settings first.");
+  const transport = modelTransport(settings.model, settings.baseUrl);
+  const anthropic = transport.api === "anthropic-messages";
+  if (!settings.apiKey && (anthropic || settings.baseUrl === "https://api.openai.com/v1")) throw new Error("Configure an LLM API key in Settings first.");
   const budgets = contextBudgets(limits);
   const modelRuntime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsPath: null, refreshOnCreate: false, allowModelNetwork: false });
   modelRuntime.registerProvider("webuse", {
-    ...modelTransport(settings.model, settings.baseUrl),
-    models: [{ id: settings.model, name: settings.model, reasoning: true, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: budgets.contextWindow, maxTokens: budgets.maxTokens, compat: { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens" } }],
+    ...transport,
+    models: [{
+      id: settings.model, name: settings.model, reasoning: true, input: ["text"],
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      contextWindow: budgets.contextWindow, maxTokens: budgets.maxTokens,
+      ...(anthropic
+        ? { compat: { forceAdaptiveThinking: true, supportsTemperature: false }, thinkingLevelMap: { off: null } }
+        : { compat: { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens" as const } }),
+    }],
   });
   // Credentials are literal runtime values, never Pi config commands.
   await modelRuntime.setRuntimeApiKey("webuse", settings.apiKey || "webuse-local");

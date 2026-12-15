@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from .state_paths import REQUEST_DB, migrate_state_file
+
 run_id: ContextVar[str | None] = ContextVar("webuse_run_id", default=None)
 
 
@@ -42,8 +44,13 @@ class DedupeConfig(BaseModel):
 
 
 class RequestDedupeConfig(DedupeConfig):
-    path: str = "state/request.sqlite"
+    path: str = REQUEST_DB.as_posix()
     namespace: str = "default"
+
+    def resolve_path(self, base_dir: Path = Path(".")) -> Path:
+        if "path" not in self.model_fields_set:
+            return migrate_state_file(base_dir / REQUEST_DB)
+        return base_dir / Path(self.path).expanduser()
 
 
 class Window:

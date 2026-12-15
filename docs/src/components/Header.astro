@@ -11,7 +11,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   <nav class="section-tabs print:hidden" aria-label="Documentation sections">
     {sections.map((section) => (
       <a
-        href={`${base}/${section.slug ? `${section.slug}/` : ""}`}
+        href={section.slug ? `${base}/${section.slug}` : base || "/"}
         aria-current={section === activeSection ? "true" : undefined}
       >
         {section.label}

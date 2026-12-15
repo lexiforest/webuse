@@ -44,23 +44,23 @@ queue and history; **Run** remains the action that starts an execution.
 - `/api/executions` lists `{ executions }`; creation and lookup by `id` return
   `{ execution }`. Delete by `id` cancels a queued or running execution.
 - Logs, data, and their UI links filter with `execution_id`.
-- Harness inspects stored results with `inspect_execution({ executionId })`.
+- The agent inspects stored results with `inspect_execution({ executionId })`.
 - Custom crawler commands receive `WEBUSE_EXECUTION_ID`.
 
 Each project stores checkpoints and diagnostics in `.webuse/executions/<id>/`,
-output in `data/<id>/`, and logs in `logs/<id>/`. SQLite stores execution metadata
+output in `data/<id>/`, and logs in `.webuse/logs/<id>/`. SQLite stores execution metadata
 and bounded samples; execution statistics stay in Prometheus. Existing global
 execution state migrates into each project at server startup.
 
 ### Project conversations
 
 The New page creates a project on the first message and opens `/projects/<id>`
-in Harness. The project ID is the conversation's public identifier. The expandable
+in Webuse Agent. The project ID is the conversation's public identifier. The expandable
 Projects navigation lists projects by recent activity; All projects opens the
 management table. Files, Visual, and Settings remain tabs within the same project.
 
 `POST /api/projects` accepts `{ prompt }` to create a crawler workspace and save
-the initial user message before navigation. The Harness history endpoint returns
+the initial user message before navigation. The agent history endpoint returns
 `pendingMessageId` until that message is started. A request with that ID consumes
 the saved prompt once, so reloading before the first turn does not lose it or
 append it twice. Later messages continue the project's existing Pi session.
@@ -114,7 +114,7 @@ WEBUSE_WORKSPACE_DIR=/data/projects \
 npm run dev
 ```
 
-The same interpreter discovers framework resources for Harness. `workspace_info`
+The same interpreter discovers framework resources for Webuse Agent. `workspace_info`
 includes `framework.version`, `framework.source`, and `framework.docs` (root and
 page index). Editable installs use live Markdown in `docs/src/content/docs`;
 installed wheels use their bundled `webuse/_docs`. The skill reads relevant docs
@@ -148,21 +148,21 @@ startup.
 
 The model indicator appears throughout the dashboard. It shows the selected model
 or a disconnected state; click it to open model Settings. With no explicit model
-settings, Harness discovers LM Studio, then Ollama, using the framework's Python
+settings, Webuse Agent discovers LM Studio, then Ollama, using the framework's Python
 helpers. Settings lists discovered models and lets you select one or configure an
 OpenAI-compatible endpoint. All global settings live in `~/.webuse/config.yaml`;
-Settings edits this file directly. Python and Harness read the same model fields,
+Settings edits this file directly. Python and Webuse Agent read the same model fields,
 with environment variables taking precedence. Local model discovery is the last
 fallback. `WEBUSE_CONFIG_PATH` overrides the global file location.
 
-Global config includes runtime, model, Harness, Prometheus, monitoring agent,
+Global config includes runtime, model, Webuse Agent, Prometheus, monitoring agent,
 memory, and telemetry preferences. Availability checks use `/models`. The selected
 model must also support streaming tool calls.
 Set `WEBUSE_LOCAL_MODEL_HOST` to change the discovery host (default `127.0.0.1`).
 
 ## Pi assistant
 
-Harness embeds `@earendil-works/pi-coding-agent`, with no separate Pi process or
+Webuse Agent embeds `@earendil-works/pi-coding-agent`, with no separate Pi process or
 account. The configured OpenAI-compatible endpoint must support streaming and
 tool calls. Pi manages the tool loop, context compaction, retries, and cancellation.
 Session entries and tool history are stored in the UI's SQLite database; ambient
@@ -185,7 +185,7 @@ web search when their configured endpoint supports it.
 ### Working files and Git
 
 The Files view displays the workspace path for opening it in an external editor.
-Harness edits persist immediately. Save files writes editor buffers to disk; Save
+The agent’s edits persist immediately. Save files writes editor buffers to disk; Save
 project also saves project settings in `webuse.yaml`. SQLite's project registry
 contains `id`, `project_name`, `workspace_path`, and editor/panel preferences. Cron
 and crawl command are read from YAML, including external edits. Project Settings
@@ -203,24 +203,30 @@ import is currently unavailable; previously imported workspaces remain editable
 and executable. You can still use Git directly for code history.
 
 The editor polls for disk changes, reloads clean buffers, and preserves dirty
-buffers with a conflict notice. Saves and Harness submissions carry a content
+buffers with a conflict notice. Saves and agent submissions carry a content
 revision; stale submissions return HTTP 409. Reload files discards editor buffers
-after confirmation. API writes are blocked during a Harness turn.
+after confirmation. API writes are blocked during an agent turn.
 
 Storage layout beneath `WEBUSE_WORKSPACE_DIR`:
 
 ```text
 <project-name>/                # editable project files; executions execute here
   data/<execution-id>/         # original output files
-  logs/<execution-id>/         # rotated text logs
+  .webuse/logs/<execution-id>/ # rotated text logs
+  .webuse/state/               # crawl databases and CLI checkpoints
   .webuse/executions/<id>/     # checkpoints and diagnostics
 ```
 
 Bundled skills live in `skills/` beside the SQLite database.
 
+The file explorer shows the project's `.webuse/` directory, including empty folders.
+Files in `.webuse/state/`, `.webuse/executions/`, `.webuse/logs/` and custom `logs/`
+folders, along with `.webuse/selectors.json`, are read-only. Text previews load on
+demand. Binary files show their size. Runtime files stay outside editor limits and
+save conflict checks. Other files such as `.webuse/notes.md` remain editable.
+
 The editor scans up to 100 MB and 10,000 files and excludes `.git`, `.venv`,
-`venv`, `node_modules`, Python/tool caches, `.DS_Store`, `data/`, `logs/`,
-`.webuse/executions/`, and `.webuse/selectors.json`. `.env` and `.env.*` files
+`venv`, `node_modules`, Python/tool caches, `.DS_Store`, and `data/`. `.env` and `.env.*` files
 are editable; do not copy their values into chat. These exclusions apply to
 editor access, not execution. Large and binary files are preserved by editor saves;
 symlinks and special files are not supported in the editor. Supply credentials
@@ -238,7 +244,7 @@ and allows 15 seconds for shutdown. Forced manager termination (SIGKILL) cannot
 run cleanup hooks.
 
 The UI streams text/tool activity and offers Stop. Turns have no tool-count or
-elapsed-time limit by default. Settings → Harness optionally sets maximum tool
+elapsed-time limit by default. Settings → Agent optionally sets maximum tool
 calls and a turn time limit in seconds; blank or 0 means unlimited. These settings
 are stored in `~/.webuse/config.yaml` as `harness.max_tool_calls` and `harness.turn_timeout_seconds`
 and apply to the next turn. With either limit enabled, tools execute sequentially
@@ -250,7 +256,7 @@ each limited to 60 seconds including queue time. The default Webuse command
 also enforces a 10-request maximum; custom commands must honor the supplied
 request budget themselves. The browser editor previews at most 100 text
 files, 256 KB per file and 2 MB total; native tools can access larger files on disk.
-The editor is read-only during a Harness turn. Shell and Python execute with the UI
+The editor is read-only during an agent turn. Shell and Python execute with the UI
 user's access and are not sandboxed. Cloud isolation,
 resource accounting, and managed crawling services remain separate work.
 
@@ -274,7 +280,7 @@ bundle has no platform-specific SQLite addon.
 
 ## Local and cloud roadmap
 
-- Accept existing Scrapy projects, external-agent code, and built-in Harness output;
+- Accept existing Scrapy projects, external-agent code, and built-in agent output;
   custom commands support Scrapy and arbitrary scripts with the output contract below.
 - Offer Run locally and Deploy to cloud using one project/deployment contract.
 - Have the LLM monitor crawlers and provide evidence-based advice.
@@ -291,7 +297,7 @@ environments and described through preloaded skills.
 
 The current scheduler uses fixed cron expressions. Agentic scheduling remains to
 be implemented: the model determines execution timing and the orchestrator enacts
-it within configured limits, independently of an open Harness session. Local mode
+it within configured limits, independently of an open agent session. Local mode
 uses configured model access; the cloud LLM service provides managed access.
 Scheduling policy, decision cadence, and model-failure behavior remain open.
 
@@ -333,7 +339,7 @@ crawl_command: scrapy crawl books -o "$WEBUSE_DATA_DIR/books.jsonl"
 The command runs from the persistent project directory through `/bin/sh` (or
 `cmd.exe` on Windows; use `%WEBUSE_DATA_DIR%\books.jsonl` there). Dependencies must already
 be installed. The configured Python's directory is added to PATH.
-Manual, scheduled, and Harness sample executions all use this setting.
+Manual, scheduled, and agent sample executions all use this setting.
 
 - `WEBUSE_DATA_DIR`: absolute per-execution output directory. Files written here
   are available for streaming download.

@@ -1,6 +1,6 @@
 # Webuse
 
-`webuse` is a python crawler framework and a harness for writing crawlers on top of it.
+`webuse` is a Python crawler framework with a built-in coding agent, Webuse Agent.
 
 For hosted version with integrated proxies, captcha solver and browser rendering, visit
 [impersonate.pro/webuse](https://impersonate.pro/webuse).
@@ -17,9 +17,8 @@ to the target site.
 If you're writing a lot of crawlers, soon your code will evolve into a home-made
 framework across different projects for these common tasks.
 
-`webuse` is here to be the framework you has been or will be building, along with
-a harness on how to write crawlers on top of the framework, and finally
-the process manager and metrics dashboard.
+Webuse provides that framework, a coding agent to help you write crawlers,
+a process manager, and a metrics dashboard.
 
 Moreover, you can also convert your existing scripts to webuse, and let webuse manage
 manage the process for you.
@@ -29,7 +28,7 @@ manage the process for you.
 > `webuse` is intended for programmers, not non-technical users. At least you should
 > know what the http protocol is.
 >
-> Even the harness part requires that you understand the generated code. Unlike other
+> When you use the agent, you still need to understand the generated code. Unlike other
 > AI projects, we don't promise magic. Code is still code, not plain English.
 
 
@@ -42,7 +41,7 @@ pip install webuse
 ```
 
 Windows installs support HTTP crawling and the local UI without Brimp/WebKit.
-Rendered-page inspection requires a [supported browser platform](docs/src/content/docs/references/harness.md#tools).
+Rendered-page inspection requires a [supported browser platform](docs/src/content/docs/references/agent.md#tools).
 
 ## Quick start
 

@@ -42,8 +42,12 @@ Paths resolve against the project root. Defaults need no configuration:
 
 | File | Table | Columns | Identity |
 | --- | --- | --- | --- |
-| `state/request.sqlite` | `requests` | `namespace`, `hash`, `request`, `window`, `status`, `fetched_at` | `(namespace, hash, window)` |
-| `state/item.sqlite` | `items` | `kind`, `id`, `window`, `fetched_at` | `(kind, id, window)` |
+| `.webuse/state/request.sqlite` | `requests` | `namespace`, `hash`, `request`, `window`, `status`, `fetched_at` | `(namespace, hash, window)` |
+| `.webuse/state/item.sqlite` | `items` | `kind`, `id`, `window`, `fetched_at` | `(kind, id, window)` |
+
+Webuse moves each default database and CLI checkpoint from `state/` to
+`.webuse/state/` on first use. Stop older crawls before upgrading. Existing
+files at the new location take precedence. Explicit paths stay unchanged.
 
 The request namespace defaults to the registered spider name. Direct Python
 spiders use their name or class name; standalone `crawl()` / `acrawl()` use
@@ -53,13 +57,13 @@ spiders use their name or class name; standalone `crawl()` / `acrawl()` use
 dedupe:
   within: day
   namespace: catalog
-  path: state/catalog.sqlite
+  path: .webuse/state/catalog.sqlite
   timezone: Asia/Taipei
 
 pipelines:
   - type: dedupe
     within: day
-    path: state/catalog-items.sqlite
+    path: .webuse/state/catalog-items.sqlite
     timezone: Asia/Taipei
 ```
 
@@ -106,7 +110,7 @@ options, binary bodies, depth, and metadata. It keeps the run's dedupe identity,
 skips completed requests, and does not re-add seeds. Failed requests are terminal
 for resume; a normal crawl can retry them. A missing checkpoint is an error.
 
-CLI progress is stored in `state/crawl-<selection>.json` for each selected set of
+CLI progress is stored in `.webuse/state/crawl-<selection>.json` for each selected set of
 spiders. This lets an interrupted multi-spider command skip completed spiders and
 start those it had not reached. The orchestrator keeps this progress with its
 execution records instead.
@@ -116,7 +120,7 @@ Unprocessed work at `max_requests` remains resumable.
 Keep the same spider configuration, request defaults, hasher, and state location.
 Changing the dedupe window or timezone is rejected on resume.
 
-Harness `control_execution` supports `pause` and `resume` for full executions
+The agent's `control_execution` tool supports `pause` and `resume` for full executions
 using the default Webuse command and SQLite state. Pause terminates the process
 and retains its checkpoint. Resume restarts the same execution, appends output,
 skips completed spiders, and continues to later spiders. Paused executions survive

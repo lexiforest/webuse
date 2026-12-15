@@ -44,8 +44,7 @@ export default function ConvertProject() {
 
   return <div class="mx-auto w-full max-w-2xl px-3 py-10">
     <A href="/projects/create" class="text-sm text-muted-foreground hover:text-foreground">{t("← New project")}</A>
-    <h1 class="mb-2 mt-4 text-2xl font-semibold tracking-tight">{t("Convert a Scrapy project")}</h1>
-    <p class="mb-6 text-sm text-muted-foreground">{t("Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project. A full crawl is not required.")}</p>
+    <h1 class="mb-6 mt-4 text-2xl font-semibold tracking-tight">{t("Convert a Scrapy project")}</h1>
     <form class="grid gap-5" onSubmit={event => { event.preventDefault(); void submit("preview"); }}>
       <TextField value={source()} disabled={busy()} onChange={value => { setSource(value); setPreview(undefined); }}>
         <TextFieldLabel>{t("Scrapy project directory")}</TextFieldLabel>
@@ -83,7 +82,7 @@ export default function ConvertProject() {
         <Show when={value().excluded.length}><details class="text-sm"><summary class="cursor-pointer">{t("Excluded folders and files (")}{value().excluded.length})</summary><ul class="mt-2 max-h-32 overflow-auto font-mono text-xs"><For each={value().excluded}>{file => <li>{file}</li>}</For></ul></details></Show>
         <p class="text-xs text-muted-foreground">{t("Git history, installed environments, caches, Webuse/Scrapy runtime folders, and .env secrets are excluded. Configure required credentials separately.")}</p>
         <details class="text-sm"><summary class="cursor-pointer">{t("Conversion request")}</summary><p class="mt-2 whitespace-pre-wrap text-xs text-foreground">{behavior() ? conversionPrompt(behavior()!) : t("Choose how behavior should be handled.")}</p></details>
-        <p class="text-xs text-muted-foreground">{t("Starts a Harness conversation with your configured model. Review its code changes and validation results there.")}</p>
+        <p class="text-xs text-muted-foreground">{t("Starts a conversation with the agent using your configured model. Review its code changes and validation results there.")}</p>
         <div class="flex justify-end"><Button type="button" disabled={busy() || !behavior()} onClick={() => void submit("convert")}>{busy() ? t("Preparing project…") : t("Convert with agent")}</Button></div>
       </section>}</Show>
     </form>

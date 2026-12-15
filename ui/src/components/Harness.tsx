@@ -49,7 +49,6 @@ type HarnessProps = {
   disabled?: boolean;
   placeholder: string;
   emptyTitle: string;
-  emptyDescription: string;
   userName?: string;
   assistantName?: string;
   inputLabel?: string;
@@ -209,7 +208,6 @@ export default function Harness(props: HarnessProps) {
             fallback={
               <div class="llm-empty">
                 <h2>{props.emptyTitle}</h2>
-                <p>{props.emptyDescription}</p>
                 <Show when={props.starter}>{starter => <Button class="mt-4" type="button" variant="secondary" disabled={props.disabled || props.loading} onClick={() => { props.onValueChange(starter().prompt); composer.focus(); }}> {starter().label}</Button>}</Show>
               </div>
             }
@@ -301,7 +299,7 @@ export default function Harness(props: HarnessProps) {
           aria-activedescendant={pickerOpen() ? `${pickerId}-${selectedIndex()}` : undefined}
           onKeyDown={handleComposerKeyDown}
           placeholder={props.placeholder}
-          aria-label={props.inputLabel || t("Message to Harness")}
+          aria-label={props.inputLabel || t("Message to the agent")}
           disabled={props.disabled || props.loading}
         />
         <div class="llm-composer-toolbar">

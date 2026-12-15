@@ -7,7 +7,12 @@ import json
 from typing import TYPE_CHECKING
 
 from ..exceptions import LlmSelectionError
-from ..llm import acompletion_content, create_openai_client, openai_defaults
+from ..llm import (
+    acompletion_content,
+    completion_options,
+    create_openai_client,
+    openai_defaults,
+)
 
 if TYPE_CHECKING:
     from .parser import Element
@@ -85,7 +90,12 @@ class LlmSelector:
             response = client.chat.completions.create(
                 model=self.model or defaults.model or "gpt-4.1-mini",
                 messages=_messages(prompt, scope, candidates),
-                temperature=0,
+                **completion_options(
+                    None
+                    if self.client is not None
+                    else self.base_url or defaults.base_url,
+                    temperature=0,
+                ),
             )
             return _matches(response.choices[0].message.content or "", candidates)
         finally:

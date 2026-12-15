@@ -41,7 +41,7 @@ const monitoringOutput = resolve(outputDir, "monitoring-smoke.mjs");
 const mentionsOutput = resolve(outputDir, "file-mentions-smoke.mjs");
 const graphOutput = resolve(outputDir, "project-graph-smoke.mjs");
 const highlightOutput = resolve(outputDir, "highlight-code-smoke.mjs");
-process.env.WEBUSE_CONFIG_PATH = `${prefix}-config.yaml`;
+process.env.WEBUSE_CONFIG_PATH = resolve(`${prefix}-executions`, "config.yaml");
 process.env.WEBUSE_DB_PATH = `${prefix}.sqlite`;
 process.env.WEBUSE_TELEMETRY = "0";
 process.env.WEBUSE_TEST_DIR = `${prefix}-executions`;
@@ -147,7 +147,6 @@ try {
   await testShutdown(shutdownOutput);
 } finally {
   await Promise.all([
-    rm(`${prefix}-config.yaml`, { force: true }),
     rm(`${prefix}.sqlite`, { force: true }),
     rm(`${prefix}.sqlite-shm`, { force: true }),
     rm(`${prefix}.sqlite-wal`, { force: true }),

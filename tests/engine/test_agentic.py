@@ -1533,13 +1533,13 @@ def test_agentic_sqlite_acknowledges_at_queue_boundary(tmp_path, monkeypatch):
         limits=limits(max_turns=1),
     )
     assert first.close_reason == "turn_limit"
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert db.execute("SELECT status FROM requests").fetchone() == ("in_flight",)
     completed = run(
         Model(completion("queue_pop"), completion("queue_pop")), client, dedupe=config
     )
     assert completed.close_reason == "finished"
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert db.execute("SELECT status FROM requests").fetchone() == ("succeeded",)
     skipped = run(Model(), client, dedupe=config)
     assert skipped.stats.fetched == 0
@@ -1564,7 +1564,7 @@ def test_agentic_resume_replays_only_unacknowledged_requests(tmp_path, monkeypat
         limits=limits(max_turns=3),
     )
     assert first.close_reason == "turn_limit"
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         identity = db.execute("SELECT run_id FROM crawl_runs").fetchone()[0]
         assert db.execute("SELECT status FROM requests ORDER BY rowid").fetchall() == [
             ("succeeded",),
@@ -1579,7 +1579,7 @@ def test_agentic_resume_replays_only_unacknowledged_requests(tmp_path, monkeypat
         "https://example.com/company",
         "https://example.com/company",
     ]
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert db.execute("SELECT DISTINCT run_id FROM requests").fetchall() == [
             (identity,)
         ]

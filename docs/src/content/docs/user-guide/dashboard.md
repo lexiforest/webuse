@@ -5,8 +5,8 @@ description: "Run a crawler, inspect its results, and set up a recurring schedul
 
 This tutorial takes you through running a saved crawler, checking its logs and
 records, and scheduling its next executions. Start with a project you have created and
-tested using [Harness](../harness/), [code](../build-with-code/), or an
-[existing crawler](../existing-code/).
+tested using [Webuse Agent](../webuse-agent/), [code](../build-with-code/), or
+[Scrapy conversion](../convert-scrapy).
 
 For an overview across projects, open **Stats**. Choose 24 hours, 7 days, or 30 days
 and optionally filter by project. Sample crawls are excluded unless you enable
@@ -29,39 +29,39 @@ webuse serve
 
 The browser opens at `http://127.0.0.1:2951/` by default.
 
-Expand **Projects** in the sidebar and select **All projects** to find your crawler.
-The individual sidebar entries reopen each project's Harness conversation. If you have just changed
-its code, click **Edit**, review the files, and click **Save files** before
+Click **Projects** in the sidebar to find your crawler.
+The individual sidebar entries reopen each project's agent conversation. If you have just changed
+its code, open **Files**, review the files, and click **Save files** before
 running it. Manual and scheduled executions use the current files on disk.
 
-Projects have no Type setting: YAML and Python files can coexist in the same
-workspace, and the crawl command determines how they run. **Create project**
-creates a named workspace with a Git repository and `.gitignore` rules for
-environment secrets, caches, environments, crawl data, state, and logs. If the
-workspace is inside an existing repository, Webuse uses that repository.
-Creation does not stage or commit files. Built-in Git import is currently hidden;
-previously imported workspaces remain usable.
+Expand `.webuse/` in **Files** to inspect execution checkpoints, diagnostics,
+metrics, logs, crawl state, and saved selectors. Runtime files are read-only.
+Use **Refresh** to reload a text preview. For binary files such as SQLite
+databases, the explorer shows the file size. You can still edit your own
+files, such as `.webuse/notes.md`.
 
-### Convert an existing Scrapy project
+![The Book catalog row shows its daily schedule and the Run, Executions, and Edit actions.](/screenshots/agent/06-run-and-schedule.png)
 
-Choose **Convert a Scrapy project** on **Projects** or **New project**. Enter the
-source folder on the computer running Webuse, name the destination project, and
-choose whether to preserve behavior or allow adaptations. **Review conversion**
-shows the destination and files to copy, including exclusions.
+### Create a dashboard workspace
 
-**Convert with agent** copies the files into a new workspace and opens Harness
-with the conversion request. The original folder stays unchanged. Git history,
-installed environments, caches, and `.env` secrets are excluded. The new workspace
-gets a fresh Git repository unless it belongs to a parent repository; copied
-`.gitignore` rules are retained. Supply credentials
-through runtime configuration. The agent checks all spiders and supporting code
-using the migration skill, with focused validation rather than a required full
-crawl. Review its changes, blockers, and unverified behavior before execution.
+Projects created with Webuse Agent or [converted from Scrapy](../convert-scrapy)
+already have a workspace. For a crawler you built outside the dashboard:
 
-An empty project conversation also offers a conversion starter. To keep using
-Scrapy without conversion, configure a [custom command](#custom-commands).
+1. Click **+** beside **Projects**, enter a project name such as `Book Catalog`,
+   and click **Create project**.
+2. Find the workspace path beside the project tabs. For this example, the
+   default path is `~/webuse-projects/book_catalog`.
+3. Copy your source and dependency manifests there. Merge your spider
+   registrations and settings into the generated `webuse.yaml`. Install the
+   dependencies in the workspace and configure credentials separately.
 
-![Projects page listing saved crawlers and their run actions.](/screenshots/harness/06-run-and-schedule.png)
+Creating the project registers it with the dashboard. Copying a directory
+under `~/webuse-projects` alone does not register it. The dashboard runs the
+workspace copy, so make subsequent edits there.
+
+Webuse initializes Git unless the workspace is inside an existing repository.
+It adds ignore rules for secrets, environments, caches, crawl data, state, and
+logs. It leaves staging and commits to you.
 
 ## 2. Run the Crawler
 
@@ -86,7 +86,7 @@ Follow its **Status**:
 To stop a queued or running job, click **Cancel** on its row. To see only this
 project's execution history, return to **Projects** and click **Executions** beside it.
 
-![Executions page showing completed runs with Monitor, Logs, and Data actions.](/screenshots/harness/09-executions.png)
+![Executions page showing completed runs with Monitor, Logs, and Data actions.](/screenshots/agent/09-executions.png)
 
 ## 3. Check the Logs and Records
 
@@ -94,15 +94,15 @@ Execution views use `/executions/ID/monitor`, `/executions/ID/logs`, and
 `/executions/ID/data`, accessible from **Executions**.
 
 Click **Monitor** on an execution's row to open its monitoring dashboard. The header
-always shows execution status, duration, trigger, and preview sample count. Use **Panels**
+shows the status, trigger, and start time. Use **Panels**
 to enable or disable built-in panels for this project, or **Restore defaults** to
 reset the selection. Panel order is fixed.
 
 The dashboard includes progress, throughput, HTTP health, extraction/pipeline outcomes,
 data quality, and logs. Resources and insights are optional. Crawler LLM usage is
-marked unavailable until that instrumentation exists; Harness usage is separate.
+marked unavailable until that instrumentation exists; agent usage is separate.
 
-![Monitoring view showing a completed crawler's saved execution totals.](/screenshots/harness/11-monitoring.png)
+![Monitor shows 2 completed requests, 40 items processed, no request errors, and 5 seconds elapsed.](/screenshots/agent/11-monitoring.png)
 
 Use the shared time range and refresh controls, or drag a chart's time slider to
 filter charts and logs. Data quality uses the execution's bounded preview (at most
@@ -115,13 +115,17 @@ for Compose setup, available metrics, and instrumentation limits.
 
 Click **Logs** on the execution's row to read its output. For a failed execution, look for an
 error message that explains what went wrong. You can take that message back to
-Harness and ask for help fixing the crawler.
+Webuse Agent and ask for help fixing the crawler.
 
-Execution logs are plain text in `PROJECT/logs/EXECUTION_ID/`, with numbered
+Execution logs are plain text in `PROJECT/.webuse/logs/EXECUTION_ID/`, with numbered
 segments such as `000000000001.log`. Each line has a UTC timestamp and its
 `stdout` or `stderr` stream. The view opens recent output, follows new lines,
 and supports text search and loading older batches without reading entire files
-into memory. Code editing excludes the project's `logs/` directory.
+into memory.
+
+In **Files**, expand `.webuse/logs/<execution-id>/` to open a log segment read-only.
+Use **Refresh** to see new lines on the current page. Saving project files
+leaves logs untouched.
 
 Rotation defaults to **10 MiB per segment and five retained segments per
 execution** (including the active file). Rotation deletes the oldest segments;
@@ -135,14 +139,16 @@ WEBUSE_LOG_MAX_BYTES=20971520 WEBUSE_LOG_MAX_FILES=10 webuse serve
 `WEBUSE_LOG_MAX_BYTES` accepts 65,536–1,073,741,824 bytes;
 `WEBUSE_LOG_MAX_FILES` accepts 1–1,000 files. Changes apply when an execution's
 log writer opens, including after resume. Long output lines are split into
-bounded chunks. Add `/logs/` to your project's `.gitignore`.
+bounded chunks. Add `/.webuse/logs/` to your project's `.gitignore`.
 
-On startup, existing SQLite logs move into these files using the configured
+On startup, Webuse moves numbered log segments for registered executions from
+`logs/<execution-id>/` to `.webuse/logs/<execution-id>/`. Custom log paths stay in
+place. Existing SQLite logs move into these files using the configured
 rotation and retention limits. After the retained files are verified, the old
 log table and its indexes are removed. Failed migrations keep the database
-logs and can be retried. Harness conversations and Pi session state remain in SQLite.
+logs and can be retried. Agent conversations and Pi session state remain in SQLite.
 
-![Logs view showing output from the selected crawler execution.](/screenshots/harness/10-logs.png)
+![Logs view showing output from the selected crawler execution.](/screenshots/agent/10-logs.png)
 
 Click **Data** on the execution's row to inspect the bounded **Preview** and original
 output **Files**. Click a filename to download it. Files and previews remain available
@@ -151,34 +157,20 @@ records against the source website: are the expected fields
 present, and do their values look correct? A successful execution can still extract
 incomplete or incorrect data.
 
-![Data view showing a completed quotes crawl and an extracted record.](/screenshots/harness/04-test-and-refine.png)
+![Data shows the books.jsonl download and a preview of book titles, prices, availability, and links.](/screenshots/agent/04-test-and-refine.png)
 
 If you need to change the crawler, return to **Projects**, click **Edit**, and
-make the change in Harness or the file editor. Save editor changes, test a sample,
+make the change in Webuse Agent or the file editor. Save editor changes, test a sample,
 and run it again. Edits can affect queued or running jobs; use Git for code history.
 
-Samples requested in Harness also appear in the dashboard and use the same working files.
+Samples requested in Webuse Agent also appear in the dashboard and use the same working files.
 
-### Custom commands
-
-Set `crawl_command` in the project's `webuse.yaml` to run existing Scrapy projects
-or other code. Omit it or leave it empty for the default Webuse runner. For example,
-on POSIX:
-
-```yaml
-crawl_command: scrapy crawl books -o "$WEBUSE_DATA_DIR/books.jsonl"
-```
-
-Commands run from the project workspace. Write output files under `WEBUSE_DATA_DIR`
-(`PROJECT/data/<execution_id>/`) for listing and streaming download in **Data**.
-Files are never read into SQLite. Webuse crawls separately send a bounded preview
-(up to 100 items / 1 MiB); a missing preview does not mean empty output. Execution
-metrics stay in Prometheus. Dependencies must already be installed. Harness samples pass
-`WEBUSE_MAX_REQUESTS`, which custom code must enforce, and have a 60-second deadline.
+To run a script with its own entry point, see
+[Custom crawl commands](../../advanced/custom-commands).
 
 ## 4. Set a Schedule
 
-Edit `webuse.yaml` in **Files** or your own editor, or ask Harness to update the
+Edit `webuse.yaml` in **Files** or your own editor, or ask the agent to update the
 schedule. For an hourly execution:
 
 ```yaml
@@ -195,7 +187,7 @@ Renaming the project keeps its existing workspace path.
 ## 5. Keep Scheduled Executions Active
 
 Leave `webuse serve` running and keep the computer awake for scheduled crawls.
-You can close the browser or Harness; the service continues running. Pressing
+You can close the **Agent** tab or the browser. The service keeps running. Pressing
 **Ctrl+C** in the service terminal stops it and interrupts active crawls.
 
 Reopen the dashboard to check the latest executions, logs, and records. For deployment

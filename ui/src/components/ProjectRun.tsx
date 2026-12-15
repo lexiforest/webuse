@@ -35,7 +35,6 @@ export default function ProjectRun(props: { projectId: number; unsaved: boolean;
   return <>
     <section class="mb-6 space-y-3 rounded-lg border border-border p-4">
       <h1 class="text-xl font-semibold">{t("Run")}</h1>
-      <p class="text-sm text-muted-foreground">{t("Run the current saved project files on this computer.")}</p>
       <Show when={props.unsaved}><p role="status" class="text-sm text-warning">{t("Save your file changes before running the project.")}</p></Show>
       <Show when={props.busy}><p role="status" class="text-sm text-muted-foreground">{t("Wait for the current project operation to finish before running.")}</p></Show>
       <div class="flex flex-wrap items-center gap-3">

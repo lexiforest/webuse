@@ -104,7 +104,6 @@ export default function Data() {
   return (
     <ExecutionViewerLayout
       title={t("Data")}
-      description={t("A bounded preview and the original output files")}
       executions={executions}
       selectedExecutionId={selectedExecutionId}
       selectedExecution={selectedExecution}

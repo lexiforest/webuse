@@ -1,47 +1,52 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
+import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
 import { Show, createSignal, onMount } from "solid-js";
 
-type Status = { consent: boolean | null; forcedOff: boolean; endpoint: string; enabled: boolean; payload: unknown; lastAttempt: unknown };
+type Status = { consent: boolean | null; forcedOff: boolean; endpoint: string; payload: unknown; lastAttempt: unknown };
 export default function TelemetrySettings() {
   const { t } = useI18n();
   const [status, setStatus] = createSignal<Status>();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
-  async function load() {
+  // The saved preference still applies when no receiver is configured.
+  const checked = () => !status()?.forcedOff && status()?.consent !== false;
+
+  async function request(enabled?: boolean) {
+    if (busy()) return;
+    setBusy(true);
+    setError("");
     try {
-      const response = await fetch("/api/telemetry");
+      const response = await fetch("/api/telemetry", enabled === undefined ? {} : {
+        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }),
+      });
       if (!response.ok) throw new Error();
       setStatus(await response.json());
-    } catch { setError("Could not load telemetry settings."); }
+      if (enabled !== undefined) window.dispatchEvent(new Event("webuse-telemetry-change"));
+    } catch {
+      setError(enabled === undefined ? "Could not load telemetry settings." : "Could not save telemetry settings.");
+    } finally { setBusy(false); }
   }
-  async function choose(enabled: boolean) {
-    setBusy(true); setError("");
-    try {
-      const response = await fetch("/api/telemetry", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }) });
-      if (!response.ok) throw new Error();
-      setStatus(await response.json());
-      window.dispatchEvent(new Event("webuse-telemetry-change"));
-    } catch { setError("Could not save telemetry settings."); }
-    finally { setBusy(false); }
-  }
-  onMount(() => { void load(); });
+  onMount(() => { void request(); });
   return <Show when={status()}>
-    <section aria-label={t("Usage telemetry")} class="mb-4 rounded-lg border border-input bg-card p-4 text-sm text-foreground">
-      <h2 class="mb-2 font-semibold text-foreground">{t("Help improve Webuse")}</h2>
-      <p>{t("Usage telemetry is enabled by default and shares usage counts, coarse timings, and failure categories. No prompts, thinking, code, URLs, paths, scraped data, or persistent identifiers. You can disable it at any time.")}</p>
-      <p class="mt-2">{status()?.forcedOff ? t("Disabled by WEBUSE_TELEMETRY=0.") : !status()?.endpoint ? t("No receiving endpoint configured; nothing will be sent.") : status()?.enabled ? t("Usage telemetry is enabled.") : t("Usage telemetry is off.")}</p>
-      <div class="mt-3 flex gap-3">
-        <Button variant="primary" type="button" disabled={busy() || status()?.forcedOff} onClick={() => void choose(true)}>{t("Enable telemetry")}</Button>
-        <Button variant="secondary" type="button" disabled={busy()} onClick={() => void choose(false)}>{t("Disable telemetry")}</Button>
+    <section aria-label={t("Usage telemetry")} class="mb-4 space-y-3 rounded-lg border border-border p-4 text-sm text-foreground">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold">{t("Help improve Webuse")}</h2>
+        <SettingsCheckbox label={t("Enable telemetry")} checked={checked()} disabled={busy() || status()?.forcedOff}
+          onChange={enabled => void request(enabled)} />
       </div>
-      <Show when={error()}><p role="alert" class="mt-2 text-warning">{error()}</p></Show>
-        <details class="mt-3"><summary>{t("View telemetry payload")}</summary>
-          <p class="my-2">{t("Pending events and the last attempted batch from this server. Previewing does not send data.")}</p>
-          <p class="my-2 break-all">Receiver: {status()?.endpoint || "not configured"}</p>
-          <Button variant="secondary" type="button" onClick={() => void load()}>{t("Refresh preview")}</Button>
-          <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">{JSON.stringify({ pending: status()?.payload, lastAttempt: status()?.lastAttempt }, null, 2)}</pre>
-        </details>
+      <p class="text-muted-foreground">{t("Usage telemetry is enabled by default and shares usage counts, coarse timings, and failure categories. No prompts, thinking, code, URLs, paths, scraped data, or persistent identifiers. You can disable it at any time.")}</p>
+      <Show when={status()?.forcedOff || !status()?.endpoint}>
+        <p class="text-muted-foreground">{status()?.forcedOff ? t("Disabled by WEBUSE_TELEMETRY=0.") : t("No receiving endpoint configured; nothing will be sent.")}</p>
+      </Show>
+      <Show when={error()}><p role="alert" class="text-warning">{error()}</p></Show>
+      <details>
+        <summary class="cursor-pointer font-medium">{t("View telemetry payload")}</summary>
+        <p class="my-2">{t("Pending events and the last attempted batch from this server. Previewing does not send data.")}</p>
+        <p class="my-2 break-all">Receiver: {status()?.endpoint || "not configured"}</p>
+        <Button variant="secondary" type="button" disabled={busy()} onClick={() => void request()}>{t("Refresh preview")}</Button>
+        <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">{JSON.stringify({ pending: status()?.payload, lastAttempt: status()?.lastAttempt }, null, 2)}</pre>
+      </details>
     </section>
   </Show>;
 }

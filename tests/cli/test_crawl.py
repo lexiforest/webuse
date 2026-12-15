@@ -579,7 +579,7 @@ def test_registered_name_is_request_namespace(tmp_path, monkeypatch, asynchronou
     monkeypatch.setattr("webuse.engine.sync.Client.request", response)
     monkeypatch.setattr("webuse.engine.aio.AsyncClient.request", aresponse)
     assert cli.main(["crawl", str(tmp_path)]) == 0
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert db.execute("SELECT DISTINCT namespace FROM requests").fetchall() == [
             ("catalog",)
         ]
@@ -672,7 +672,20 @@ def test_cli_resume_continues_across_spiders(tmp_path, monkeypatch, asynchronous
     args = ["crawl", "-o", "items.jsonl"] + (["--async"] if asynchronous else [])
     assert cli.main([*args, "--max-requests", "2"]) == 0
     assert len(client.calls) == 2
+
+    # Recreate a pre-migration project with one completed and one paused spider.
+    state = tmp_path / ".webuse/state"
+    legacy = tmp_path / "state"
+    state.rename(legacy)
+    manifest = next(legacy.glob("crawl-*.json"))
+    manifest.write_text(manifest.read_text().replace(".webuse/state/", "state/"))
     assert cli.main([*args, "--resume"]) == 0
+    assert not legacy.exists()
+    saved = json.loads((state / manifest.name).read_text())
+    assert saved["path"] == str(state / "request.sqlite")
+    assert all(
+        entry["path"] == saved["path"] for entry in saved["checkpoints"].values()
+    )
     assert len(client.calls) == 4
     assert [
         json.loads(line)["url"]

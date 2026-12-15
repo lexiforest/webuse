@@ -42,7 +42,7 @@ The schema is `ProjectConfig` in `src/webuse/spider/config.py`.
 | `log` | Mapping | `{}` | Logging settings applied by `webuse crawl`. |
 | `spiders` | Mapping | `{}` | Registered spider names and targets; must be nonempty to crawl. |
 
-The UI, Harness settings tool, and scheduler read and edit this same file.
+The UI, the agent's settings tool, and the scheduler read and edit this same file.
 Project settings are not copied into SQLite. For example:
 
 ```yaml
@@ -134,7 +134,7 @@ through `configure_logger()`; running a spider does not reconfigure the logger.
 | `provider` | String | Provider label. |
 
 See [Model compatibility](../../user-guide/settings/#model-compatibility) for the
-different endpoint requirements of Harness, extraction, and agentic crawlers.
+different endpoint requirements of Webuse Agent, extraction, and agentic crawlers.
 
 Project `llm` values override model defaults during `Spider.run()` and
 `AsyncSpider.run()`. Explicit extraction-call arguments take precedence.
@@ -148,12 +148,14 @@ Outside the project override, model defaults resolve from highest to lowest:
    `OPENAI_MODEL`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, or `OPENAI_PROVIDER` equivalent.
 2. `~/.webuse/config.yaml`, under `llm`.
 
-When explicit model settings are absent, the Python CLI and Harness discover local
+When explicit model settings are absent, the Python CLI and Webuse Agent discover local
 model services. `WEBUSE_CONFIG_PATH` can override the global file location.
 There is no ongoing directory-local config lookup or SQLite global config store.
 See [Settings](../../user-guide/settings/) for global configuration options.
 
-Global YAML uses snake_case keys:
+Global YAML uses snake_case keys. The `harness` section configures Webuse Agent
+limits. Put [shared instructions](../../user-guide/settings/#global-agentsmd)
+in `~/.webuse/AGENTS.md`.
 
 ```yaml
 llm:
@@ -165,7 +167,6 @@ runtime:
 harness:
   max_tool_calls: 30
   turn_timeout_seconds: 120
-  global_agents_md: Prefer small sample crawls before full executions.
 monitoring:
   prometheus_url: http://localhost:9090
 monitor:

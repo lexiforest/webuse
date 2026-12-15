@@ -1,6 +1,7 @@
 import { closeSync, constants, fsyncSync, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, unlinkSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import { managedLogs } from "../runtime-paths";
 
 const blockBytes = 64 * 1024;
 const scanBytes = 1024 * 1024;
@@ -13,7 +14,7 @@ type Segment = { number: number; path: string; size: number; modified: number };
 export function logDirectory(project: string, executionId: number, create = false) {
   if (!Number.isSafeInteger(executionId) || executionId < 1) throw new Error("Invalid execution ID.");
   let path = project;
-  for (const part of ["", "logs", String(executionId)]) {
+  for (const part of ["", ...managedLogs.split("/"), String(executionId)]) {
     path = join(path, part);
     if (create && part) mkdirSync(path, { recursive: true });
     try {

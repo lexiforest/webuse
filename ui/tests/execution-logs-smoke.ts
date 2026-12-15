@@ -94,7 +94,7 @@ try {
   assert.deepEqual(fragments, ["a".repeat(8000), "", "hello", "last"]);
 
   if (process.platform !== "win32") {
-    symlinkSync(root, join(root, "logs", "4"));
+    symlinkSync(root, join(root, ".webuse", "logs", "4"));
     assert.throws(() => logDirectory(root, 4, true), /real directories/);
   }
   const project = store.createProject({ name: `Log storage ${process.pid}`, files: [{ path: "crawler.py", content: "print('hello')" }] });
@@ -107,7 +107,7 @@ try {
     const after = readWorkspace(project.workspacePath);
     assert.equal(after.revision, before.revision);
     assert.deepEqual(after.files, before.files);
-    assert.ok(readFileSync(join(project.workspacePath, "logs", String(job.id), "000000000001.log"), "utf8").includes("stdout stored on disk"));
+    assert.ok(readFileSync(join(project.workspacePath, ".webuse", "logs", String(job.id), "000000000001.log"), "utf8").includes("stdout stored on disk"));
   } finally { store.deleteProject(project.id); }
   console.log("Execution logs passed: rotation, retention, bidirectional cursors, tail, search budgets, UTF-8, huge lines, recovery, and workspace isolation.");
 } finally {

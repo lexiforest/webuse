@@ -43,9 +43,14 @@ struct Checkpoint {
 impl Checkpoint {
     async fn load(project: &Path, names: Vec<String>, resume: bool) -> Result<Self> {
         let digest = format!("{:x}", Sha1::digest(serde_json::to_vec(&names)?));
-        let path = std::env::var_os("WEBUSE_CHECKPOINT_PATH")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| project.join(format!("state/rust-crawl-{}.json", &digest[..16])));
+        let path = match std::env::var_os("WEBUSE_CHECKPOINT_PATH") {
+            Some(value) => PathBuf::from(value),
+            None => {
+                let path = project.join(format!(".webuse/state/rust-crawl-{}.json", &digest[..16]));
+                webuse::dedupe::migrate_state_file(&path)?;
+                path
+            }
+        };
         if resume && tokio::fs::try_exists(&path).await? {
             let mut saved: Self = serde_json::from_slice(&tokio::fs::read(&path).await?)?;
             ensure!(
@@ -224,13 +229,26 @@ async fn crawl(command: Command, cancellation: CancellationToken) -> Result<i32>
             )
         })
         .transpose()?;
-    let checkpoint = Arc::new(Mutex::new(
-        Checkpoint::load(&project, names.clone(), resume).await?,
-    ));
-    let execution_id = checkpoint.lock().await.execution_id.clone();
+    let mut saved = Checkpoint::load(&project, names.clone(), resume).await?;
+    if saved.restored {
+        let old = project.join("state/request.sqlite");
+        let new = project.join(".webuse/state/request.sqlite");
+        if old.try_exists()? != new.try_exists()? {
+            for (name, config) in names.iter().zip(&configs) {
+                if let Some(entry) = saved.checkpoints.get_mut(name)
+                    && entry.path == old
+                    && config.dedupe.settings(&project, Some(name)).path == new
+                {
+                    entry.path = new.clone();
+                }
+            }
+        }
+    }
+    let execution_id = saved.execution_id.clone();
     let log = Arc::new(Logger::open(&settings.log, &project).await?);
-    let expected = checkpoint.lock().await.checkpoints.clone();
-    let restored = checkpoint.lock().await.restored;
+    let expected = saved.checkpoints.clone();
+    let restored = saved.restored;
+    let checkpoint = Arc::new(Mutex::new(saved));
     let output = if let Some(path) = output {
         let path = std::path::absolute(execution::output_path(&path, &execution_id))?;
         let kind = output_kind.unwrap();

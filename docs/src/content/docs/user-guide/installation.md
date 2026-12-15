@@ -9,7 +9,7 @@ description: "Install the Python framework and optional local UI."
 | --- | --- |
 | Python framework and crawler CLI | Python 3.11.4+; Node.js is not required. |
 | Local UI through `webuse serve` | Python package plus Node.js 22.19+ on PATH; npm is not required. |
-| Project development through Harness or the CLI | Git on PATH for project version control. |
+| Project development through Webuse Agent or the CLI | Git on PATH for project version control. |
 
 Install Git before developing projects and verify it is available in the terminal
 where you launch Webuse:
@@ -20,7 +20,7 @@ git --version
 
 The Docker image built from `ops/Dockerfile` already includes Git.
 
-On Windows, rendered-page inspection is not available yet. For Harness and model-backed
+On Windows, rendered-page inspection is not available yet. For Webuse Agent and model-backed
 extraction, see [Model compatibility](../settings/#model-compatibility).
 
 ## Python package (Recommened)
@@ -47,17 +47,17 @@ webuse serve
 ```
 
 Open `http://127.0.0.1:2951/` if the browser does not open automatically.
-Choose [Build with Harness](../harness/), [Build with code](../build-with-code/),
-or [Run existing code](../existing-code/) for your first project.
+Choose [Build with the Agent](../webuse-agent/), [Build with code](../build-with-code/),
+or [Convert Scrapy to Webuse](../convert-scrapy) for your first project.
 
 For source development, use the
-[Harness development instructions](../../advanced/harness-internals/#source-development).
+[UI development instructions](../../advanced/agent-internals/#source-development).
 
 ## npm UI server (Optional)
 
 The npm package `@brimp/webuse` provides the `webuse-serve` command. It requires
 Node.js 22.19+ and Git on PATH for project development. The UI can start without
-Python; crawling and Python-based Harness tools require a separate Python
+Python; crawling and Python-based agent tools require a separate Python
 installation with Webuse.
 
 ```bash
@@ -74,7 +74,7 @@ version. The installed package directory must be writable for the first build.
 Run `npm run build` in the installed package if you need to rebuild it manually.
 
 The npm package includes the crawler and Scrapy migration skills. It does not
-install the Python framework or `webuse` CLI. Harness reads framework documentation
+install the Python framework or `webuse` CLI. The agent reads framework documentation
 from the selected Python Webuse installation. Set an absolute interpreter path
 when starting the server:
 

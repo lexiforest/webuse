@@ -16,6 +16,8 @@ function isGoogleEndpoint(baseUrl: string) {
 export function modelTransport(model: string, baseUrl: string): { api: Api; baseUrl: string } {
   const search = modelSearch(model, baseUrl);
   const base = baseUrl.replace(/\/+$/, "");
+  // Pi's Anthropic SDK appends /v1/messages to the origin itself.
+  if (base === "https://api.anthropic.com/v1") return { api: "anthropic-messages", baseUrl: "https://api.anthropic.com" };
   // Pi's Gemini adapter expects the versioned native API root.
   if (search === "google_search") return { api: "google-generative-ai", baseUrl: base.replace(/\/openai$/, "") };
   return { api: "openai-responses", baseUrl: base };

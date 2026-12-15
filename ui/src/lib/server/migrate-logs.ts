@@ -1,8 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { closeSync, constants, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ExecutionLogWriter, logDirectory, readLogs, type LogStream } from "./execution-logs";
+import { managedLogs } from "../runtime-paths";
 
 const receiptName = ".sqlite-migration.json";
 type Source = { count: number; hash: string };
@@ -30,6 +31,50 @@ function outputFiles(directory: string) {
   return readdirSync(directory).filter(name => /^\d{12}\.log$/.test(name)).sort().map(name => ({ name, hash: fileHash(join(directory, name)) }));
 }
 
+function moveLogFile(source: string, target: string) {
+  if (!lstatSync(source).isFile()) throw new Error(`Unsafe legacy log: ${source}`);
+  const existing = lstatSync(target, { throwIfNoEntry: false });
+  if (!existing) linkSync(source, target);
+  else if (!existing.isFile() || fileHash(source) !== fileHash(target)) {
+    throw new Error(`Log migration conflict: ${target}. Both files were retained.`);
+  }
+  syncPath(dirname(target));
+  unlinkSync(source);
+}
+
+function finishLogDirectory(source: string, target: string) {
+  const remaining = readdirSync(source);
+  if (remaining.length === 1 && remaining[0] === ".DS_Store" &&
+      lstatSync(join(source, ".DS_Store")).isFile() && !existsSync(join(target, ".DS_Store"))) {
+    moveLogFile(join(source, ".DS_Store"), join(target, ".DS_Store"));
+  } else if (remaining.length) return;
+  rmdirSync(source);
+}
+
+// Limit the migration to registered executions and Webuse's segment names.
+// Custom log.file paths and unrelated directories must stay where they are.
+function migrateLogFiles(db: DatabaseSync, projectDirectory: (workspace: string) => string) {
+  const job = db.prepare("SELECT 1 FROM executions WHERE id = ? AND project_id = ?");
+  for (const row of db.prepare("SELECT id, workspace_path FROM projects").iterate()) {
+    const project = projectDirectory(String(row.workspace_path));
+    const legacy = join(project, "logs");
+    if (!lstatSync(project, { throwIfNoEntry: false })?.isDirectory() ||
+        !lstatSync(legacy, { throwIfNoEntry: false })?.isDirectory()) continue;
+    let migrated = false;
+    for (const entry of readdirSync(legacy, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !/^[1-9]\d*$/.test(entry.name) || !job.get(entry.name, row.id)) continue;
+      const source = join(legacy, entry.name);
+      const files = readdirSync(source).filter(name => /^\d{12}\.log$/.test(name) || name === receiptName);
+      if (!files.length) continue;
+      const target = logDirectory(project, Number(entry.name), true);
+      for (const file of files) moveLogFile(join(source, file), join(target, file));
+      finishLogDirectory(source, target);
+      migrated = true;
+    }
+    if (migrated) finishLogDirectory(legacy, join(project, managedLogs));
+  }
+}
+
 function verify(directory: string, source: Source) {
   const path = join(directory, receiptName);
   if (lstatSync(path).isSymbolicLink()) throw new Error("Migration receipt must not be a symlink.");
@@ -42,6 +87,7 @@ function verify(directory: string, source: Source) {
 
 /** Run before starting workers. Keep SQLite intact until every retained export is durable. */
 export function migrateLogs(db: DatabaseSync, projectDirectory: (workspace: string) => string) {
+  migrateLogFiles(db, projectDirectory);
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'logs'").get()) return { executions: 0, rows: 0 };
   db.exec("BEGIN IMMEDIATE");
   let executions = 0, rows = 0;
@@ -59,8 +105,18 @@ export function migrateLogs(db: DatabaseSync, projectDirectory: (workspace: stri
         digest.update(JSON.stringify(row)); source.count++;
       }
       source.hash = digest.digest("hex");
-      const target = logDirectory(projectDirectory(job.workspace_path), job.id, true);
-      const parent = dirname(target), state = join(parent, `.sqlite-migration-${job.id}`);
+      const project = projectDirectory(job.workspace_path);
+      const target = logDirectory(project, job.id, true);
+      const parent = dirname(target), stageName = `.sqlite-migration-${job.id}`;
+      const state = join(parent, stageName);
+      // An older version may have stopped between staging and publishing the export.
+      const legacy = join(project, "logs"), oldState = join(legacy, stageName);
+      if (lstatSync(legacy, { throwIfNoEntry: false })?.isDirectory() &&
+          lstatSync(oldState, { throwIfNoEntry: false })?.isDirectory()) {
+        if (existsSync(state)) throw new Error(`Log migration recovery conflict: ${state}`);
+        renameSync(oldState, state);
+        finishLogDirectory(legacy, parent);
+      }
       const staged = join(state, "output"), original = join(state, "original");
       if (existsSync(state) && (!lstatSync(state).isDirectory() || lstatSync(state).isSymbolicLink())) throw new Error("Invalid log migration staging directory.");
       if (existsSync(join(target, receiptName))) {

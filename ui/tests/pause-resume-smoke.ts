@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
@@ -74,19 +74,32 @@ try {
   const records = () => readFileSync(join(project.workspacePath, "data", String(id), "items.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
   assert.equal(records().length, 2, "Completed spider and first item are retained");
   assert.throws(() => store.createJob(project.id), /paused execution/);
-  const db = new DatabaseSync(join(project.workspacePath, "state/request.sqlite"), { readOnly: true });
+  const db = new DatabaseSync(join(project.workspacePath, ".webuse/state/request.sqlite"), { readOnly: true });
   try {
     const states = db.prepare("SELECT status FROM requests WHERE namespace='books' ORDER BY rowid").all().map(row => row.status);
     assert.deepEqual(states, ["succeeded", "in_flight", "enqueued"]);
   } finally { db.close(); }
-  const manifest = JSON.parse(readFileSync(join(project.workspacePath, ".webuse", "executions", String(id), "checkpoint.json"), "utf8"));
+  const checkpoint = join(project.workspacePath, ".webuse", "executions", String(id), "checkpoint.json");
+  const manifest = JSON.parse(readFileSync(checkpoint, "utf8"));
   assert.deepEqual(manifest.completed, ["first"]);
   assert.equal(manifest.current, "books");
+  // Simulate upgrading a project while its execution is paused.
+  const state = realpathSync(join(project.workspacePath, ".webuse", "state"));
+  const legacy = join(realpathSync(project.workspacePath), "state");
+  renameSync(state, legacy);
+  for (const entry of [manifest, ...Object.values(manifest.checkpoints)]) {
+    entry.path = join(legacy, "request.sqlite");
+  }
+  writeFileSync(checkpoint, JSON.stringify(manifest));
   writeFileSync(join(project.workspacePath, "release"), "resume");
   await control("resume", id);
   await waitFor(() => !["queued", "running"].includes(store.getJob(id!)!.status));
   assert.equal(store.getJob(id!)!.status, "succeeded", JSON.stringify(store.listLogs(id!)));
   assert.match(store.getJob(id!)!.command, /--resume/);
+  assert.equal(existsSync(legacy), false);
+  const restored = JSON.parse(readFileSync(checkpoint, "utf8"));
+  assert.equal(restored.checkpoints.first.path, join(state, "request.sqlite"));
+  assert.equal(restored.path, join(state, "request.sqlite"));
   assert.equal(records().length, 5, "Resume skips completed spiders, preserves records, and starts later spiders");
   assert.deepEqual(records().map((row: { url: string }) => row.url), ["https://example.com/0", "https://example.com/0", "https://example.com/1", "https://example.com/2", "https://example.com/0"]);
   await assert.rejects(control("resume", id), /cannot resume/);

@@ -92,7 +92,7 @@ def test_requests_persist_until_window_expires(
     assert execute(asynchronous, **opts).stats.skipped_duplicates == 1
     clock[0] += 1
     assert execute(asynchronous, **opts).stats.fetched == 1
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert [row[1] for row in db.execute("PRAGMA table_info(requests)")] == [
             "namespace",
             "hash",
@@ -114,12 +114,12 @@ def test_default_is_sqlite_run_and_false_creates_no_database(
     monkeypatch.chdir(tmp_path)
     client = (AsyncClient if asynchronous else Client)()
     execute(asynchronous, client=client, dedupe=False)
-    assert not (tmp_path / "state").exists()
+    assert not (tmp_path / ".webuse/state").exists()
     for _ in range(2):
         result = execute(asynchronous, ["https://example.com"] * 4, client=client)
         assert result.stats.fetched == 1
         assert result.stats.skipped_duplicates == 3
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert (
             db.execute("SELECT count(DISTINCT window) FROM requests").fetchone()[0] == 2
         )
@@ -141,7 +141,7 @@ def test_failed_request_and_parser_do_not_consume_window(
 
     with pytest.raises(ValueError, match="parse failed"):
         execute(asynchronous, client=cls(), extract=broken, **opts)
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert db.execute("SELECT status, fetched_at FROM requests").fetchone() == (
             "failed",
             None,
@@ -175,7 +175,7 @@ def test_post_payloads_and_defaults_in_records(tmp_path, monkeypatch, asynchrono
         request_defaults={"headers": {"X-Test": "yes"}},
     )
     assert result.stats.fetched == 3
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         records = [
             json.loads(row[0]) for row in db.execute("SELECT request FROM requests")
         ]
@@ -217,7 +217,7 @@ def test_item_ack_after_downstream_success_and_project_defaults(
 
     with pytest.raises(ValueError, match="writer failed"):
         run()
-    with sqlite3.connect(tmp_path / "state/item.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/item.sqlite") as db:
         assert db.execute("SELECT count(*) FROM items").fetchone()[0] == 0
     spider.pipelines = [
         {"type": "dedupe", "within": "1h"},
@@ -228,14 +228,14 @@ def test_item_ack_after_downstream_success_and_project_defaults(
     assert run().items == []
     clock[0] += 1
     assert len(run().items) == 2
-    with sqlite3.connect(tmp_path / "state/item.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/item.sqlite") as db:
         assert [row[1] for row in db.execute("PRAGMA table_info(items)")] == [
             "kind",
             "id",
             "window",
             "fetched_at",
         ]
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         assert db.execute("SELECT DISTINCT namespace FROM requests").fetchall() == [
             ("registered",)
         ]
@@ -317,11 +317,11 @@ def test_item_run_window_matches_request_and_concurrent_workers(tmp_path, asynch
         result = spider.run(client=client)
         result = asyncio.run(result) if asynchronous else result
         assert len(result.items) == 1
-    with sqlite3.connect(tmp_path / "state/request.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/request.sqlite") as db:
         requests = {
             row[0] for row in db.execute("SELECT DISTINCT window FROM requests")
         }
-    with sqlite3.connect(tmp_path / "state/item.sqlite") as db:
+    with sqlite3.connect(tmp_path / ".webuse/state/item.sqlite") as db:
         items = {row[0] for row in db.execute("SELECT DISTINCT window FROM items")}
     assert requests == items
     assert len(items) == 2
@@ -390,3 +390,63 @@ def test_async_duplicate_waits_for_failed_or_dropped_writer(tmp_path):
             assert writes == [2]
 
     asyncio.run(scenario())
+
+
+def test_migrate_default_databases_only(tmp_path, monkeypatch, clock):
+    monkeypatch.chdir(tmp_path)
+    legacy = tmp_path / "state"
+    current = tmp_path / ".webuse/state"
+    client = Client()
+    spider = Spider(
+        project_dir=tmp_path,
+        start_urls=["https://example.com"],
+        parse=lambda _: Item(),
+        dedupe={"within": "1h", "path": "state/request.sqlite"},
+        pipelines=[{"type": "dedupe", "within": "1h", "path": "state/item.sqlite"}],
+    )
+    assert len(spider.run(client=client).items) == 1
+    assert spider.run(client=client).stats.skipped_duplicates == 1
+    assert not current.exists()
+    (legacy / "notes.txt").write_text("keep")
+    spider.dedupe = {"within": "1h"}
+    spider.pipelines = [{"type": "dedupe", "within": "1h"}]
+    assert spider.run(client=client).stats.skipped_duplicates == 1
+    spider.start_urls = ["https://example.com/other"]
+    assert spider.run(client=client).items == []
+    assert (current / "request.sqlite").is_file()
+    assert (current / "item.sqlite").is_file()
+    assert list(legacy.iterdir()) == [legacy / "notes.txt"]
+
+
+def test_migration_keeps_current_state_and_unrelated_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    legacy = tmp_path / "state"
+    legacy.mkdir()
+    db = sqlite3.connect(legacy / "request.sqlite")
+    db.execute("CREATE TABLE unrelated (id INTEGER)")
+    db.close()
+    client = Client()
+    execute(False, client=client, dedupe={"within": "1h"})
+    assert (legacy / "request.sqlite").is_file()
+    execute(False, client=client, dedupe={"path": "state/request.sqlite"})
+    assert (
+        execute(False, client=client, dedupe={"within": "1h"}).stats.skipped_duplicates
+        == 1
+    )
+    assert (legacy / "request.sqlite").is_file()
+
+
+def test_migrate_standalone_database_after_writer_closes(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    legacy = tmp_path / "state/request.sqlite"
+    store = SQLiteRequestSeen(RequestDedupeConfig(path=str(legacy)))
+    store.db.execute("BEGIN IMMEDIATE")
+    try:
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            execute(False, client=Client())
+        assert legacy.exists()
+        assert not (tmp_path / ".webuse/state/request.sqlite").exists()
+    finally:
+        store.close()
+    execute(False, client=Client())
+    assert not legacy.exists()

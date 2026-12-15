@@ -61,11 +61,11 @@ curl 'http://127.0.0.1:2951/api/stats?range=7d&project_id=8&include_samples=0'
 
 ```text
 Crawler signals → metrics adapter → UDP receiver → Prometheus → dashboard
-Crawler stdout/stderr → Node collector → PROJECT/logs/EXECUTION_ID/*.log
+Crawler stdout/stderr → Node collector → PROJECT/.webuse/logs/EXECUTION_ID/*.log
                                             ↓
-                                  seek/search API → UI / Harness
+                                  seek/search API → UI / Agent
 Crawler pipelines → PROJECT/data/EXECUTION_ID/* → streamed downloads
-Crawler preview batches → bounded SQLite samples → UI / Harness
+Crawler preview batches → bounded SQLite samples → UI / Agent
 ```
 
 Engines and spider pipeline helpers emit through `SignalBus`. Attaching `Metrics`
@@ -76,8 +76,8 @@ time-series panels.
 See [Signals](../../references/signals/) for setup, event payloads, and metric names.
 
 The Node control plane collects logs and bounded previews. Dashboard views and
-Harness inspect the same execution and query Prometheus for counters.
-Harness's streamed tool activity is separate from crawler log streaming.
+Webuse Agent inspect the same execution and query Prometheus for counters.
+The agent's streamed tool activity is separate from crawler log streaming.
 
 ### Output files and previews
 
@@ -199,7 +199,7 @@ and data quality still cover the whole execution.
   use Python's `resource` module where available and exclude descendant processes.
   Peak RSS is a high-water mark, not current memory usage.
 - **LLM usage:** explicitly unavailable until crawler model calls are instrumented.
-  Harness conversation tokens are not attributed to crawler executions.
+  Tokens used in agent conversations are not attributed to crawler executions.
 - **Insights:** simple rules based on saved execution evidence; no automatic model calls.
 
 Old executions, uninstrumented custom commands, expired history, and intervals with

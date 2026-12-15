@@ -32,13 +32,20 @@ function TextFieldInput<T extends ValidComponent = "input">(
   return (
     <Primitive.Input
       type={local.type ?? "text"}
-      class={cn(
-        "flex h-10 w-full rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[invalid]:border-destructive",
-        local.class,
-      )}
+      class={cn("webuse-field", local.class)}
       {...others}
     />
   );
+}
+type TextAreaProps = PolymorphicProps<"textarea", Primitive.TextFieldTextAreaProps<"textarea"> & { class?: string }>;
+
+function TextFieldTextArea(props: TextAreaProps) {
+  const [local, others] = splitProps(props, ["class"]);
+  return <Primitive.TextArea class={cn("webuse-field h-auto resize-y", local.class)} {...others} />;
+}
+function MarkdownTextArea(props: TextAreaProps) {
+  const [local, others] = splitProps(props, ["class"]);
+  return <TextFieldTextArea class={cn("min-h-40 max-w-2xl font-mono", local.class)} {...others} />;
 }
 function TextFieldLabel<T extends ValidComponent = "label">(
   props: PolymorphicProps<T, Primitive.TextFieldLabelProps<T> & { class?: string }>,
@@ -53,4 +60,4 @@ function TextFieldLabel<T extends ValidComponent = "label">(
     />
   );
 }
-export { TextField, TextFieldInput, TextFieldLabel };
+export { TextField, TextFieldInput, TextFieldLabel, TextFieldTextArea, MarkdownTextArea };

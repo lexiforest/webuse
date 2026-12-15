@@ -15,6 +15,7 @@ _COMMAND_MODULES = [
     "webuse.cli.crawl",
     "webuse.cli.websocket",
     "webuse.cli.serve",
+    "webuse.cli.mcp",
     "webuse.cli.telemetry",
 ]
 
@@ -31,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     configure_logger()
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.command not in ("serve", "telemetry"):
+    if args.command not in ("serve", "telemetry", "mcp"):
         configure_openai_defaults()
     started = time.monotonic()
     if args.command == "crawl":

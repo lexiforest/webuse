@@ -6,6 +6,8 @@ description: "Follow an article index and extract structured detail-page records
 Follow an index to two article pages, then collect each article's ID, title,
 publication date, and ordered paragraphs. The index itself emits no record.
 
+[Ask Webuse Agent to follow the article links](../#follow-article-links).
+
 ## Run the project
 
 Start the [fixture site](../#start-the-fixture-site), then from the checkout root:

@@ -293,7 +293,7 @@ export default function ProjectVisual(props: ProjectVisualProps) {
         <div class="project-visual-heading">
           <div>
             <h2>{t("Crawler workflow")}</h2>
-            <p>{analyzing() ? t("Analyzing Python source…") : t("Seeds → page handlers → items → pipelines")}</p>
+            <Show when={analyzing()}><p role="status">{t("Analyzing Python source…")}</p></Show>
           </div>
           <Button type="button" variant="secondary" disabled title={t("LLM-generated workflow is not implemented yet")}>{t("LLM workflow · TODO")}</Button>
         </div>

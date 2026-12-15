@@ -36,10 +36,13 @@ class Page(HTMLParser):
         self.ids = set()
         self.links = []
         self.images = []
+        self.redirect = False
         self.feed(content)
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
+        if tag == "meta" and attrs.get("http-equiv") == "refresh":
+            self.redirect = True
         if attrs.get("id"):
             self.ids.add(attrs["id"])
         if tag == "img" and "src" in attrs:
@@ -83,11 +86,7 @@ class Page(HTMLParser):
 
 
 def page_route(path):
-    return (
-        "/" + path.removesuffix("index.html")
-        if path.endswith("index.html")
-        else "/" + path
-    )
+    return "/" + path.removesuffix("index.html").rstrip("/")
 
 
 def source_route(path):
@@ -96,7 +95,7 @@ def source_route(path):
         return "/"
     if stem.endswith("/index"):
         stem = stem.removesuffix("/index")
-    return f"/{stem}/"
+    return f"/{stem}"
 
 
 def check_build(directory, base="/"):
@@ -112,34 +111,39 @@ def check_build(directory, base="/"):
     if "/" not in pages:
         return [f"Missing built homepage in {root}"]
     tabs = [link["href"] for link in pages["/"].tabs]
-    if len(tabs) != 3:
-        errors.append("Expected three top-level documentation tabs")
+    if len(tabs) != 4:
+        errors.append("Expected four top-level documentation tabs")
 
     for route, page in pages.items():
         if route == "/404.html":
             continue
-        if [link["href"] for link in page.tabs] != tabs or not page.selected:
-            errors.append(f"{route}: inconsistent tabs or selected section")
-        current = [
-            link
-            for link in page.links
-            if link["sidebar"] and link.get("aria-current") == "page"
-        ]
-        if len(current) != 1:
-            errors.append(f"{route}: expected one active sidebar entry")
+        if not page.redirect:
+            if [link["href"] for link in page.tabs] != tabs or not page.selected:
+                errors.append(f"{route}: inconsistent tabs or selected section")
+            current = [
+                link
+                for link in page.links
+                if link["sidebar"] and link.get("aria-current") == "page"
+            ]
+            if len(current) != 1:
+                errors.append(f"{route}: expected one active sidebar entry")
+        page_url = "https://docs.invalid" + (
+            base.rstrip("/") + route.rstrip("/") or "/"
+        )
         for link in page.links:
             href = link["href"]
-            target = urlsplit(
-                urljoin("https://docs.invalid" + base + route.lstrip("/"), href)
-            )
+            target = urlsplit(urljoin(page_url, href))
             if target.netloc != "docs.invalid" or target.scheme not in (
                 "http",
                 "https",
             ):
                 continue
             path = unquote(target.path)
-            if not path.startswith(base):
+            if path != base.rstrip("/") and not path.startswith(base):
                 errors.append(f"{route}: link outside base: {href}")
+                continue
+            if path != "/" and path.endswith("/"):
+                errors.append(f"{route}: trailing slash in link: {href}")
                 continue
             key = "/" + path[len(base) :]
             destination = pages.get(key)
@@ -155,9 +159,7 @@ def check_build(directory, base="/"):
                 errors.append(f"{route}: cross-section sidebar/pagination: {href}")
 
         for src in page.images:
-            target = urlsplit(
-                urljoin("https://docs.invalid" + base + route.lstrip("/"), src)
-            )
+            target = urlsplit(urljoin(page_url, src))
             if target.netloc != "docs.invalid" or target.scheme not in (
                 "http",
                 "https",
@@ -182,7 +184,7 @@ def check_build(directory, base="/"):
         route = source_route(source.relative_to(SOURCE).as_posix())
         if route not in pages:
             errors.append(f"Missing HTML page: {route}")
-        relative = route.lstrip("/") + "index.md"
+        relative = f"{route}/index.md".lstrip("/")
         expected_exports.add(relative)
         exported = root / relative
         if not exported.is_file() or exported.read_bytes() != source.read_bytes():

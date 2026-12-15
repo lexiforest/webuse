@@ -365,10 +365,7 @@ class BaseSpider:
             values = config.model_dump()
             if "namespace" not in config.model_fields_set:
                 values["namespace"] = settings.name or type(self).__name__
-            path = Path(config.path).expanduser()
-            if not path.is_absolute():
-                path = Path(project_base_dir) / path
-            values["path"] = str(path)
+            values["path"] = str(config.resolve_path(Path(project_base_dir)))
             settings.dedupe = RequestDedupeConfig(**values)
         pipelines = self._resolve_pipeline_chain(
             pipeline_override,

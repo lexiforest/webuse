@@ -85,7 +85,7 @@ export default function ProjectEditorPage() {
         <Show when={!expanded()}>
           <div class="project-chat-menu flex min-w-0 items-center gap-3" classList={{ "project-chat-menu-hidden": menuHidden() }} inert={menuHidden()} aria-hidden={menuHidden()}>
           <TabsList variant="line">
-            <TabsTrigger value="harness">Harness</TabsTrigger>
+            <TabsTrigger value="harness">{t("Agent")}</TabsTrigger>
             <TabsTrigger value="files">{t("Files")}</TabsTrigger>
             <TabsTrigger value="visual">{t("Visual")}</TabsTrigger>
             <TabsTrigger value="run">{t("Run")}</TabsTrigger>

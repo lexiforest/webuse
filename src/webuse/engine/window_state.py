@@ -10,7 +10,7 @@ class SQLiteRequestSeen:
     def __init__(self, config: RequestDedupeConfig, *, resume=False):
         self.config = config
         self.window = Window(config)
-        self.db = connect(config.path)
+        self.db = connect(config.resolve_path())
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS requests ("
             "namespace TEXT NOT NULL, hash TEXT NOT NULL, request JSON NOT NULL, "
@@ -149,7 +149,7 @@ class SQLiteRequestSeen:
 
 def checkpoint_run(config, db=None):
     owned = db is None
-    db = db if db is not None else connect(config.path)
+    db = db if db is not None else connect(config.resolve_path())
     try:
         if not db.execute(
             "SELECT 1 FROM sqlite_master WHERE name='crawl_runs'"

@@ -478,7 +478,7 @@ try {
     assert.match(otherInstructions, /GLOBAL_INSTRUCTIONS_V1/);
     assert.doesNotMatch(otherInstructions, /PROJECT_INSTRUCTIONS_V1/);
 
-    saveSettings({ ...originalSettings, harness: { globalAgentsMd: "GLOBAL_INSTRUCTIONS_V2: Include a short summary." } });
+    writeFileSync(join(process.env.WEBUSE_TEST_DIR!, "AGENTS.md"), "GLOBAL_INSTRUCTIONS_V2: Include a short summary.");
     writeFileSync(instructionsPath, "PROJECT_INSTRUCTIONS_V2: Test two pages.\n");
     const updated = await systemInstructions(project.id);
     assert.match(updated, /GLOBAL_INSTRUCTIONS_V2/);

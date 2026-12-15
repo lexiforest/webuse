@@ -12,6 +12,7 @@ import { memoryTools } from "./memory-tool";
 import { checkpointMemory } from "./memory-learning";
 import { memoryPrompt } from "./memory";
 import { harnessLimits, savedSettings } from "./settings";
+import { globalAgentsPath } from "./global-config";
 import { recordTelemetry, durationBucket, countBucket, telemetryTool, telemetryError } from "./telemetry";
 import { cancelInterruptedQuestions, createAskUserTool } from "./assistant-questions";
 
@@ -39,7 +40,7 @@ async function resources(projectId: number, directory: string, settingsManager: 
   if (extensions.getExtensions().errors.length) throw new Error(extensions.getExtensions().errors.map(error => error.error).join("\n"));
   const agentsFiles: { path: string; content: string }[] = [];
   const globalInstructions = savedSettings().harness.globalAgentsMd;
-  if (globalInstructions.trim()) agentsFiles.push({ path: "Global agents.md (Settings)", content: globalInstructions });
+  if (globalInstructions.trim()) agentsFiles.push({ path: globalAgentsPath(), content: globalInstructions });
   const projectInstructionsPath = join(directory, "AGENTS.md");
   try {
     const content = readFileSync(projectInstructionsPath, "utf8");

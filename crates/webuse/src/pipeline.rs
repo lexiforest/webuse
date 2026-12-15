@@ -179,7 +179,7 @@ pub fn create_for_run(
             within,
             timezone,
         } => Arc::new(crate::item_dedupe::DedupePipeline::new(
-            path(value, "state/item.sqlite"),
+            path(value, ".webuse/state/item.sqlite"),
             Window::new(&within, &timezone, run_id)?,
         )),
         PipelineConfig::Jsonl {

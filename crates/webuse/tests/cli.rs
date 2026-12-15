@@ -112,7 +112,7 @@ fn output_items(path: &Path, extension: &str) -> Result<Vec<String>> {
     })
 }
 fn checkpoint(project: &Path) -> Result<Value> {
-    let path = std::fs::read_dir(project.join("state"))?
+    let path = std::fs::read_dir(project.join(".webuse/state"))?
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
         .find(|path| path.extension().is_some_and(|ext| ext == "json"))
@@ -152,6 +152,17 @@ async fn all_spiders_share_budget_output_and_resume_progress() -> Result<()> {
         let initial = checkpoint(directory.path())?;
         let id = initial["execution_id"].as_str().unwrap();
         assert!(directory.path().join(format!("data/{id}/z.jsonl")).exists());
+        if extension == "jsonl" {
+            let legacy = directory.path().join("state");
+            std::fs::rename(directory.path().join(".webuse/state"), &legacy)?;
+            for entry in std::fs::read_dir(&legacy)? {
+                let path = entry?.path();
+                if path.extension().is_some_and(|ext| ext == "json") {
+                    let data = std::fs::read_to_string(&path)?;
+                    std::fs::write(path, data.replace(".webuse/state/", "state/"))?;
+                }
+            }
+        }
         for _ in 0..2 {
             successful(
                 &cli(
@@ -216,7 +227,7 @@ async fn invalid_cli_options_fail_without_fetching_or_touching_output() -> Resul
         assert!(!result.status.success());
         assert!(String::from_utf8_lossy(&result.stderr).contains(message));
         assert_eq!(std::fs::read_to_string(&output)?, "keep");
-        assert!(!directory.path().join("state").exists());
+        assert!(!directory.path().join(".webuse/state").exists());
     }
     Ok(())
 }
@@ -232,7 +243,7 @@ async fn resume_detects_replaced_request_checkpoint() -> Result<()> {
         )?,
     )?;
     successful(&cli(directory.path(), &["--max-requests", "1"]).await?);
-    let db = rusqlite::Connection::open(directory.path().join("state/request.sqlite"))?;
+    let db = rusqlite::Connection::open(directory.path().join(".webuse/state/request.sqlite"))?;
     db.execute("UPDATE rust_crawl_runs SET run_id='replaced'", [])?;
     let result = cli(directory.path(), &["--resume"]).await?;
     assert!(!result.status.success());

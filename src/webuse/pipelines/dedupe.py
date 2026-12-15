@@ -9,6 +9,7 @@ from time import time
 
 from ..dedupe import DedupeConfig, Window, connect
 from ..exceptions import DropItem, PipelineError
+from ..state_paths import ITEM_DB, migrate_state_file
 from .base import AsyncItemPipeline, ItemPipeline
 
 _receipts: ContextVar[list | None] = ContextVar("dedupe_receipts", default=None)
@@ -31,11 +32,10 @@ def item_transaction():
 
 
 class DedupePipeline(ItemPipeline):
-    def __init__(
-        self, *, within="run", path="state/item.sqlite", timezone="UTC", base_dir=None
-    ):
+    def __init__(self, *, within="run", path=None, timezone="UTC", base_dir=None):
         self.config = DedupeConfig(within=within, timezone=timezone)
-        self.path = Path(path).expanduser()
+        self._default_path = path is None
+        self.path = ITEM_DB if path is None else Path(path).expanduser()
         if not self.path.is_absolute() and base_dir is not None:
             self.path = Path(base_dir) / self.path
         self.db = None
@@ -43,6 +43,8 @@ class DedupePipeline(ItemPipeline):
 
     def open_spider(self):
         self.window = Window(self.config)
+        if self._default_path:
+            migrate_state_file(self.path)
         self.db = connect(self.path)
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS items (kind TEXT NOT NULL, id TEXT NOT NULL, "

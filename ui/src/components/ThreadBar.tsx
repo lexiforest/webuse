@@ -3,6 +3,7 @@ import { useNavigate } from "@solidjs/router";
 import { Show, createSignal, onCleanup } from "solid-js";
 import { FiEdit3, FiPlus, FiTrash2 } from "solid-icons/fi";
 import { Button } from "~/components/ui/button";
+import { TextField, TextFieldInput } from "~/components/ui/text-field";
 
 export default function ThreadBar(props: { projectId: number; sessionId: number; title: string; running: boolean; disabled?: boolean; onTitle: (title: string) => void }) {
   const { t } = useI18n();
@@ -38,7 +39,12 @@ export default function ThreadBar(props: { projectId: number; sessionId: number;
         <span class="min-w-0 flex-1 truncate font-medium text-foreground" title={props.title}>{props.title}</span>
         <Button class="border-0" type="button" variant="secondary" size="icon" aria-label={t("Rename thread")} disabled={busy() || props.disabled} onClick={() => { setTitle(props.title); setEditing(true); }}><FiEdit3 size={13} /></Button>
       </>}>
-        <input aria-label={t("Thread title")} class="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-sm" value={title()} maxLength={120} onInput={e => setTitle(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void action("rename"); } if (e.key === "Escape") setEditing(false); }} />
+        <TextField class="flex-1" value={title()} onChange={setTitle}>
+          <TextFieldInput aria-label={t("Thread title")} maxLength={120} onKeyDown={e => {
+            if (e.key === "Enter") { e.preventDefault(); void action("rename"); }
+            if (e.key === "Escape") setEditing(false);
+          }} />
+        </TextField>
         <Button class="border-0" type="button" variant="primary" disabled={busy() || !title().trim()} onClick={() => void action("rename")}>{t("Save")}</Button>
         <Button class="border-0" type="button" variant="secondary" onClick={() => setEditing(false)}>{t("Cancel")}</Button>
       </Show>

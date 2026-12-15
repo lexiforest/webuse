@@ -1,3 +1,6 @@
+import { SelectField } from "~/components/ui/select";
+import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
+import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
@@ -9,10 +12,10 @@ type Status = { config: Config; projects: Project[] };
 export default function MonitorControls() {
   const { t, locale } = useI18n();
   const [status, setStatus] = createSignal<Status>();
-  const [projectId, setProjectId] = createSignal("");
+  const [projectId, setProjectId] = createSignal(0);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
-  const selected = createMemo(() => status()?.projects.find(project => project.id === Number(projectId())));
+  const selected = createMemo(() => status()?.projects.find(project => project.id === projectId()));
   const controller = new AbortController();
   let reading = false, revision = 0;
   async function refresh() {
@@ -35,20 +38,27 @@ export default function MonitorControls() {
     } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   }
-  const action = (value: Record<string, unknown>) => void update("POST", { projectId: Number(projectId()), ...value });
+  const action = (value: Record<string, unknown>) => void update("POST", { projectId: projectId(), ...value });
   onMount(() => { void refresh(); const timer = setInterval(() => void refresh(), 5000); onCleanup(() => { clearInterval(timer); controller.abort(); }); });
   return <section aria-labelledby="monitoring-agent" class="mb-4 rounded-lg border border-border p-4 text-sm text-foreground">
-    <h2 id="monitoring-agent" class="font-semibold text-foreground">{t("Monitoring agent")}</h2>
-    <p class="mt-2" role="status">{status() ? status()!.config.enabled ? status()!.projects.some(project => project.running) ? t("Checking") : t("On") : t("Paused") : t("Loading…")}</p>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="monitoring-agent" class="font-semibold">{t("Monitoring agent")}</h2>
+      <Show when={status()} fallback={<span role="status">{t("Loading…")}</span>}>{data =>
+        <SettingsCheckbox label={t("Enable monitoring")} checked={data().config.enabled} disabled={busy()}
+          onChange={enabled => void update("PATCH", { enabled })} />
+      }</Show>
+    </div>
     <Show when={status()}>{data => <div class="mt-3 space-y-3">
       <p class="text-xs text-muted-foreground">{t("Webuse checks for changes to runs and schedules and posts advice in the workspace chat. Checks use your configured model. Monitoring settings apply immediately.")}</p>
       <div class="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" disabled={busy()} onClick={() => void update("PATCH", { enabled: !data().config.enabled })}>{data().config.enabled ? t("Pause monitoring") : t("Resume monitoring")}</Button>
-        <select aria-label={t("Project to monitor")} class="min-w-0 rounded border border-input bg-background px-2 py-1 text-xs" value={projectId()} onChange={event => setProjectId(event.currentTarget.value)}>
-          <option value="">{t("Choose a project")}</option><For each={data().projects}>{project => <option value={project.id}>{project.name}</option>}</For>
-        </select>
+        <SelectField class="max-w-full sm:max-w-xs" labelClass="sr-only" label={t("Project to monitor")}
+          value={projectId()} onChange={setProjectId}
+          options={[{ value: 0, label: t("Choose a project") }, ...data().projects.map(project => ({ value: project.id, label: project.name }))]} />
         <Button variant="primary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "now" })}>{t("Check now")}</Button>
         <Button variant="secondary" disabled={busy() || !selected() || !data().config.enabled} onClick={() => action({ action: "follow_up", minutes: 1440, afterNextRun: true, reason: t("Review the next execution and whether previous findings recovered.") })}>{t("Check after next run")}</Button>
+        <Show when={data().config.enabled && data().projects.some(project => project.running)}>
+          <span role="status" class="text-xs text-muted-foreground">{t("Checking")}</span>
+        </Show>
       </div>
       <Show when={selected()}>{project => <div class="space-y-1 text-xs">
         <p>{project().running ? t("Investigating…") : project().due_at !== null ? t("Check queued") : project().last_checked ? t("Last checked {{time}}", { time: new Date(project().last_checked!).toLocaleString(locale()) }) : t("No completed check yet")}</p>
@@ -61,7 +71,13 @@ export default function MonitorControls() {
           { key: "staleMinutes", label: t("Inactivity threshold (minutes)"), min: 1, max: 1440 },
           { key: "timeoutSeconds", label: t("Check time limit (seconds)"), min: 10, max: 300 },
           { key: "maxTokens", label: t("Check token budget"), min: 4096, max: 200000 },
-        ] as const}>{field => <label class="text-xs">{field.label}<input class="mt-1 w-full rounded border border-input bg-background px-2 py-1" type="number" min={field.min} max={field.max} step="1" disabled={busy()} value={data().config[field.key]} onChange={event => void update("PATCH", { [field.key]: Number(event.currentTarget.value) })} /></label>}</For>
+        ] as const}>{field => (
+          <TextField disabled={busy()}>
+            <TextFieldLabel class="text-xs">{field.label}</TextFieldLabel>
+            <TextFieldInput type="number" min={field.min} max={field.max} step="1" value={data().config[field.key]}
+              onChange={event => void update("PATCH", { [field.key]: Number(event.currentTarget.value) })} />
+          </TextField>
+        )}</For>
       </div>
     </div>}</Show>
     <Show when={error()}><p role="alert" class="mt-2 text-xs text-warning">{error()}</p></Show>

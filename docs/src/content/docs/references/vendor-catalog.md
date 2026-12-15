@@ -4,7 +4,7 @@ description: Maintain built-in provider recommendations and declared capabilitie
 ---
 
 Webuse maintainers edit the repository-root `vendors.json` to ship provider recommendations,
-including sponsored placements. Harness exposes enabled entries and capability
+including sponsored placements. Webuse Agent exposes enabled entries and capability
 definitions through `workspace_info.providerCatalog`. This is source configuration,
 not an end-user Settings registry. Rebuild the UI when distributing catalog changes.
 

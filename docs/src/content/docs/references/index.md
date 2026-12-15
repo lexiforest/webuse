@@ -1,10 +1,10 @@
 ---
 title: "API Reference"
-description: "Crawler configuration, Python extension points, and Harness interfaces."
+description: "Crawler configuration, Python extension points, and agent tools."
 ---
 
 Look up configuration fields, Python extension points, and the tools available
-to Harness. For a complete crawler walkthrough, start with
+to Webuse Agent. For a complete crawler walkthrough, start with
 [Writing Code](../user-guide/writing-code/).
 
 ## Crawler APIs
@@ -22,11 +22,11 @@ to Harness. For a complete crawler walkthrough, start with
 | [Signals](./signals/) | Lifecycle hooks, async handlers, and crawler metrics. |
 | [Agentic runtime](./agentic/) | Model-selected crawl tools, working memory, and limits. |
 
-## Harness and services
+## Agent and services
 
 | Reference | Contents |
 | --- | --- |
-| [Harness](./harness/) | Tools, model requirements, execution limits, and sessions. |
+| [Webuse Agent](./agent/) | Tools, model requirements, execution limits, and sessions. |
 | [Protection detection](./protection-detection/) | Interpret access failures and challenge evidence. |
 | [Usage telemetry](./telemetry/) | Collected fields, controls, and the receiving-endpoint contract. |
 

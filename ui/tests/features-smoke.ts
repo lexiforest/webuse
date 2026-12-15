@@ -2,7 +2,7 @@ import { sample as addSample } from "./sample-fixture";
 import { GET as dataFiles } from "../src/routes/api/data-files";
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { modelStatus, resolvedLlm, clearModelCache } from "../src/lib/server/models";
 import { store } from "../src/lib/server/store";
@@ -158,7 +158,8 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
   assert.deepEqual(JSON.parse(readFileSync(join(project.workspacePath, "data", String(sample.id), "custom.jsonl"), "utf8")), { max: "2" });
 
   const broken = store.createProject({ name: "Log write failure", crawlCommand: "exit 0", files: [] });
-  writeFileSync(join(broken.workspacePath, "logs"), "Not a directory");
+  mkdirSync(join(broken.workspacePath, ".webuse"), { recursive: true });
+  writeFileSync(join(broken.workspacePath, ".webuse/logs"), "Not a directory");
   try {
     const failed = store.createJob(broken.id)!;
     ensureOrchestrator();
@@ -166,7 +167,7 @@ setTimeout(() => { fs.appendFileSync(output, bytes.subarray(12)); fs.appendFileS
     assert.match(String(store.getJob(failed.id)!.metadata.logError), /directory|EEXIST/);
     assert.equal(store.getJob(failed.id)!.metadata.reason, "orchestrator_error");
   } finally {
-    rmSync(join(broken.workspacePath, "logs"));
+    rmSync(join(broken.workspacePath, ".webuse/logs"));
     store.deleteProject(broken.id);
   }
 

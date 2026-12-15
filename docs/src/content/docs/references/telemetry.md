@@ -4,8 +4,8 @@ description: Optional product telemetry, consent controls, and the sender contra
 ---
 
 Usage telemetry is enabled by default when a receiving endpoint is configured.
-Existing opt-outs remain disabled. Use **Disable telemetry** in Settings or the
-CLI to opt out; commands never prompt. This preference is separate from the
+Existing opt-outs remain disabled. Clear **Enable telemetry** in Settings or use the
+CLI to opt out. Commands never prompt. This preference is separate from the
 dashboard's crawler metrics.
 
 ```bash
@@ -25,13 +25,13 @@ Its local revision token invalidates older queues and is never transmitted.
 
 | Event | Fields |
 | --- | --- |
-| `project_created` | Workflow: UI, Harness, CLI, or custom command |
+| `project_created` | Workflow: UI, Webuse Agent, CLI, or custom command |
 | `feature_used` | Named UI feature |
-| `turn_completed` | Harness/workspace chat, outcome, duration bucket, tool/retry count buckets |
+| `turn_completed` | Webuse Agent/workspace chat, outcome, duration bucket, tool/retry count buckets |
 | `tool_completed` | Built-in tool name, outcome, duration bucket, error category |
 | `crawl_started` | Workflow and sample/manual/scheduled kind |
 | `crawl_completed` | Workflow, kind, outcome, duration bucket, whether records were produced |
-| `first_sample_records` | Time bucket from project creation to its first successful Harness sample with records |
+| `first_sample_records` | Time bucket from project creation to its first successful agent sample with records |
 | `command_completed` | CLI command, outcome, duration bucket, error category |
 
 Every event includes the UTC day, Webuse version, OS family, architecture,

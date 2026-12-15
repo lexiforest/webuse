@@ -41,7 +41,6 @@ export default function NewProject() {
         <h1 class="mb-6 text-2xl font-semibold tracking-tight">{t("New project")}</h1>
         <A href="/projects/convert" class="mb-6 block rounded-lg border border-border bg-card p-4 hover:border-primary">
           <span class="block font-medium text-primary">{t("Convert a Scrapy project →")}</span>
-          <span class="mt-1 block text-sm text-muted-foreground">{t("Bring your existing code. The agent converts spiders, settings, and pipelines into a Webuse project.")}</span>
         </A>
         <h2 class="mb-4 text-sm font-medium text-foreground">{t("Or create a new crawler")}</h2>
         <form class="grid gap-4" onSubmit={event => { event.preventDefault(); void submit(); }}>

@@ -4,9 +4,40 @@ from urllib.parse import urlsplit, urlunsplit
 
 from curl_cffi import requests
 
+from .llm import ANTHROPIC_BASE_URL
+
 
 def _positive(value):
     return value if type(value) is int and value > 0 else None
+
+
+def anthropic_models(api_key: str, *, timeout=2):
+    """Read model IDs and limits together using Anthropic's native Models API."""
+    if not api_key:
+        raise ValueError("An Anthropic API key is required")
+    models = {}
+    params = {"limit": 1000}
+    while True:
+        response = requests.get(
+            f"{ANTHROPIC_BASE_URL}/models",
+            headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+            params=params,
+            timeout=timeout,
+            allow_redirects=False,
+        )
+        response.raise_for_status()
+        page = response.json()
+        for entry in page["data"]:
+            model = entry.get("id")
+            if isinstance(model, str) and model:
+                models[model] = {
+                    "contextWindow": _positive(entry.get("max_input_tokens")),
+                    "maxOutputTokens": _positive(entry.get("max_tokens")),
+                    "source": "endpoint",
+                }
+        if not page.get("has_more"):
+            return models
+        params = {"limit": 1000, "after_id": page["last_id"]}
 
 
 def serving_model_limits(base_url, model, api_key="", *, provider="", timeout=1):

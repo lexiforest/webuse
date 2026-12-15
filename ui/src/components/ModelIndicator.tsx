@@ -10,6 +10,7 @@ export type ModelStatus = {
   source: string;
   message: string;
   localModels: { model: string; baseUrl: string; provider: string }[];
+  availableModels?: string[];
   limits?: { contextWindow?: number; maxOutputTokens?: number; contextSource: string; outputSource: string; responseTokens?: number };
 };
 

@@ -12,16 +12,20 @@ export type SettingsValue = {
 
 export const DEFAULT_EXECUTION_CONCURRENCY = 4;
 
+function modelEnvironment() {
+  return {
+    apiKey: process.env.WEBUSE_LLM_API_KEY || process.env.OPENAI_API_KEY || "",
+    baseUrl: process.env.WEBUSE_LLM_BASE_URL || process.env.OPENAI_BASE_URL || "",
+    model: process.env.WEBUSE_LLM_MODEL || process.env.OPENAI_MODEL || "",
+  };
+}
+
 export const defaults: SettingsValue = {
   runtime: {
     databasePath: store.databasePath,
     concurrency: process.env.WEBUSE_CONCURRENCY || String(DEFAULT_EXECUTION_CONCURRENCY),
   },
-  llm: {
-    apiKey: process.env.WEBUSE_LLM_API_KEY || process.env.OPENAI_API_KEY || "",
-    baseUrl: process.env.WEBUSE_LLM_BASE_URL || process.env.OPENAI_BASE_URL || "",
-    model: process.env.WEBUSE_LLM_MODEL || process.env.OPENAI_MODEL || "",
-  },
+  llm: modelEnvironment(),
   harness: { maxToolCalls: "", turnTimeoutSeconds: "", globalAgentsMd: "" },
   monitoring: { prometheusUrl: "" },
 };
@@ -46,6 +50,17 @@ export function normalizedSettings(value: unknown): SettingsValue {
 }
 
 export function savedSettings() { return normalizedSettings(getSettings()); }
+export function checkModelSwitch(next: SettingsValue["llm"], current: SettingsValue["llm"]) {
+  if (next.baseUrl === current.baseUrl && next.apiKey === current.apiKey) return;
+  const env = modelEnvironment();
+  // Per-field overrides can otherwise pair a key with the wrong endpoint.
+  if (next.apiKey && env.baseUrl && env.baseUrl.replace(/\/+$/, "") !== modelDefaults(next).baseUrl) {
+    throw new Error("A model URL is set in the environment. Clear WEBUSE_LLM_BASE_URL or OPENAI_BASE_URL before changing providers.");
+  }
+  if (next.baseUrl && env.apiKey && env.apiKey !== next.apiKey && !env.baseUrl && next.baseUrl !== current.baseUrl) {
+    throw new Error("A model key is set in the environment. Clear WEBUSE_LLM_API_KEY or OPENAI_API_KEY before changing providers.");
+  }
+}
 export function validatedSettings(value: unknown) {
   const settings = normalizedSettings(value);
   settings.llm.baseUrl = settings.llm.baseUrl.trim().replace(/\/$/, "");
@@ -76,10 +91,11 @@ export function modelDefaults(llm: SettingsValue["llm"]) {
 }
 export function effectiveSettings() {
   const saved = savedSettings();
+  const env = modelEnvironment();
   const llm = { ...saved.llm,
-    apiKey: process.env.WEBUSE_LLM_API_KEY || process.env.OPENAI_API_KEY || saved.llm.apiKey,
-    baseUrl: process.env.WEBUSE_LLM_BASE_URL || process.env.OPENAI_BASE_URL || saved.llm.baseUrl,
-    model: process.env.WEBUSE_LLM_MODEL || process.env.OPENAI_MODEL || saved.llm.model,
+    apiKey: env.apiKey || saved.llm.apiKey,
+    baseUrl: env.baseUrl || saved.llm.baseUrl,
+    model: env.model || saved.llm.model,
   };
   return {
     runtime: {

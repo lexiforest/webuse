@@ -1,6 +1,6 @@
 import { lstatSync, watch } from "node:fs";
 import { resolve } from "node:path";
-import { includedPath, readWorkspace } from "./workspace";
+import { includedPath, readWorkspace, workspaceRuntimePaths } from "./workspace";
 import { runtime } from "./runtime";
 
 const reconcileMs = 60_000;
@@ -10,7 +10,7 @@ const watchRoot = (root: string, changed: (event: string, filename: string | nul
   watch(root, { recursive: true, persistent: false }, changed);
 type Entry = {
   identity: string;
-  snapshot?: ReturnType<typeof readWorkspace>;
+  snapshot?: ReturnType<typeof readWorkspace> & ReturnType<typeof workspaceRuntimePaths>;
   watcher?: Watcher;
   expires?: ReturnType<typeof setTimeout>;
   scannedAt: number;
@@ -52,8 +52,9 @@ export class WorkspaceWatchCache {
       state.retryAt = now + reconcileMs;
       state.snapshot = undefined;
       try {
-        const watcher = (this.io.watch ?? watchRoot)(root, (_event, filename) => {
-          if (filename && !includedPath(filename.replaceAll("\\", "/"))) return;
+        const watcher = (this.io.watch ?? watchRoot)(root, (event, filename) => {
+          // Runtime files only affect the tree when added, renamed or removed.
+          if (filename && !includedPath(filename.replaceAll("\\", "/"), event === "rename")) return;
           const changed = (this.io.now ?? Date.now)();
           state.changedAt ??= changed;
           // Coalesce bursts, but do not postpone updates indefinitely for busy crawlers.
@@ -72,7 +73,7 @@ export class WorkspaceWatchCache {
     if (force || !state.snapshot || !state.watcher || now - state.scannedAt >= reconcileMs
       || (state.changedAt !== undefined && now >= state.quietUntil)) {
       try {
-        state.snapshot = (this.io.read ?? readWorkspace)(root);
+        state.snapshot = { ...(this.io.read ?? readWorkspace)(root), ...workspaceRuntimePaths(root) };
         state.scannedAt = now;
         state.changedAt = undefined;
       } catch (error) { this.close(root); throw error; }
@@ -99,8 +100,14 @@ export class WorkspaceWatchCache {
   }
 }
 
+// The shared runtime survives development reloads, including the old scanner's methods.
+if (process.env.NODE_ENV === "development" && runtime.workspaceWatches) {
+  runtime.workspaceWatches.close();
+  runtime.workspaceWatches = undefined;
+}
+
 export function watchedWorkspace(root: string, force = false) {
-  if (runtime.orchestrator.stopping) return readWorkspace(root);
+  if (runtime.orchestrator.stopping) return { ...readWorkspace(root), ...workspaceRuntimePaths(root) };
   return (runtime.workspaceWatches ??= new WorkspaceWatchCache()).read(root, force);
 }
 

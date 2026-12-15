@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { runtime } from "./runtime";
 import { workspaceNameError } from "../project-name";
+import { managedLogs, runtimeRoot } from "../runtime-paths";
 import { initializeProjectGit } from "./project-git";
 
 export type ProjectFile = { path: string; content: string };
@@ -33,19 +34,18 @@ export function workspaceDisplayPath(path: string) {
   if (isAbsolute(fromHome) || fromHome === ".." || fromHome.startsWith(`..${sep}`)) return path;
   return `~/${fromHome.split(sep).join("/")}`;
 }
-export function includedPath(path: string) {
+export function includedPath(path: string, includeRuntime = false) {
   return !path.split("/").some(part => omittedNames.has(part))
-    && path !== "logs" && !path.startsWith("logs/")
     && path !== "data" && !path.startsWith("data/")
-    && path !== ".webuse/executions" && !path.startsWith(".webuse/executions/")
-    && path !== ".webuse/selectors.json";
+    && !`${path}/`.includes("/.webuse/state/")
+    && (includeRuntime || !runtimeRoot(path));
 }
-export function validFilePath(path: string) {
+export function validFilePath(path: string, includeRuntime = false) {
   return !!path && !path.includes("\\") && !path.includes(":") && !path.includes("\0")
-    && path.split("/").every(part => !!part && part !== "." && part !== "..") && includedPath(path);
+    && path.split("/").every(part => !!part && part !== "." && part !== "..") && includedPath(path, includeRuntime);
 }
-function safePath(root: string, path: string) {
-  if (!validFilePath(path)) throw new Error(`Invalid or excluded project path: ${path}`);
+function safePath(root: string, path: string, includeRuntime = false) {
+  if (!validFilePath(path, includeRuntime)) throw new Error(`Invalid or excluded project path: ${path}`);
   if (lstatSync(root).isSymbolicLink()) throw new Error("Workspace root must not be a symlink.");
   let target = root;
   const parts = path.split("/");
@@ -101,8 +101,38 @@ export function readWorkspace(root: string) {
   return { files, omitted, revision: revisionOf(manifest) };
 }
 
+// List runtime files on demand without hashing their contents into code revisions.
+export function workspaceRuntimePaths(root: string) {
+  const logPaths: string[] = [], runtimePaths: string[] = [], emptyFolders: string[] = [];
+  function visit(directory: string) {
+    const full = join(root, directory);
+    try {
+      if (!lstatSync(full, { throwIfNoEntry: false })?.isDirectory()) return;
+      let empty = true;
+      for (const entry of readdirSync(full, { withFileTypes: true })) {
+        const path = `${directory}/${entry.name}`;
+        if ((!entry.isDirectory() && !entry.isFile()) || !validFilePath(path, true)) continue;
+        empty = false;
+        if (entry.isDirectory()) visit(path);
+        else {
+          const group = runtimeRoot(path);
+          if ((group === managedLogs || group === "logs") && !path.includes("/.sqlite-migration")) logPaths.push(path);
+          else if (group) runtimePaths.push(path);
+        }
+      }
+      if (empty && directory !== "logs") emptyFolders.push(directory);
+    } catch (error) {
+      // Rotation or deletion can remove a directory during enumeration.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+  visit(".webuse");
+  visit("logs");
+  return { logPaths: logPaths.sort(), runtimePaths: runtimePaths.sort(), emptyFolders: emptyFolders.sort() };
+}
+
 export function readWorkspaceFile(root: string, path: string, offset = 0) {
-  const target = safePath(root, path);
+  const target = safePath(root, path, true);
   if (!lstatSync(target).isFile()) throw new Error("Select a regular file.");
   const descriptor = openSync(target, "r");
   try {

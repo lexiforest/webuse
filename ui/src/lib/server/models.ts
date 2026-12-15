@@ -1,9 +1,10 @@
-import { configPath } from "./global-config";
+import { configPath, globalAgentsPath } from "./global-config";
 import { spawn } from "node:child_process";
 import { pythonCommand } from "./python";
 import { effectiveSettings, hasModelSettings, modelDefaults, savedSettings } from "./settings";
 import { optionalTokens, resolveModelLimits, type LimitOverrides, type ServingLimits } from "./model-limits";
 import { monitoringConnection } from "./monitoring";
+import { workspaceDisplayPath } from "./workspace";
 
 export type ModelChoice = { model: string; baseUrl: string; provider: string };
 type LlmSettings = { model: string; baseUrl: string; apiKey: string } & LimitOverrides;
@@ -12,18 +13,24 @@ type Probe = { localModels: ModelChoice[]; models: string[]; configured: LlmSett
 // Keep HTTP and local-provider discovery in Python/curl_cffi. Credentials go over
 // stdin, never command arguments, logs, or the public status response.
 const script = `import json, sys
-from webuse.llm import discover_local_openai_settings, openai_model_ids
-from webuse.model_metadata import serving_model_limits
+from webuse.llm import ANTHROPIC_BASE_URL, discover_local_openai_settings, openai_model_ids
+from webuse.model_metadata import anthropic_models, serving_model_limits
 settings = json.load(sys.stdin)
 local = discover_local_openai_settings(timeout=0.5)
 result = {"localModels": [{"model": s.model, "baseUrl": s.base_url, "provider": s.provider} for s in local], "models": [], "configured": settings}
+anthropic = settings.get("baseUrl", "").rstrip("/") == ANTHROPIC_BASE_URL
 if settings.get("baseUrl"):
     try:
-        result["models"] = openai_model_ids(settings["baseUrl"], settings.get("apiKey", ""))
+        if anthropic:
+            models = anthropic_models(settings.get("apiKey", ""))
+            result["models"] = list(models)
+            result["limits"] = models.get(settings.get("model"), {})
+        else:
+            result["models"] = openai_model_ids(settings["baseUrl"], settings.get("apiKey", ""))
     except Exception:
         result["error"] = "Cannot list models at the configured endpoint. Check the URL, credentials, and server."
 selected = settings if any(settings.get(key) for key in ("baseUrl", "model", "apiKey")) else ({"model": local[0].model, "baseUrl": local[0].base_url} if local else {})
-if selected.get("baseUrl") and selected.get("model"):
+if not anthropic and selected.get("baseUrl") and selected.get("model"):
     provider = next((s.provider for s in local if s.base_url == selected["baseUrl"] and s.model == selected["model"]), "")
     result["limits"] = serving_model_limits(selected["baseUrl"], selected["model"], selected.get("apiKey", ""), provider=provider)
 print(json.dumps(result))
@@ -77,24 +84,34 @@ export async function resolvedModel() {
   return { settings, limits: resolveModelLimits(settings, result.limits) };
 }
 
-export async function modelStatus() {
+export async function modelStatus(includeModels = false) {
   const result = await probe(effectiveSettings().llm);
   const configured = result.configured;
   const explicit = hasModelSettings(configured);
   const selected = explicit ? configured : result.localModels[0];
+  const ids = configured.baseUrl.startsWith("https://generativelanguage.googleapis.com/")
+    ? result.models.map(id => id.replace(/^models\//, "")) : result.models;
   const connected = !!selected?.model && (explicit
-    ? result.models.includes(selected.model)
+    ? ids.includes(selected.model) || result.models.includes(selected.model)
     : true);
   const limits = resolveModelLimits({ ...selected, model: selected?.model || "", baseUrl: selected?.baseUrl || "", contextWindow: optionalTokens(configured.contextWindow, "Context window"), maxOutputTokens: optionalTokens(configured.maxOutputTokens, "Maximum output tokens") }, result.limits);
   return {
     connected, model: selected?.model || "", baseUrl: selected?.baseUrl || "",
     source: explicit ? "configured" : "discovered", localModels: result.localModels,
+    ...(includeModels && explicit ? { availableModels: ids } : {}),
     limits,
-    message: connected ? (limits.contextWindow ? "Model available. Streaming and tool support depend on the model." : "Model available, but its context window is unknown. Configure it in Settings before using Harness.")
+    message: connected ? (limits.contextWindow ? "Model available. Streaming and tool support depend on the model." : "Model available, but its context window is unknown. Configure it in Settings before using the agent.")
       : result.error || (explicit ? "The configured model was not found at this endpoint." : "No local model found. Start a supported local model server or configure a provider."),
   };
 }
 
 export async function settingsPayload() {
-  return { configPath: configPath(), settings: savedSettings(), effectiveSettings: { ...effectiveSettings(), llm: await resolvedLlm(), monitoring: await monitoringConnection() } };
+  const path = configPath();
+  return {
+    configPath: path,
+    configDisplayPath: workspaceDisplayPath(path),
+    globalAgentsDisplayPath: workspaceDisplayPath(globalAgentsPath()),
+    settings: savedSettings(),
+    effectiveSettings: { ...effectiveSettings(), llm: await resolvedLlm(), monitoring: await monitoringConnection() },
+  };
 }

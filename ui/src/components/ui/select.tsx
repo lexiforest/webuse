@@ -17,23 +17,24 @@ type SelectTriggerProps<T extends ValidComponent = "button"> =
   SelectPrimitive.SelectTriggerProps<T> & {
     class?: string;
     children?: JSX.Element;
+    iconOnly?: boolean;
   };
 
 function SelectTrigger<T extends ValidComponent = "button">(
   props: PolymorphicProps<T, SelectTriggerProps<T>>,
 ) {
-  const [local, others] = splitProps(props as SelectTriggerProps, ["class", "children"]);
+  const [local, others] = splitProps(props as SelectTriggerProps, ["class", "children", "iconOnly"]);
 
   return (
     <SelectPrimitive.Trigger
       class={cn(
-        "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+        "webuse-field flex cursor-pointer items-center justify-between gap-2 [&>span]:truncate",
         local.class,
       )}
       {...others}
     >
       {local.children}
-      <SelectPrimitive.Icon
+      {!local.iconOnly && <SelectPrimitive.Icon
         as="svg"
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
@@ -47,7 +48,7 @@ function SelectTrigger<T extends ValidComponent = "button">(
       >
         <path d="m8 9 4-4 4 4" />
         <path d="m16 15-4 4-4-4" />
-      </SelectPrimitive.Icon>
+      </SelectPrimitive.Icon>}
     </SelectPrimitive.Trigger>
   );
 }
@@ -66,12 +67,12 @@ function SelectContent<T extends ValidComponent = "div">(
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         class={cn(
-          "relative z-50 min-w-32 overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md",
+          "relative z-50 min-w-32 max-w-[90vw] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md",
           local.class,
         )}
         {...others}
       >
-        <SelectPrimitive.Listbox class="m-0 p-1" />
+        <SelectPrimitive.Listbox class="m-0 max-h-64 overflow-y-auto p-1" />
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
@@ -95,7 +96,7 @@ function SelectItem<T extends ValidComponent = "li">(
       )}
       {...others}
     >
-      <SelectPrimitive.ItemLabel>{local.children}</SelectPrimitive.ItemLabel>
+      <SelectPrimitive.ItemLabel class="wrap-anywhere">{local.children}</SelectPrimitive.ItemLabel>
       <span class="absolute right-2 flex size-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
           <svg
@@ -117,4 +118,36 @@ function SelectItem<T extends ValidComponent = "li">(
   );
 }
 
-export { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue };
+type SelectOption<T> = { value: T; label: string };
+
+function SelectField<T extends string | number>(props: {
+  label: string;
+  options: SelectOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  class?: string;
+  labelClass?: string;
+  triggerClass?: string;
+}) {
+  return (
+    <Select
+      class={cn("flex min-w-0 flex-col gap-1.5", props.class)}
+      options={props.options}
+      value={props.options.find(option => option.value === props.value) ?? null}
+      optionValue="value"
+      optionTextValue="label"
+      disabled={props.disabled}
+      onChange={option => option && props.onChange(option.value)}
+      itemComponent={item => <SelectItem item={item.item}>{item.item.rawValue.label}</SelectItem>}
+    >
+      <SelectLabel class={props.labelClass}>{props.label}</SelectLabel>
+      <SelectTrigger class={props.triggerClass}>
+        <SelectValue<SelectOption<T>>>{state => state.selectedOption().label}</SelectValue>
+      </SelectTrigger>
+      <SelectContent />
+    </Select>
+  );
+}
+
+export { Select, SelectContent, SelectField, SelectItem, SelectLabel, SelectTrigger, SelectValue };

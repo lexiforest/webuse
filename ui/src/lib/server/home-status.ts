@@ -41,7 +41,7 @@ export function homeOverview(filter: { projectId?: number; query?: string } = {}
     const project = byId.get(row.project_id); if (!project) continue;
     const running = runtime.assistantTurns.get(project.id)?.sessionId === row.id;
     const item = { id: `thread-${row.id}`, projectId: project.id, project: project.name, title: row.title || "Untitled thread", href: `/projects/${project.id}/threads/${row.id}`, at: row.updated_at };
-    if (running || row.pending) active.push({ ...item, detail: running ? `Harness working${row.pending ? ` · ${row.pending} queued` : ""}` : `${row.pending} pending message${row.pending === 1 ? "" : "s"}`, state: running ? "running" : "queued" });
+    if (running || row.pending) active.push({ ...item, detail: running ? `Agent working${row.pending ? ` · ${row.pending} queued` : ""}` : `${row.pending} pending message${row.pending === 1 ? "" : "s"}`, state: running ? "running" : "queued" });
     const info = metadata(row.metadata);
     if (info.error && !info.stopped && !running && !row.pending) attention.push({ ...item, detail: String(info.error).slice(0, 240), state: "attention" });
   }

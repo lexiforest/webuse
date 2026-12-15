@@ -5,7 +5,7 @@ description: Use brimp's WebKit engine inside a registered Webuse spider.
 
 Use HTTP with `curl_cffi` when the page or its JSON endpoint contains the data.
 For content that requires JavaScript, use brimp directly in your crawler.
-Brimp installs with Webuse; see [platform setup](../../references/harness/#tools)
+Brimp installs with Webuse; see [platform setup](../../references/agent/#tools)
 for host requirements. `workspace_info.framework.browser` reports installed
 versions without testing browser startup.
 
@@ -96,7 +96,7 @@ engine's request count, scope checks, and rate controls. Use this pattern for
 targeted rendering, with finite navigation and selector timeouts.
 
 Each callback creates a fresh session. Cookies, headers, and proxy settings from
-the HTTP client or Harness's `browser_fetch` are not transferred. If login state
+the HTTP client or the agent's `browser_fetch` are not transferred. If login state
 must persist, manage a reusable browser session with explicit cleanup. WebKit
 does not support all proxy/profile options available in brimp's other engines.
 
@@ -106,5 +106,5 @@ navigation response; `page.current_url()` may change after JavaScript navigation
 
 For an `AsyncSpider`, run the complete blocking browser operation, including
 cleanup, with `asyncio.to_thread`; return HTML and URL to the async callback.
-Harness's `browser_fetch` is for inspection and truncates HTML. Generated crawler
+The agent's `browser_fetch` is for inspection and truncates HTML. Generated crawler
 code should use brimp directly, not Webuse's private inspection helper.

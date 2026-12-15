@@ -1,5 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
+import { TextField, TextFieldInput } from "~/components/ui/text-field";
 import { useNavigate, useParams } from "@solidjs/router";
 import { For, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import ExecutionViewerLayout, { type ExecutionSummary } from "~/components/ExecutionViewerLayout";
@@ -77,14 +78,16 @@ export default function Logs() {
 
   return (
     <ExecutionViewerLayout
-      title={t("Logs")} description={t("Stdout and stderr from active executions")}
+      title={t("Logs")}
       executions={executions} selectedExecutionId={selectedExecutionId} selectedExecution={selectedExecution}
       emptyContentTitle={t("Log output")} emptySelectionText={t("Select an execution to view logs.")}
       onSelectExecution={execution => navigate(`/executions/${execution.id}/logs`)}
     >
       <div class="space-y-2">
         <form class="flex gap-2" onSubmit={event => { event.preventDefault(); setQuery(search()); }}>
-          <input aria-label={t("Search logs")} class="min-w-0 flex-1 rounded bg-background px-3 py-2 text-sm" placeholder={t("Search retained logs")} maxLength={200} value={search()} onInput={event => setSearch(event.currentTarget.value)} />
+          <TextField class="flex-1" value={search()} onChange={setSearch}>
+            <TextFieldInput aria-label={t("Search logs")} placeholder={t("Search retained logs")} maxLength={200} />
+          </TextField>
           <Button variant="primary" type="submit">{t("Search")}</Button>
           <Button variant="secondary" type="button" onClick={() => void loadLogs("latest")}>{t("Latest / follow")}</Button>
         </form>

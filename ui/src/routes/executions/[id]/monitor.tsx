@@ -3,7 +3,7 @@ import { A, useParams } from "@solidjs/router";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { For, Show, Suspense, createEffect, createMemo, createSignal, on, onMount } from "solid-js";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "~/components/ui/select";
+import { SelectField } from "~/components/ui/select";
 import ValidationBadge from "~/components/ValidationBadge";
 import MetricChart from "~/components/MetricChart";
 import { panels, defaultPanels, type PanelData, type PanelId, type MonitoringConnection } from "~/lib/monitoring";
@@ -11,9 +11,7 @@ import { panels, defaultPanels, type PanelData, type PanelId, type MonitoringCon
 type Execution = { id: number; projectId: number; project: string; status: string; duration: string; startedAt: string; startedAtMs: number; finishedAtMs: number | null; sampleCount: number; metadata: Record<string, unknown> };
 type Overview = { execution: Execution; enabledPanels: PanelId[]; connection: MonitoringConnection };
 function TimeSelect(props: { label: string; value: number; options: { value: number; label: string }[]; onChange: (value: number) => void }) {
-  return <Select class="flex items-center gap-2" options={props.options} value={props.options.find(option => option.value === props.value)} optionValue="value" optionTextValue="label" onChange={option => option && props.onChange(option.value)} itemComponent={item => <SelectItem item={item.item}>{item.item.rawValue.label}</SelectItem>}>
-    <SelectLabel class="text-xs text-muted-foreground">{props.label}</SelectLabel><SelectTrigger class="w-40"><SelectValue<{ label: string }>>{state => state.selectedOption().label}</SelectValue></SelectTrigger><SelectContent />
-  </Select>;
+  return <SelectField {...props} class="flex-row items-center gap-2" labelClass="text-xs" triggerClass="w-40" />;
 }
 async function read<T>(url: string, signal?: AbortSignal, body?: unknown): Promise<T> {
   const response = await fetch(url, { signal, ...(body === undefined ? {} : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
@@ -138,7 +136,7 @@ export default function Monitoring() {
           <header class="mb-6 border-b border-border pb-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0"><div class="mb-2 text-xs text-muted-foreground">{t("Execution #")}{data().execution.id} <span class="mx-2 text-muted-foreground">/</span> {t("Metrics")}</div><h1 class="break-words text-2xl font-semibold text-foreground">{data().execution.project}</h1>
-                <div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span class={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${data().execution.status === "failed" ? "border-destructive/20 bg-destructive/10 text-destructive" : data().execution.status === "succeeded" ? "border-success/20 bg-success/10 text-success" : "border-primary/20 bg-primary/10 text-primary"}`}><span class={`h-1.5 w-1.5 rounded-full bg-current ${running() ? "motion-safe:animate-pulse" : ""}`} />{running() ? t("Live · {{status}}", { status: label(data().execution.status) }) : data().execution.finishedAtMs ? t("Finished · {{status}}", { status: label(data().execution.status) }) : label(data().execution.status)}</span><span>{data().execution.metadata.scheduled ? t("Scheduled") : data().execution.metadata.assistantSample ? t("Harness validation") : t("Manual")}</span><ValidationBadge metadata={data().execution.metadata} /><A href={`/executions/${id()}/logs`} class="text-primary hover:text-primary-hover hover:underline">{t("Logs")}</A><A href={`/executions/${id()}/data`} class="text-primary hover:text-primary-hover hover:underline">{t("Data")}</A></div>
+                <div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span class={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${data().execution.status === "failed" ? "border-destructive/20 bg-destructive/10 text-destructive" : data().execution.status === "succeeded" ? "border-success/20 bg-success/10 text-success" : "border-primary/20 bg-primary/10 text-primary"}`}><span class={`h-1.5 w-1.5 rounded-full bg-current ${running() ? "motion-safe:animate-pulse" : ""}`} />{running() ? t("Live · {{status}}", { status: label(data().execution.status) }) : data().execution.finishedAtMs ? t("Finished · {{status}}", { status: label(data().execution.status) }) : label(data().execution.status)}</span><span>{data().execution.metadata.scheduled ? t("Scheduled") : data().execution.metadata.assistantSample ? t("Agent validation") : t("Manual")}</span><ValidationBadge metadata={data().execution.metadata} /><A href={`/executions/${id()}/logs`} class="text-primary hover:text-primary-hover hover:underline">{t("Logs")}</A><A href={`/executions/${id()}/data`} class="text-primary hover:text-primary-hover hover:underline">{t("Data")}</A></div>
                 <p class="mt-2 text-xs text-muted-foreground">{t("Started")} {new Date(data().execution.startedAtMs).toLocaleString(locale())}{data().execution.metadata.reason ? ` · ${String(data().execution.metadata.reason)}` : ""}</p>
               </div>
             </div>

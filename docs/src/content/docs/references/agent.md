@@ -1,10 +1,10 @@
 ---
-title: "Harness"
-description: "Tools, execution limits, model context, and session behavior of the built-in coding assistant."
+title: "Webuse Agent"
+description: "Tools, execution limits, model context, and session behavior of the built-in coding agent."
 ---
 
-For your first crawler, follow [Quick Start](../../user-guide/harness/).
-This page describes how Harness works while it edits and tests a project.
+For your first crawler, follow [Build with the Agent](../../user-guide/webuse-agent/).
+This page describes how the agent works while it edits and tests a project.
 
 ## How a Turn Works
 
@@ -21,25 +21,25 @@ Your request → model → tool call → tool result → model → reply
 The model can make several tool calls before replying. Tool activity appears
 in the conversation as it happens.
 
-![Harness conversation with tool activity and a summary of crawler changes.](/screenshots/harness/07-harness-conversation.png)
+![Agent conversation with tool activity and a summary of crawler changes.](/screenshots/agent/07-agent-conversation.png)
 
 | Input | Purpose |
 | --- | --- |
 | System prompt | Identifies the project and selected file; directs the agent to the bundled skill. |
-| Global agents.md | Shared instructions saved in Settings, applied to all projects. |
+| Global `AGENTS.md` | Shared instructions in `~/.webuse/AGENTS.md`, applied to all projects. |
 | Project `AGENTS.md` | Instructions read from the project root, taking precedence over global defaults. |
 | Webuse skill | Explains crawler creation, testing, debugging, and documentation lookup. |
 | Scrapy migration skill | Guides complete project conversion and focused validation without requiring a full crawl. |
 | `workspace_info` | Reports the actual runtime, files, capabilities, and limits. |
 | Runtime configuration | Supplies endpoints and credentials to executing code. |
 
-Harness reads the installed Webuse documentation before inspecting framework
+The agent reads the installed Webuse documentation before inspecting framework
 source. It can use targeted source reads for debugging. Ambient Pi extensions,
 skills, and credentials are not loaded.
 
-**Convert a Scrapy project** on **Projects** or **New project** copies a local
+**Convert a Scrapy project** on **New project** copies a local
 source directory into a new workspace and starts a conversion conversation.
-An empty project conversation also offers a conversion starter. Harness reads
+An empty project conversation also offers a conversion starter. The agent reads
 the bundled migration skill for these requests; `workspace_info` reports its
 path as `skills.scrapyMigration`. See [Scrapy conversion](../../user-guide/vs-scrapy/#convert-a-scrapy-project).
 
@@ -51,16 +51,17 @@ See [Global agents.md](../../user-guide/settings/#global-agentsmd) for setup.
 ## Tools
 
 Configure the model using the [compatibility table](../../user-guide/settings/#model-compatibility).
-Harness, workspace chat, and monitoring keep conversation history locally. For direct
-Google Gemini endpoints, Pi's native adapter removes an `/openai` suffix from
-Google's versioned base URL.
+Webuse Agent, workspace chat, and monitoring keep conversation history locally.
+Pi uses Anthropic Messages for direct Claude requests and OpenAI-compatible
+Responses for Claude through OpenRouter. For direct Gemini requests, Pi removes
+the `/openai` suffix from Google's versioned base URL.
 
 Server-side search is enabled automatically for GPT (excluding GPT-OSS), Grok,
 Gemini, and DeepSeek model names, including names with a provider prefix.
 GPT/Grok and Gemini gateways receive `web_search`; direct Gemini receives
 `googleSearch`; DeepSeek receives `deepseek_web_search` (`web_search` for
 `deepseek-v4-pro`). The endpoint and selected model must support that tool.
-Other models use Responses without a search declaration. There is no automatic
+Other models receive no provider-side search declaration. There is no automatic
 fallback to Chat Completions if the endpoint rejects the request.
 
 Search runs at the provider and may incur provider charges. It is not a local
@@ -88,16 +89,42 @@ These tools are called by the model; you can request their work in ordinary chat
 
 For example:
 
-> Inspect the failed execution. Explain what the response diagnostics show,
-> check the selectors, and test your correction on two pages.
+```prompt
+Inspect the failed execution. Explain what the response diagnostics show, check the selectors, and test your correction on two pages.
+```
 
-You can also ask: “Run this crawler every day at 02:00 UTC,” “Start a full crawl,”
-or “Stop execution 42.” Full executions continue after the chat turn ends.
-Confirm a stop with `inspect_execution`; stopping a run does not disable its
-schedule. Ask “Pause execution 42” or “Resume execution 42” for a full crawl using
-the default Webuse command and SQLite request state. Pause stops its process;
-resume replays unfinished requests and preserves existing records. Custom commands
-and sample crawls cannot pause. See [Crawl State](../../advanced/state/#recovery-and-concurrency).
+You can schedule a recurring crawl or start one immediately.
+
+```prompt
+Run this crawler every day at 02:00 UTC.
+```
+
+```prompt
+Start a full crawl.
+```
+
+Full executions continue after the chat turn ends. To control a run, replace
+`42` with its execution ID.
+
+```prompt
+Stop execution 42.
+```
+
+Confirm a stop with `inspect_execution`. Stopping a run leaves its schedule active.
+To keep unfinished work for later, pause a full crawl that uses the default
+Webuse command and SQLite request state.
+
+```prompt
+Pause execution 42.
+```
+
+```prompt
+Resume execution 42.
+```
+
+Pause stops the process. Resume replays unfinished requests and preserves
+existing records. Custom commands and sample crawls cannot pause.
+See [Crawl State](../../advanced/state/#recovery-and-concurrency).
 Use Project Settings to change the display name. The workspace path stays unchanged.
 
 `fetch_page` uses its own request settings. Its result may differ from the
@@ -129,10 +156,10 @@ keep them out of prompts, skill text, and generated source.
 
 `ask_user` displays a question card in the conversation. Choose an option, enter
 text, or both, then select **Submit answer**. **Skip question** returns a cancelled
-result without granting permission; **Stop** cancels the assistant turn as well.
+result without granting permission. **Stop** cancels the agent's turn as well.
 Questions and answers are saved in SQLite and survive page refreshes. A server
 restart cancels interrupted questions; send a message to continue the conversation.
-Time spent waiting for an answer does not consume the Harness turn time limit.
+Time spent waiting for an answer does not count toward the agent's turn limit.
 Answers record decisions, not service configuration. `workspace_info.providerCatalog`
 lists built-in provider recommendations, including partners that require signup
 or configuration. Runtime service availability is reported separately. See the
@@ -152,12 +179,12 @@ or configuration. Runtime service availability is reported separately. See the
 Webuse Python and execution-inspection tool output is bounded to 24,000
 characters. Inspection reports `truncated` when it drops entries to fit.
 
-In **Settings → Harness**, optionally set a tool-call count or turn time limit.
+In **Settings → Agent**, optionally set a tool-call count or turn time limit.
 Blank or `0` means unlimited. Changes apply to the next turn.
 The `codemode` call and each tool it invokes count toward the tool-call limit.
 Nested calls appear in tool activity and retain the underlying tool's limits.
 
-![Harness settings with tool-call and turn time limits.](/screenshots/harness/13-harness-limits.png)
+![Agent settings with tool-call and turn time limits.](/screenshots/agent/13-agent-limits.png)
 
 A turn limit lets the current tool finish, then saves a continuation note.
 Send **continue** to resume with a fresh budget. **Stop** requests cancellation
@@ -172,7 +199,7 @@ project registry, plus execution records and Pi session entries in separate tabl
 
 | Action | Effect |
 | --- | --- |
-| Harness edit | Saved immediately. |
+| Agent edit | Saved immediately. |
 | **Save files** | Saves changes made in the UI editor. |
 | **Reload files** | Loads external file changes into the editor. |
 | **Save project** | Saves files and project settings, including the schedule. |
@@ -202,20 +229,20 @@ The default command is `webuse crawl PROJECT_DIRECTORY`. Set `crawl_command` in
 | `WEBUSE_MAX_REQUESTS` | Enforce this request budget for sample runs. |
 
 The orchestrator enforces the sample deadline. Custom commands must enforce
-their own request limit. See [Custom commands](../../user-guide/dashboard/#custom-commands).
+their own request limit. See [Custom crawl commands](../../advanced/custom-commands).
 
 ## Sessions and Notifications
 
-Each project has a Harness conversation at `/projects/<id>`. Reopen it from
+Each project has a conversation with the agent at `/projects/<id>`. Reopen it from
 **Projects**. **New** creates another project when you send the first message.
 
-You can keep typing and sending messages while Harness works. They appear as
+You can keep typing and sending messages while the agent works. They appear as
 **Queued** and run in order after the current turn, using the latest project files.
 The server keeps processing the queue when you navigate away or close the tab.
 **Stop** cancels the active turn and queued messages. After a server restart,
 reopen the project to resume messages that were still queued.
 
-Harness suggests a title after the first completed turn. Failed naming is retried
+The agent suggests a title after the first completed turn. Failed naming is retried
 after a later completed turn; manually chosen names are kept.
 
 | Event | What happens |
@@ -225,7 +252,7 @@ after a later completed turn; manually chosen names are kept.
 | Click **Stop** | The active turn is cancelled; completed work stays saved. |
 | Restart the server | Saved conversations and files remain; active turns do not automatically resume. |
 
-Enable **Settings → Harness notifications** for browser completion notices.
+Enable **Settings → Agent notifications** for browser completion notices.
 Keep at least one Webuse tab open. Browser permission and background-tab
 scheduling affect delivery; in-app notices remain available.
 
@@ -235,7 +262,7 @@ A model catalog entry alone does not establish endpoint compatibility. See
 [Model compatibility](../../user-guide/settings/#model-compatibility) for the
 protocol and streaming requirements, and Settings for connection configuration.
 
-Harness resolves model limits in this order:
+The agent resolves model limits in this order:
 
 1. Explicit context and output limits in settings.
 2. Serving metadata from the endpoint.
@@ -255,7 +282,7 @@ llm:
   max_output_tokens: 8192
 ```
 
-Settings edits the same global YAML configuration used by Python and Harness;
+Settings edits the same global YAML configuration used by Python and Webuse Agent;
 environment variables take precedence over its model settings.
 Blank limit fields select automatic detection. Changing the endpoint or model
 in Settings clears manual limits.
@@ -272,7 +299,7 @@ Failed recovery, truncated output, and missing final replies are reported;
 completed file edits remain saved.
 
 For implementation details and budget calculations, see
-[Harness Internals](../../advanced/harness-internals/#model-context).
+[Agent Internals](../../advanced/agent-internals/#model-context).
 
 ## Response Diagnostics
 

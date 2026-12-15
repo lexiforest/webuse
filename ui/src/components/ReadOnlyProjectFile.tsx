@@ -1,6 +1,7 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Show, createEffect, createSignal, on, onCleanup } from "solid-js";
 import { Button } from "~/components/ui/button";
+import { runtimeRoot } from "~/lib/runtime-paths";
 
 type FilePage = { content: string; binary: boolean; size: number; nextOffset: number | null };
 
@@ -36,6 +37,9 @@ export default function ReadOnlyProjectFile(props: { projectId: number; path: st
       <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-xs text-muted-foreground">
         <span>{t("Read-only")}</span>
         <Show when={page()}>{value => <span>· {value().size.toLocaleString(locale())} {t("bytes")}</span>}</Show>
+        <Show when={runtimeRoot(props.path)}>
+          <Button type="button" variant="secondary" disabled={loading()} onClick={() => setOffsets(current => [...current])}>{t("Refresh")}</Button>
+        </Show>
         <Show when={offsets().length > 1 || page()?.nextOffset != null}>
           <div class="ml-auto flex items-center gap-2">
             <Button type="button" variant="secondary" disabled={loading() || offsets().length === 1} onClick={() => setOffsets(value => value.slice(0, -1))}>{t("Previous page")}</Button>

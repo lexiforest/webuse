@@ -9,12 +9,12 @@ Visit [Webuse Cloud](https://impersonate.pro/webuse) for hosted service informat
 
 ## Available locally
 
-The open-source package provides the Python framework, Harness, the dashboard,
+The open-source package provides the Python framework, Webuse Agent, the dashboard,
 fixed schedules, execution logs and output downloads, and background monitoring.
 Local use does not require a Cloud account. You can supply your own model
 credentials, proxy settings, browser code, and other service integrations.
 
-The local Harness reports Cloud deployment, managed proxies, hosted browsers,
+The local agent reports Cloud deployment, managed proxies, hosted browsers,
 CAPTCHA solving, and hosted extraction as unavailable built-in services.
 Its `browser_fetch` tool uses local Brimp/WebKit. A provider recommendation in
 the catalog does not configure or enable that provider.
@@ -30,7 +30,7 @@ The following managed services are **coming soon**:
 - Integrated monitoring and streaming logs.
 - Failure diagnosis from logs and failed responses.
 - Data sanity checks and alerts.
-- Isolated workspaces for Harness, coding agents, and crawler execution.
+- Isolated workspaces for Webuse Agent, external coding agents, and crawler execution.
 - An integrated LLM API for agentic crawlers and analysis, with replaceable providers.
 
 Deployment instructions, service APIs, pricing, and paid-service allowances will

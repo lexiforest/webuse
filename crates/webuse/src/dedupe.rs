@@ -24,7 +24,7 @@ pub(crate) fn utc() -> String {
     "UTC".into()
 }
 fn request_path() -> PathBuf {
-    "state/request.sqlite".into()
+    ".webuse/state/request.sqlite".into()
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -142,7 +142,64 @@ pub(crate) fn now() -> f64 {
         .as_secs_f64()
 }
 
+/// Move only the requested default. Never replace a newer checkpoint or database.
+pub fn migrate_state_file(path: &Path) -> Result<()> {
+    let Some(project) = path.ancestors().nth(3) else {
+        return Ok(());
+    };
+    let state = project.join(".webuse/state");
+    if path.parent() != Some(&state) || path.try_exists()? {
+        return Ok(());
+    }
+    let old_dir = project.join("state");
+    let old = old_dir.join(path.file_name().unwrap());
+    if !old.is_file() {
+        return Ok(());
+    }
+    for entry in [&old_dir, &old, &project.join(".webuse"), &state, path] {
+        ensure!(
+            !entry.is_symlink(),
+            "Cannot migrate state through a symbolic link: {}",
+            entry.display()
+        );
+    }
+    if path.extension().is_some_and(|ext| ext == "sqlite") {
+        let table = if path.ends_with("request.sqlite") {
+            "requests"
+        } else {
+            "items"
+        };
+        let db = Connection::open_with_flags(&old, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        db.busy_timeout(Duration::ZERO)?;
+        db.execute_batch("BEGIN EXCLUSIVE")?;
+        if !db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name IN (?, ?) AND sql LIKE '%fetched_at%' AND sql LIKE '%window%')",
+            params![table, format!("rust_{table}")], |row| row.get::<_, bool>(0),
+        )? {
+            return Ok(());
+        }
+        db.execute_batch("COMMIT")?;
+        drop(db);
+        for suffix in ["sqlite-wal", "sqlite-shm", "sqlite-journal"] {
+            ensure!(
+                !old.with_extension(suffix).try_exists()?,
+                "Close other crawls before migrating {}",
+                old.display()
+            );
+        }
+    }
+    std::fs::create_dir_all(state)?;
+    std::fs::hard_link(&old, path)?;
+    std::fs::remove_file(old)?;
+    let _ = std::fs::remove_dir(old_dir);
+    Ok(())
+}
+
 pub(crate) fn connect(path: &Path) -> Result<Connection> {
+    if path.ends_with(".webuse/state/request.sqlite") || path.ends_with(".webuse/state/item.sqlite")
+    {
+        migrate_state_file(path)?;
+    }
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
     }

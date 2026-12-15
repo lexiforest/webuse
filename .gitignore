@@ -29,6 +29,8 @@ htmlcov/
 
 # Local runtime data
 /state/
+.webuse/state/
+.webuse/logs/
 webuse-projects/
 .getkit/
 selectors.json

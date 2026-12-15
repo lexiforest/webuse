@@ -275,3 +275,11 @@ def test_model_listing_passes_credentials_without_redirects(monkeypatch):
 
     monkeypatch.setattr(llm.requests, "get", get)
     assert llm.openai_model_ids("https://model.example/v1/", "test-key") == ["a", "b"]
+
+
+def test_anthropic_sampling_options_are_endpoint_specific():
+    options = {"temperature": 0, "top_p": 0.2, "max_tokens": 1024}
+    assert llm.completion_options("https://api.anthropic.com/v1/", **options) == {
+        "max_tokens": 1024
+    }
+    assert llm.completion_options("https://openrouter.ai/api/v1", **options) == options

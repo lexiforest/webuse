@@ -22,6 +22,7 @@ and engines.
 | `crawl.py` | Load registered spiders, apply overrides and a shared request budget, and stream processed records to the output file during execution. |
 | `websocket.py` | Send and receive WebSocket messages through curl_cffi, with sync and async handlers. |
 | `serve.py` | Check the bundled UI and Node runtime, launch the server, wait for readiness, open a browser, and stop the process on exit. |
+| `mcp.py` | Load the optional SDK and start the stdio tools in `webuse/mcp_server.py`. |
 
 ## Command flow
 

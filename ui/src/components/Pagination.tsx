@@ -1,6 +1,10 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
-import { For, createEffect, createSignal } from "solid-js";
+import { SelectField } from "~/components/ui/select";
+import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
+import { createEffect, createSignal } from "solid-js";
+
+const pageSizes = [10, 20, 50, 100].map(value => ({ value, label: String(value) }));
 
 type PaginationProps = {
   page: number;
@@ -27,20 +31,19 @@ export default function Pagination(props: PaginationProps) {
         {t("Showing {{start}}–{{end}} of {{total}}", { start: startItem().toLocaleString(locale()), end: endItem().toLocaleString(locale()), total: props.totalItems.toLocaleString(locale()) })} {label(itemLabel())}
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <label class="flex items-center gap-2">{t("Per page")} <select class="rounded border border-input bg-background px-2 py-1.5 text-foreground" value={props.pageSize} disabled={props.loading}
-            onChange={event => props.onPageSizeChange(Number(event.currentTarget.value))}>
-            <For each={[10, 20, 50, 100]}>{size => <option value={size} selected={size === props.pageSize}>{size}</option>}</For>
-          </select>
-        </label>
+        <SelectField class="flex-row items-center gap-2" labelClass="text-xs" triggerClass="w-20"
+          label={t("Per page")} options={pageSizes} value={props.pageSize} disabled={props.loading}
+          onChange={value => props.onPageSizeChange(value)} />
         <form class="flex items-center gap-2" onSubmit={event => {
           event.preventDefault();
           const value = Number(jump());
           if (!Number.isSafeInteger(value) || value < 1 || value > totalPages()) return;
           props.onPageChange(value);
         }}>
-          <label class="flex items-center gap-2">{t("Page")} <input class="w-20 rounded border border-input bg-background px-2 py-1.5 text-foreground" type="number" min="1" max={totalPages()} step="1" required
-              value={jump()} disabled={props.loading} onInput={event => setJump(event.currentTarget.value)} />
-          </label>
+          <TextField class="flex-row items-center gap-2" value={jump()} disabled={props.loading} required onChange={setJump}>
+            <TextFieldLabel class="text-xs">{t("Page")}</TextFieldLabel>
+            <TextFieldInput class="w-20" type="number" min="1" max={totalPages()} step="1" />
+          </TextField>
           <Button variant="secondary" type="submit" disabled={props.loading}>{t("Go")}</Button>
         </form>
         <Button variant="secondary"
