@@ -1,6 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
 import { useLocation, useNavigate, useParams, useSearchParams } from "@solidjs/router";
-import { Show, createEffect, createSignal, onCleanup } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 
 import ProjectForm, { type ProjectFormTab, type ProjectFormValue } from "~/components/ProjectForm";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/Tabs";
@@ -15,7 +15,7 @@ export default function ProjectEditorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [search] = useSearchParams();
-  const sessionId = () => Number(params.threadId || search.thread) || undefined;
+  const sessionId = createMemo(() => Number(params.threadId || search.thread) || undefined);
   const [project, setProject] = createSignal<ProjectDetail>();
   const [error, setError] = createSignal<string>();
   const [expanded, setExpanded] = createSignal(false);

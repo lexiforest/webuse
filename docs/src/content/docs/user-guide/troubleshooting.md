@@ -23,7 +23,7 @@ sample before changing the crawler or its infrastructure.
 | Browser wait fails | Browser startup versus missing rendered content. | Check platform support, script errors, and whether the wait selector matches exactly one element. |
 | Pipelines require `BaseModel` items | Item model and pipeline configuration. | Set `Spider.item_model`, return model items, or configure the extraction item's `item_model`. |
 | Data preview is empty | Original output files and preview instrumentation. | Custom commands can produce valid files without previews; write under `WEBUSE_DATA_DIR`. |
-| Monitor charts are blank | Prometheus connection and instrumentation. | Follow [Monitoring setup](../../advanced/monitoring/); logs and files work independently. |
+| Monitor charts are blank | Prometheus connection and instrumentation. | [Check the exporter and dashboard connection](../prometheus#if-the-charts-are-blank). |
 | Model is listed but a turn fails | Required API, streaming, and tool support. | Check [Model compatibility](../settings/#model-compatibility); discovery does not test inference. |
 
 ## Compare one variable at a time

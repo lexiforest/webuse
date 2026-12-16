@@ -11,5 +11,3 @@ export function conversionPrompt(behavior: ConversionBehavior) {
     "Report what was converted, changed intentionally, blocked, and unverified. Do not replace missing behavior with placeholders or claim untested production equivalence.",
   ].join("\n\n");
 }
-
-export const conversionStarter = "Convert this Scrapy project to Webuse. First ask whether its existing behavior must be preserved or may be adapted. Use the webuse-scrapy-migration skill and focused validation; do not run a full crawl.";

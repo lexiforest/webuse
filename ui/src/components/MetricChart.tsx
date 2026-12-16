@@ -38,12 +38,12 @@ export default function MetricChart(props: { series: MetricSeries[]; group: stri
   });
   createEffect(() => {
     mode();
-    if (!chart()) return;
-    const colors = themeColors();
     const instance = chart();
+    if (!instance) return;
+    const colors = themeColors();
     const series = props.series;
-    const zoom = (instance?.getOption().dataZoom as { start?: number; end?: number }[] | undefined)?.[0];
-    instance?.setOption({
+    const zoom = (instance.getOption()?.dataZoom as { start?: number; end?: number }[] | undefined)?.[0];
+    instance.setOption({
       animation: false, backgroundColor: "transparent", aria: { enabled: true },
       textStyle: { color: colors.muted, fontFamily: "inherit" },
       tooltip: { backgroundColor: colors.card, borderColor: colors.border, textStyle: { color: colors.foreground }, trigger: "axis", renderMode: "richText", axisPointer: { type: "line" }, valueFormatter: (value: number) => `${metricValue(value, series[0]?.unit || "")} ${metricUnit(series[0]?.unit || "")}` },

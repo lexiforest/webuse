@@ -3,9 +3,9 @@ import ProjectRun from "~/components/ProjectRun";
 import { defaultExplorerLayout, type ExplorerLayout } from "~/lib/explorer-layout";
 import { runtimeRoot } from "~/lib/runtime-paths";
 import { projectSettings } from "~/lib/project-settings";
+import { createPromptDraft } from "~/lib/prompt-draft";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { useBeforeLeave, useNavigate } from "@solidjs/router";
-import { conversionStarter } from "~/lib/scrapy-conversion";
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import {
   FiAlertCircle,
@@ -230,7 +230,7 @@ export default function ProjectForm(props: ProjectFormProps) {
   const [expanded, setExpanded] = createSignal(false);
   const [harnessWidth, setHarnessWidth] = createSignal(352);
   const [resizingHarness, setResizingHarness] = createSignal(false);
-  const [harnessInput, setHarnessInput] = createSignal("");
+  const [harnessInput, setHarnessInput] = createPromptDraft(() => `project:${props.projectId}:${props.sessionId}`);
   const [harnessMessages, setHarnessMessages] = createSignal<HarnessMessage[]>([]);
   const [harnessError, setHarnessError] = createSignal<string>();
   const [harnessSessionId, setHarnessSessionId] = createSignal<number | undefined>(props.sessionId);
@@ -380,7 +380,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     harnessRequest = undefined;
     setExpanded(false);
     setHarnessSessionId(sessionId);
-    setHarnessInput(""); setHarnessMessages([]); setHarnessError(undefined);
+    setHarnessMessages([]); setHarnessError(undefined);
     setThreadTitle(t("Loading thread…")); setThinkingLevel("medium"); setThinkingSaving(false);
     setHarnessSending(false); setQueueSubmitting(false);
     setHarnessText(""); setHarnessThinking(""); setHarnessTools([]); setHarnessStatus("");
@@ -579,7 +579,7 @@ export default function ProjectForm(props: ProjectFormProps) {
     if (queueSubmitting() || saving() || thinkingSaving() || harnessLoading()) return;
     const generation = threadGeneration;
     const current = () => !disposed && generation === threadGeneration;
-    const prompt = harnessInput().trim();
+    const prompt = pendingMessageId ? "" : harnessInput().trim();
     if (!prompt && !pendingMessageId) {
       return;
     }
@@ -783,7 +783,6 @@ export default function ProjectForm(props: ProjectFormProps) {
         loading={harnessLoading()}
         disabled={!props.projectId}
         placeholder={props.projectId ? t("Ask about this project") : t("Save the project before using the agent")}
-        starter={{ label: t("Convert this Scrapy project to Webuse"), prompt: conversionStarter }}
         emptyTitle={t("No messages yet")}
         assistantName="webuse"
         onValueChange={value => {

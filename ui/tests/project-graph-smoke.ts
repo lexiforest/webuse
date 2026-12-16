@@ -148,6 +148,22 @@ const selected = projectGraph([
 ]);
 assert.deepEqual(node(selected, "Start: selected").seedUrls, ["https://second.example"]);
 
+const seeds = projectGraph([
+  file("webuse.yaml", `spiders:
+  catalog:
+    start_urls:
+      - "https://example.com/%E4%B9%A6?q=first%20edition&tag=C%2B%2B"
+      - "https://example.com/%E4%ZZ"
+  api: {path: spiders/api.py}
+`),
+  file("spiders/api.py", 'class Api(Spider):\n    start_urls = ["https://example.com/caf%C3%A9/%2520"]'),
+]);
+assert.deepEqual(node(seeds, "Start: catalog").seedUrls, [
+  "https://example.com/书?q=first edition&tag=C++",
+  "https://example.com/%E4%ZZ",
+]);
+assert.deepEqual(node(seeds, "Start: api").seedUrls, ["https://example.com/café/%20"]);
+
 const chains = projectGraph([file("webuse.yaml", `spiders:
   first:
     pages:

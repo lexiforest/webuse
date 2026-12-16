@@ -39,6 +39,7 @@ export const sections = [
         label: "Run and maintain",
         items: [
           { slug: "user-guide/dashboard" },
+          { slug: "user-guide/prometheus" },
           { slug: "user-guide/validate-data" },
           { slug: "user-guide/troubleshooting" },
           { slug: "user-guide/persistent-operation" },

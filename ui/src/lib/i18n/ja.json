@@ -265,7 +265,6 @@
   "Usage telemetry is off.": "利用状況のテレメトリーは無効です。",
   "← New project": "← 新規プロジェクト",
   "Convert a Scrapy project": "Scrapyプロジェクトを変換",
-  "Convert this Scrapy project to Webuse": "このScrapyプロジェクトをWebuseに変換",
   "Scrapy project directory": "Scrapyプロジェクトのディレクトリ",
   "Enter the local folder path on the computer running Webuse, usually the folder containing scrapy.cfg.": "Webuse実行中のコンピューター上のパスを入力してください。通常はscrapy.cfgがあるフォルダーです。",
   "New Webuse project name": "新しいWebuseプロジェクト名",

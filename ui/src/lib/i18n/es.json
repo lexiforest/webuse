@@ -265,7 +265,6 @@
   "Usage telemetry is off.": "La telemetría de uso está desactivada.",
   "← New project": "← Nuevo proyecto",
   "Convert a Scrapy project": "Convertir un proyecto Scrapy",
-  "Convert this Scrapy project to Webuse": "Convertir este proyecto Scrapy a Webuse",
   "Scrapy project directory": "Directorio del proyecto Scrapy",
   "Enter the local folder path on the computer running Webuse, usually the folder containing scrapy.cfg.": "Introduce la ruta local en el equipo que ejecuta Webuse, normalmente la carpeta que contiene scrapy.cfg.",
   "New Webuse project name": "Nombre del nuevo proyecto Webuse",

@@ -4,6 +4,5 @@ import { Show } from "solid-js";
 
 export default function Home() {
   const [search] = useSearchParams();
-  const drafts = new Map<string, string>();
-  return <Show when={String(search.conversation || "1")} keyed>{id => <HomeChat threadId={id} draft={drafts.get(id)} saveDraft={value => drafts.set(id, value)} />}</Show>;
+  return <Show when={String(search.conversation || "1")} keyed>{id => <HomeChat threadId={id} />}</Show>;
 }

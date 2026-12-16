@@ -104,6 +104,13 @@ new crawler processes read the updated defaults.
 `AGENTS.md` beside that file. Project settings and
 schedules live in each project's `webuse.yaml`; execution records remain in SQLite.
 
+## Monitoring
+
+[Start Prometheus and the StatsD exporter](../prometheus) to collect
+crawl metrics. In **Settings → Monitoring**, enter the **Prometheus URL**,
+click **Save & Apply**, then **Test saved connection**. The server uses
+`WEBUSE_PROMETHEUS_URL` when set, even if you save a different URL.
+
 ## Usage telemetry
 
 Telemetry defaults on when a receiving endpoint is configured. Check or clear

@@ -65,7 +65,6 @@ type HarnessProps = {
   onValueChange: (value: string) => void;
   onSubmit: () => void;
   onChatScroll?: (direction: "up" | "down") => void;
-  starter?: { label: string; prompt: string };
 };
 
 function renderMarkdown(text: string) {
@@ -208,7 +207,6 @@ export default function Harness(props: HarnessProps) {
             fallback={
               <div class="llm-empty">
                 <h2>{props.emptyTitle}</h2>
-                <Show when={props.starter}>{starter => <Button class="mt-4" type="button" variant="secondary" disabled={props.disabled || props.loading} onClick={() => { props.onValueChange(starter().prompt); composer.focus(); }}> {starter().label}</Button>}</Show>
               </div>
             }
           >

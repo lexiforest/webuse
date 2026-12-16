@@ -5,6 +5,7 @@ import { FiPlus } from "solid-icons/fi";
 import Harness, { type HarnessMessage, type ToolActivity } from "~/components/Harness";
 import type { ThinkingLevel } from "~/lib/thinking";
 import { createdProjectHref, type CreatedHomeProject } from "~/lib/home-project";
+import { createPromptDraft } from "~/lib/prompt-draft";
 import HomeHistory from "~/components/HomeHistory";
 import { Button } from "~/components/ui/button";
 
@@ -17,11 +18,11 @@ type Snapshot = {
   progress?: { text: string; thinking: string; tools: ToolActivity[]; status: string };
 };
 
-export default function HomeChat(props: { threadId: string; draft?: string; saveDraft: (value: string) => void }) {
+export default function HomeChat(props: { threadId: string }) {
   const { t } = useI18n();
   const submittedMessageIds = new Set<number>();
   const [snapshot, setSnapshot] = createSignal<Snapshot>({ messages: [], thinkingLevel: "medium", running: false });
-  const [value, setValue] = createSignal(props.draft || "");
+  const [value, setValue] = createPromptDraft(() => `home:${props.threadId}`);
   const [loading, setLoading] = createSignal(true);
   const [action, setAction] = createSignal<string>();
   const [error, setError] = createSignal<string>();
@@ -29,7 +30,6 @@ export default function HomeChat(props: { threadId: string; draft?: string; save
   const controller = new AbortController();
   let revision = 0, reading = false;
   const endpoint = `/api/home-assistant?thread_id=${encodeURIComponent(props.threadId)}`;
-  onCleanup(() => props.saveDraft(value()));
 
   function navigate(href: string) {
     window.history.pushState(null, "", href);

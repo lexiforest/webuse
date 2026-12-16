@@ -265,7 +265,6 @@
   "Usage telemetry is off.": "사용량 텔레메트리가 꺼져 있습니다.",
   "← New project": "← 새 프로젝트",
   "Convert a Scrapy project": "Scrapy 프로젝트 변환",
-  "Convert this Scrapy project to Webuse": "이 Scrapy 프로젝트를 Webuse로 변환",
   "Scrapy project directory": "Scrapy 프로젝트 디렉터리",
   "Enter the local folder path on the computer running Webuse, usually the folder containing scrapy.cfg.": "Webuse를 실행하는 컴퓨터의 로컬 폴더 경로를 입력하세요. 보통 scrapy.cfg가 있는 폴더입니다.",
   "New Webuse project name": "새 Webuse 프로젝트 이름",

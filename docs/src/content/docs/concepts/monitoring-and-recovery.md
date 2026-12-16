@@ -20,7 +20,7 @@ sample of the records.
 | Both pages fetched, half the records saved | Compare a missing book with the HTML the crawler received. Check the product selector and any rejected items. |
 | Both pages fetched, all titles present, prices blank | Inspect the price field on a single book. A selector can stop matching even when the page returns HTTP 200. |
 
-With [Prometheus configured](../../user-guide/dashboard#3-check-the-logs-and-records),
+With [Prometheus configured](../../user-guide/prometheus),
 **Monitor** shows request and item counts over time. Logs and output files
 are available without Prometheus.
 

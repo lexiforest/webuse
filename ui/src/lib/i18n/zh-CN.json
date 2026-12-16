@@ -265,7 +265,6 @@
   "Usage telemetry is off.": "使用遥测已关闭。",
   "← New project": "← 新建项目",
   "Convert a Scrapy project": "转换 Scrapy 项目",
-  "Convert this Scrapy project to Webuse": "将此 Scrapy 项目转换为 Webuse",
   "Scrapy project directory": "Scrapy 项目目录",
   "Enter the local folder path on the computer running Webuse, usually the folder containing scrapy.cfg.": "输入运行 Webuse 的计算机上的本地目录路径，通常是包含 scrapy.cfg 的目录。",
   "New Webuse project name": "新 Webuse 项目名称",

@@ -65,6 +65,9 @@ logs. It leaves staging and commits to you.
 
 ## 2. Run the Crawler
 
+For request counts, item totals, and charts, [set up Prometheus](../prometheus)
+before starting the crawl. Logs and saved records work without it.
+
 Open your project's **Run** tab, then click **Run** to queue the saved project
 files. The tab shows that project's execution history with **Monitor**, **Logs**,
 and **Data** links. Save pending file changes first. Opening the tab does not
@@ -108,10 +111,9 @@ Use the shared time range and refresh controls, or drag a chart's time slider to
 filter charts and logs. Data quality uses the execution's bounded preview (at most
 100 items / 1 MiB). Blank charts explain when telemetry is missing rather than showing zeros.
 
-Configure Prometheus in **Settings → Monitoring**, which edits the global YAML file.
-`WEBUSE_PROMETHEUS_URL` overrides the saved URL. Logs and saved
-records work without Prometheus. See [Monitoring Architecture](../../advanced/monitoring/)
-for Compose setup, available metrics, and instrumentation limits.
+If the charts are blank, [check the metrics connection](../prometheus#if-the-charts-are-blank).
+See [Monitoring Architecture](../../advanced/monitoring) for the available
+metrics and instrumentation limits.
 
 Click **Logs** on the execution's row to read its output. For a failed execution, look for an
 error message that explains what went wrong. You can take that message back to

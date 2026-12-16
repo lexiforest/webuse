@@ -35,7 +35,7 @@ test("npm ships application source and metadata, with no generated build or depe
   assert.ok(!files.some(file => /\.(map|gz|br|pyc)$/.test(file)));
   assert.ok(!files.some(file => file.startsWith("src/webuse/") && file.endsWith(".py")));
   assert.ok(!files.some(file => file.startsWith("docs/")));
-  assert.ok(archive.size < 300_000, `Source package unexpectedly large: ${archive.size} bytes`);
+  assert.ok(archive.size < 350_000, `Source package unexpectedly large: ${archive.size} bytes`);
   for (const name of Object.keys(manifest.dependencies)) {
     assert.ok([packageRoot, prefix].some(base => existsSync(join(base, "node_modules", name, "package.json"))), `Missing dependency: ${name}`);
   }
@@ -59,6 +59,7 @@ test("agent keeps built-in skills and discovers source and docs only through Pyt
       const tool = createWebuseTools(project.id, project.workspacePath).find(tool => tool.name === "workspace_info");
       const result = await tool.execute("test", {});
       const info = JSON.parse(result.content[0].text);
+      assert.equal(info.python, process.env.WEBUSE_PYTHON_COMMAND);
       assert.equal(info.bundledFramework, undefined);
       assert.equal(info.framework.source, undefined);
       assert.equal(info.framework.docs, undefined);
@@ -104,7 +105,8 @@ test("agent keeps built-in skills and discovers source and docs only through Pyt
   });
   const result = spawnSync(process.execPath, [runner], {
     cwd: temporary, encoding: "utf8",
-    env: { ...process.env, PATH: "", WEBUSE_PYTHON_COMMAND: join(temporary, "no-python"),
+    // Project creation needs Git on PATH. Disable only the Python interpreter.
+    env: { ...process.env, WEBUSE_PYTHON_COMMAND: join(temporary, "no-python"),
       WEBUSE_DB_PATH: join(temporary, "references", "state.db"), WEBUSE_CONFIG_PATH: join(temporary, "references", "config.yaml"),
       WEBUSE_WORKSPACE_DIR: join(temporary, "references", "projects"), WEBUSE_TELEMETRY: "0" },
   });

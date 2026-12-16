@@ -10,6 +10,7 @@ const migrationOutput = resolve("node_modules/.cache/webuse/migrate-logs-smoke.m
 const statsOutput = resolve("node_modules/.cache/webuse/stats-smoke.mjs");
 const paginationOutput = resolve("node_modules/.cache/webuse/paginated-list-smoke.mjs");
 const outputDir = resolve("node_modules/.cache/webuse");
+const draftOutput = resolve(outputDir, "prompt-draft-smoke.mjs");
 const output = resolve(outputDir, "orchestrator-smoke.mjs");
 const peerOutput = resolve(outputDir, "orchestrator-peer.mjs");
 const assistantOutput = resolve(outputDir, "assistant-smoke.mjs");
@@ -78,6 +79,8 @@ try {
   await import(`${dataOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/paginated-list-smoke.ts"], outfile: paginationOutput, bundle: true, platform: "node", format: "esm", packages: "external", alias: { "solid-js": "solid-js/dist/solid.js" } });
   await import(`${paginationOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/prompt-draft-smoke.ts"], outfile: draftOutput, bundle: true, platform: "node", format: "esm", packages: "external", alias: { "solid-js": "solid-js/dist/solid.js" } });
+  await import(`${draftOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/stats-smoke.ts"], outfile: statsOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${statsOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/migrate-logs-smoke.ts"], outfile: migrationOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
@@ -183,6 +186,7 @@ try {
     rm(projectModelOutput, { force: true }),
     rm(monitoringOutput, { force: true }),
     rm(paginationOutput, { force: true }),
+    rm(draftOutput, { force: true }),
     rm(highlightOutput, { force: true }),
     rm(graphOutput, { force: true }),
     rm(mentionsOutput, { force: true }),

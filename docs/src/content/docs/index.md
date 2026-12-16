@@ -127,8 +127,8 @@ ads, and other distractions.
 **Dashboard and metrics**
 
 Is your crawler running smoothly? Check run status and logs in the built-in
-[dashboard](./user-guide/dashboard#3-check-the-logs-and-records). Connect
-Prometheus to track request rates, errors, and item counts.
+[dashboard](./user-guide/dashboard#3-check-the-logs-and-records).
+[Set up Prometheus](./user-guide/prometheus) to track request rates, errors, and item counts.
 
 </article>
 </div>
@@ -138,15 +138,16 @@ Prometheus to track request rates, errors, and item counts.
 Use the [dashboard](./user-guide/dashboard/) to schedule a repeated crawl.
 Keep `webuse serve` running so the scheduler can start each job.
 
-With [Prometheus configured](./user-guide/dashboard/#3-check-the-logs-and-records),
-open **Monitor** to compare today's execution totals with yesterday's.
+[Start Prometheus and the StatsD exporter](./user-guide/prometheus)
+before the first run. Open **Monitor** to compare today's totals with yesterday's.
 If the book count drops by half, two numbers can narrow down the problem.
 
 - **Fewer requests completed?** Check whether the crawler followed the next-page link.
 - **Just as many requests, fewer items processed?** [Check the selectors](./examples/#repair-missing-prices)
   against the store's current HTML.
 
-Also, you can simply ask the agent to do that for you.
+Enable the [monitoring agent](./user-guide/monitoring-agent) to get a
+warning in the home conversation when it spots a drop.
 
 ![Book catalog execution totals show 2 completed requests, 40 items processed, and no request errors.](/screenshots/agent/11-monitoring.png)
 

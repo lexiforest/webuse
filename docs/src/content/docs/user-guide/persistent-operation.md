@@ -78,8 +78,9 @@ Open `http://127.0.0.1:2951/`. The Linux browser dependency requires AMD64;
 other architectures need emulation. Docker must itself start after a host
 reboot, and Docker Desktop still depends on the host being awake.
 
-This example omits Prometheus; saved logs and records remain usable. For metrics,
-see the repository's `ops/compose.yaml` and [Monitoring setup](../../advanced/monitoring/).
+This example omits Prometheus. For metrics, the repository's `ops/compose.yaml`
+connects Webuse to the exporter and Prometheus on the same network.
+See [Set up Prometheus](../prometheus) to verify the connection.
 The local control plane runs with the container's permissions; it is not a
 tenant isolation boundary or a public authenticated service.
 

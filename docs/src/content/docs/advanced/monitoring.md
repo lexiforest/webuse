@@ -144,14 +144,9 @@ and stores data in a named volume. Open `http://127.0.0.1:9090` to query it.
 The global Stats page combines execution statuses with Prometheus item estimates. Open **Executions → Monitor**
 for charts scoped to one execution.
 
-For a host-based development server or `webuse serve`, start just the metrics services:
-
-```sh
-docker compose -f ops/compose.yaml up -d prometheus statsd-exporter
-```
-
-Set `monitoring.prometheus_url: http://127.0.0.1:9090` in `~/.webuse/config.yaml`, or save
-the URL in **Settings → Monitoring**. The full Compose stack already supplies
+For a host-based development server or `webuse serve`, follow
+[Set up Prometheus](../../user-guide/prometheus) to start both metrics
+services and verify a crawl. The full Compose stack already supplies
 `WEBUSE_PROMETHEUS_URL=http://prometheus:9090` and `WEBUSE_STATSD_HOST=statsd-exporter`.
 
 ## Connection and preferences

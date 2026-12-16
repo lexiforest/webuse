@@ -165,7 +165,7 @@ of its queue after page one.
 
 Enable the [monitoring agent](../../user-guide/monitoring-agent) in
 **Settings** to get warnings in the home conversation. It can flag failed
-runs and access problems. With [Prometheus metrics](../../user-guide/dashboard#3-check-the-logs-and-records),
+runs and access problems. With [Prometheus metrics](../../user-guide/prometheus),
 it can also spot signs of a falling request success rate or a sharp drop
 in records.
 

@@ -8,6 +8,8 @@ It uses the configured model and posts advice in the home conversation when it f
 issue, a higher-severity problem, or evidence of recovery. It does not edit files,
 run crawlers, or change crawl schedules.
 
+For request and item counts, [set up Prometheus](../prometheus). The agent
+can still investigate failed runs and logs without metrics.
 The model must meet the [monitoring compatibility requirements](../settings/#model-compatibility).
 
 In **Settings → Monitoring agent**, use **Enable monitoring** to turn checks

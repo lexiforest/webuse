@@ -49,6 +49,7 @@ webuse serve
 Open `http://127.0.0.1:2951/` if the browser does not open automatically.
 Choose [Build with the Agent](../webuse-agent/), [Build with code](../build-with-code/),
 or [Convert Scrapy to Webuse](../convert-scrapy) for your first project.
+To see request and item counts from the first run, [set up Prometheus](../prometheus).
 
 For source development, use the
 [UI development instructions](../../advanced/agent-internals/#source-development).

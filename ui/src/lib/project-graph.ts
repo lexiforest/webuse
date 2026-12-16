@@ -15,6 +15,14 @@ const list = (value: unknown): unknown[] => Array.isArray(value) ? value : value
 const text = (value: unknown) => typeof value === "string" || typeof value === "number" ? String(value) : "";
 const strings = (value: unknown) => list(value).map(text).filter(Boolean);
 
+function displaySeedUrl(url: string) {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+
 /** A source diagram, never an execution trace. No project code is evaluated. */
 export function projectGraph(files: ProjectFile[], analysis: PythonAnalysis = {}): VisualGraph {
   const graph: VisualGraph = { nodes: [], edges: [], notes: [] };
@@ -65,7 +73,7 @@ export function projectGraph(files: ProjectFile[], analysis: PythonAnalysis = {}
 
     const startUrls = spider.analysis?.startUrls.length ? spider.analysis.startUrls : strings(config.start_urls);
     const start = `${prefix}-start`;
-    graph.nodes.push({ id: start, label: `Start: ${spider.name}`, kind: "start", seedUrls: startUrls, detail: startUrls.length ? undefined : "Spider.start()" });
+    graph.nodes.push({ id: start, label: `Start: ${spider.name}`, kind: "start", seedUrls: startUrls.map(displaySeedUrl), detail: startUrls.length ? undefined : "Spider.start()" });
     const pageEntries = Object.entries(pages);
     const handlers = spider.analysis?.handlers ?? [];
     const pythonHandler = !pageEntries.length && !handlers.length && python ? add("handler", "Python handler", python.path, "python") : undefined;
