@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { clearModelCache, modelStatus, resolvedLlm, settingsPayload } from "../src/lib/server/models";
 import { checkModelSwitch, validatedSettings } from "../src/lib/server/settings";
-import { contextBudgets, resolveModelLimits } from "../src/lib/server/model-limits";
+import { contextBudgets, resolveModelLimits, vendorModels } from "../src/lib/server/model-limits";
 import { createAssistantModel } from "../src/lib/server/assistant-model";
 import { modelSelection, modelSource, modelVendors, vendorFor, vendorModelOptions } from "../src/lib/model-presets";
 
@@ -20,10 +20,12 @@ for (const vendor of modelVendors) {
   assert.equal(selected.apiKey, "");
   assert.equal(selected.contextWindow, "");
   assert.equal(selected.maxOutputTokens, "");
-  assert.equal(selected.model, vendor.models[0]);
-  assert.ok(vendor.models.length > 1);
-  assert.equal(new Set(vendor.models).size, vendor.models.length);
-  for (const model of vendor.models) {
+  const choices = vendorModelOptions(selected, undefined, vendorModels);
+  assert.equal(selected.model, choices[0]);
+  assert.ok(vendorModels[vendor.provider].includes(selected.model));
+  assert.ok(choices.length > 1);
+  assert.equal(new Set(choices).size, choices.length);
+  for (const model of choices) {
     const { llm } = validatedSettings({ llm: { ...selected, model, apiKey: "test-key" } });
     assert.equal(modelSource(llm, []), "Vendors");
     assert.equal(vendorFor(llm), vendor);
@@ -31,10 +33,10 @@ for (const vendor of modelVendors) {
   }
   const custom = { ...selected, model: "new-release", apiKey: "test-key" };
   assert.equal(modelSource(custom, []), "Vendors");
-  assert.deepEqual(vendorModelOptions(custom), ["new-release", ...vendor.models]);
+  assert.deepEqual(vendorModelOptions(custom, undefined, vendorModels), ["new-release", ...choices]);
   const availableModels = ["new-release", "text-embedding-3", selected.model, "new-release"];
   assert.deepEqual(vendorModelOptions(selected, { baseUrl: selected.baseUrl, availableModels }), [selected.model, "new-release"]);
-  assert.deepEqual(vendorModelOptions(selected, { baseUrl: local.baseUrl, availableModels }), vendor.models);
+  assert.deepEqual(vendorModelOptions(selected, { baseUrl: local.baseUrl, availableModels }, vendorModels), choices);
 }
 
 // Exercise the real framework config loader while replacing only model HTTP calls.
@@ -107,6 +109,9 @@ exec(sys.argv[2])
     assert.equal(direct.limits.maxOutputTokens, 64000);
     assert.ok(!JSON.stringify(direct).includes(next.apiKey));
     const { model } = await createAssistantModel();
+    assert.equal(model.provider, "anthropic");
+    assert.equal(model.contextWindow, 900000);
+    assert.equal(model.maxTokens, 64000);
     assert.equal(model.api, "anthropic-messages");
     assert.equal(model.baseUrl, "https://api.anthropic.com");
     assert.equal(model.id, next.model);

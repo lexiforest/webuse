@@ -1,8 +1,10 @@
-import type { Api } from "@earendil-works/pi-ai";
-
 export function modelSearch(model: string, baseUrl = "") {
   const name = model.split("/").at(-1)!.toLowerCase();
   if (name.startsWith("gpt-oss")) return undefined;
+  if (baseUrl === "https://openrouter.ai/api/v1") {
+    return /^(gpt|grok|gemini|deepseek)(-|$)/.test(name) ? "openrouter:web_search" : undefined;
+  }
+  if (baseUrl === "https://api.deepseek.com" && name !== "deepseek-flash") return undefined;
   if (/^(gpt|grok)(-|$)/.test(name)) return "web_search";
   if (/^gemini(-|$)/.test(name)) return isGoogleEndpoint(baseUrl) ? "google_search" : "web_search";
   if (/^deepseek(-|$)/.test(name)) return name === "deepseek-v4-pro" ? "web_search" : "deepseek_web_search";
@@ -11,16 +13,6 @@ export function modelSearch(model: string, baseUrl = "") {
 
 function isGoogleEndpoint(baseUrl: string) {
   return !!baseUrl && new URL(baseUrl).hostname === "generativelanguage.googleapis.com";
-}
-
-export function modelTransport(model: string, baseUrl: string): { api: Api; baseUrl: string } {
-  const search = modelSearch(model, baseUrl);
-  const base = baseUrl.replace(/\/+$/, "");
-  // Pi's Anthropic SDK appends /v1/messages to the origin itself.
-  if (base === "https://api.anthropic.com/v1") return { api: "anthropic-messages", baseUrl: "https://api.anthropic.com" };
-  // Pi's Gemini adapter expects the versioned native API root.
-  if (search === "google_search") return { api: "google-generative-ai", baseUrl: base.replace(/\/openai$/, "") };
-  return { api: "openai-responses", baseUrl: base };
 }
 
 /** Add a provider-executed tool, never a function for Pi to execute locally. */

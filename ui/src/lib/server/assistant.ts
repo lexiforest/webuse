@@ -198,11 +198,14 @@ export async function runAssistant(options: { projectId: number; sessionId: numb
         emit({ type: "text", text: content, replace: true });
       }
       if (event.type === "tool_execution_start") {
+        // Pi emits start/end pairs for skipped calls to complete the transcript after an abort.
+        if (signal.aborted) return;
         toolStarts.set(event.toolCallId, Date.now());
         const tool: ToolActivity = { id: event.toolCallId, name: event.toolName, status: "running", preview: toolPreview(event.toolName, event.args) };
         toolResults.push(tool); emit({ type: "tool", tool: { ...tool } });
       }
       if (event.type === "tool_execution_end") {
+        if (!toolStarts.has(event.toolCallId)) return;
         recordTelemetry("tool_completed", { tool: telemetryTool(event.toolName), outcome: event.isError ? "failed" : "succeeded", duration: durationBucket(Date.now() - (toolStarts.get(event.toolCallId) ?? Date.now())), error: event.isError ? telemetryError(event.result) : "none" });
         toolStarts.delete(event.toolCallId);
         const tool = toolResults.find(item => item.id === event.toolCallId);

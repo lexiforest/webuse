@@ -2,7 +2,7 @@ import { configPath, globalAgentsPath } from "./global-config";
 import { spawn } from "node:child_process";
 import { pythonCommand } from "./python";
 import { effectiveSettings, hasModelSettings, modelDefaults, savedSettings } from "./settings";
-import { optionalTokens, resolveModelLimits, type LimitOverrides, type ServingLimits } from "./model-limits";
+import { optionalTokens, resolveModelLimits, vendorModels, type LimitOverrides, type ServingLimits } from "./model-limits";
 import { monitoringConnection } from "./monitoring";
 import { workspaceDisplayPath } from "./workspace";
 
@@ -98,6 +98,7 @@ export async function modelStatus(includeModels = false) {
   return {
     connected, model: selected?.model || "", baseUrl: selected?.baseUrl || "",
     source: explicit ? "configured" : "discovered", localModels: result.localModels,
+    ...(includeModels ? { vendorModels } : {}),
     ...(includeModels && explicit ? { availableModels: ids } : {}),
     limits,
     message: connected ? (limits.contextWindow ? "Model available. Streaming and tool support depend on the model." : "Model available, but its context window is unknown. Configure it in Settings before using the agent.")

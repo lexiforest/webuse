@@ -3,31 +3,38 @@ import { estimateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { ModelRuntime, type AgentSession } from "@earendil-works/pi-coding-agent";
 import { resolvedModel } from "./models";
 import { contextBudgets } from "./model-limits";
-import { addModelSearch, modelTransport } from "./model-search";
+import { vendorFor } from "../model-presets";
+import { addModelSearch } from "./model-search";
 
 export async function createAssistantModel() {
-  const { settings, limits } = await resolvedModel();
+  return initializeModel(await resolvedModel());
+}
+
+export async function initializeModel({ settings, limits }: Awaited<ReturnType<typeof resolvedModel>>) {
   if (!settings.model || !settings.baseUrl) throw new Error("No model found. Start a supported local model server or configure a model in Settings.");
-  const transport = modelTransport(settings.model, settings.baseUrl);
-  const anthropic = transport.api === "anthropic-messages";
-  if (!settings.apiKey && (anthropic || settings.baseUrl === "https://api.openai.com/v1")) throw new Error("Configure an LLM API key in Settings first.");
+  const vendor = vendorFor(settings);
+  if (vendor && !settings.apiKey) throw new Error("Configure an LLM API key in Settings first.");
   const budgets = contextBudgets(limits);
   const modelRuntime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsPath: null, refreshOnCreate: false, allowModelNetwork: false });
-  modelRuntime.registerProvider("webuse", {
-    ...transport,
-    models: [{
-      id: settings.model, name: settings.model, reasoning: true, input: ["text"],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: budgets.contextWindow, maxTokens: budgets.maxTokens,
-      ...(anthropic
-        ? { compat: { forceAdaptiveThinking: true, supportsTemperature: false }, thinkingLevelMap: { off: null } }
-        : { compat: { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens" as const } }),
-    }],
-  });
-  // Credentials are literal runtime values, never Pi config commands.
-  await modelRuntime.setRuntimeApiKey("webuse", settings.apiKey || "webuse-local");
-  const model = modelRuntime.getModel("webuse", settings.model);
+  const builtin = vendor && modelRuntime.getModel(vendor.provider, settings.model);
+  const capacity = { contextWindow: budgets.contextWindow, maxTokens: budgets.maxTokens };
+  if (!builtin) {
+    // Newly listed IDs use the vendor's default protocol. Custom endpoints keep their own URL.
+    const fallback = vendor && modelRuntime.getModel(vendor.provider, vendor.model);
+    modelRuntime.registerProvider("webuse", {
+      api: fallback?.api ?? "openai-responses",
+      baseUrl: fallback?.baseUrl ?? settings.baseUrl.replace(/\/+$/, ""),
+      models: [{
+        id: settings.model, name: settings.model, reasoning: true, input: ["text"],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, ...capacity,
+        compat: fallback?.compat ?? { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens" },
+      }],
+    });
+  }
+  const model = builtin ? { ...builtin, ...capacity } : modelRuntime.getModel("webuse", settings.model);
   if (!model) throw new Error("Configured model could not be initialized.");
+  // Credentials are literal runtime values, never Pi config commands.
+  await modelRuntime.setRuntimeApiKey(model.provider, settings.apiKey || "webuse-local");
   return { modelRuntime, model, budgets };
 }
 

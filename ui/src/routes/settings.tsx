@@ -113,7 +113,7 @@ export default function Settings() {
   const activeVendor = createMemo(() => vendorFor(settings().llm));
   const vendorModels = createMemo(() => {
     const llm = settings().llm;
-    return vendorModelOptions(llm, llm.apiKey === effectiveSettings().llm.apiKey ? models() : undefined);
+    return vendorModelOptions(llm, llm.apiKey === effectiveSettings().llm.apiKey ? models() : undefined, models()?.vendorModels);
   });
   // Keep unsaved edits separate while browsing tabs. Only the active choice is saved.
   let drafts: Partial<Record<ModelSource, SettingsValue["llm"]>> = {};

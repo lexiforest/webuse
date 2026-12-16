@@ -15,8 +15,9 @@ and compaction. Webuse owns the UI, project tools, and orchestration.
 
 ## Model Context
 
-`model-limits.ts` holds the reviewed model catalog, resolution precedence, and
-Pi budgets. `webuse.model_metadata` probes serving limits through curl_cffi without
+The agent uses Pi's built-in provider adapters and chat model catalog.
+`model-limits.ts` applies endpoint metadata and user overrides to Pi's
+token limits. `webuse.model_metadata` probes serving limits through curl_cffi without
 loading models or generating tokens. Credentials stay in subprocess stdin and
 same-endpoint request headers; they are excluded from public status. Discovery
 is cached briefly by configuration and interpreter.

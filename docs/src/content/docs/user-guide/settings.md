@@ -21,7 +21,6 @@ click **Save & Apply**.
 | OpenRouter | `openai/gpt-6.2-sol` |
 | Google Gemini | `gemini-4-hydrogen` |
 | Groq | `openai/gpt-oss-120b` |
-| Mistral | `mistral-large-4-0` |
 | xAI | `grok-4.7` |
 
 For Claude, choose **Anthropic** with an Anthropic API key or **OpenRouter**
@@ -29,7 +28,7 @@ with an OpenRouter key. Changing models keeps the key. Changing vendors clears i
 limits. Expand **Token limits** to override the context window or maximum
 output tokens.
 
-Before you save a key, **Model** shows built-in suggestions, including
+Before you save a key, **Model** lists chat models from Pi's catalog, including
 `gpt-6.3-astra` for OpenAI and `gemini-4-carbon` for Google Gemini.
 After saving, Webuse lists models from the vendor's endpoint. Click **Refresh**
 to check again. If discovery fails, the suggestions and your saved selection
@@ -39,13 +38,16 @@ remain available. Use **Custom** for an unlisted model ID.
 
 | Feature | Required API | Model behavior |
 | --- | --- | --- |
-| Webuse Agent, workspace chat, and background monitoring | Direct Anthropic uses Messages (`POST /v1/messages`). Direct Google Gemini uses the native Gemini API. Other endpoints use OpenAI-compatible Responses (`POST /responses`). | Streaming responses and function calls. |
+| Webuse Agent, workspace chat, and background monitoring | Pi selects the API for each vendor and model. Local and custom servers need OpenAI-compatible Responses (`POST /responses`). | Streaming responses and function calls. |
 | Python/CLI LLM selection and structured extraction | OpenAI-compatible Chat Completions (`POST /chat/completions`). | Complete text responses containing the requested JSON; streaming and function calls are not required. |
 | `AgenticSpider` with its default model adapter | OpenAI-compatible Chat Completions (`POST /chat/completions`). | Non-streaming responses with function calls. |
 | CSS selection and ordinary crawling | No model API required. | No model calls unless project code explicitly uses a model. |
 
-Webuse Agent does not fall back to Chat Completions. When sharing one endpoint
-with Python, check that it also supports Chat Completions. For Anthropic, Python
+OpenAI and xAI use Responses. Anthropic uses Messages, Google uses Gemini,
+and DeepSeek and Groq use Chat Completions. OpenRouter uses Messages or
+Chat Completions depending on the model.
+
+When sharing one endpoint with Python, check that it also supports Chat Completions. For Anthropic, Python
 uses the [OpenAI compatibility API](https://platform.claude.com/docs/en/api/openai-sdk)
 and omits custom temperature and `top_p` settings during extraction.
 An injected `AgentModel` can provide a different transport for agentic crawls.

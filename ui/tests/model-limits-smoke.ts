@@ -1,7 +1,7 @@
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
-import { contextBudgets, modelCatalog, resolveModelLimits } from "../src/lib/server/model-limits";
+import { contextBudgets, resolveModelLimits } from "../src/lib/server/model-limits";
 import { normalizedSettings } from "../src/lib/server/settings";
 import { runAssistant } from "../src/lib/server/assistant";
 import { store } from "../src/lib/server/store";
@@ -24,7 +24,8 @@ for (const contextWindow of [16384, 32768, 131072, 1_000_000]) {
   const budget = contextBudgets(resolveModelLimits({ ...selected, contextWindow: String(contextWindow) }));
   assert.ok(budget.compaction.keepRecentTokens + 2 * budget.summaryTokens + budget.responseTokens + 4096 < contextWindow);
 }
-assert.equal(new Set(modelCatalog.flatMap(entry => entry.ids)).size, modelCatalog.flatMap(entry => entry.ids).length);
+assert.equal(resolveModelLimits({ ...selected, baseUrl: "https://gateway.invalid/v1" }).contextWindow, undefined);
+assert.equal(resolveModelLimits({ ...selected, baseUrl: "https://api.openai.com/v1" }).contextWindow, undefined);
 
 const originalSettings = getSettings();
 const originalFetch = globalThis.fetch;

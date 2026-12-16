@@ -11,6 +11,7 @@ export type ModelStatus = {
   message: string;
   localModels: { model: string; baseUrl: string; provider: string }[];
   availableModels?: string[];
+  vendorModels?: Record<string, string[]>;
   limits?: { contextWindow?: number; maxOutputTokens?: number; contextSource: string; outputSource: string; responseTokens?: number };
 };
 

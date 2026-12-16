@@ -52,17 +52,14 @@ See [Global agents.md](../../user-guide/settings/#global-agentsmd) for setup.
 
 Configure the model using the [compatibility table](../../user-guide/settings/#model-compatibility).
 Webuse Agent, workspace chat, and monitoring keep conversation history locally.
-Pi uses Anthropic Messages for direct Claude requests and OpenAI-compatible
-Responses for Claude through OpenRouter. For direct Gemini requests, Pi removes
-the `/openai` suffix from Google's versioned base URL.
+Pi selects the adapter by vendor and model. For example, Claude uses Messages
+both directly and through OpenRouter. Custom servers keep their configured URL.
 
-Server-side search is enabled automatically for GPT (excluding GPT-OSS), Grok,
-Gemini, and DeepSeek model names, including names with a provider prefix.
-GPT/Grok and Gemini gateways receive `web_search`; direct Gemini receives
-`googleSearch`; DeepSeek receives `deepseek_web_search` (`web_search` for
-`deepseek-v4-pro`). The endpoint and selected model must support that tool.
-Other models receive no provider-side search declaration. There is no automatic
-fallback to Chat Completions if the endpoint rejects the request.
+Webuse adds provider-side search for GPT (excluding GPT-OSS), Grok, Gemini,
+and DeepSeek Flash. OpenRouter uses [its own search tool](https://openrouter.ai/tool/web-search/).
+Direct Gemini uses `googleSearch`, and [DeepSeek Flash](https://api-docs.deepseek.com/guides/web_tools/)
+uses `deepseek_web_search`. Direct DeepSeek V4 Pro uses Chat Completions
+without the Responses-only `web_search` tool.
 
 Search runs at the provider and may incur provider charges. It is not a local
 Pi function call and does not count toward Webuse's local tool-call limit.
@@ -266,7 +263,7 @@ The agent resolves model limits in this order:
 
 1. Explicit context and output limits in settings.
 2. Serving metadata from the endpoint.
-3. The embedded catalog, matched by exact model ID.
+3. Pi's built-in catalog, matched by vendor endpoint and exact model ID.
 
 Settings shows each limit and its source. Unknown context capacity requires an
 explicit value. Use the server's loaded allocation, which may be smaller than

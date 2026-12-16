@@ -113,8 +113,13 @@ async function runHomeTurn(requestMessageId: number, message: string, signal: Ab
         if (finalMessage.stopReason === "toolUse" && text.trim()) turn.thinking += `${turn.thinking ? "\n\n" : ""}${text.trim()}`;
         turn.text = finalMessage.stopReason === "toolUse" ? "" : text;
       }
-      if (event.type === "tool_execution_start") { toolStarts.set(event.toolCallId, Date.now()); turn.tools.push({ id: event.toolCallId, name: event.toolName, status: "running", preview: JSON.stringify(event.args).slice(0, 160) }); }
+      if (event.type === "tool_execution_start") {
+        if (signal.aborted || limitReason) return;
+        toolStarts.set(event.toolCallId, Date.now());
+        turn.tools.push({ id: event.toolCallId, name: event.toolName, status: "running", preview: JSON.stringify(event.args).slice(0, 160) });
+      }
       if (event.type === "tool_execution_end") {
+        if (!toolStarts.has(event.toolCallId)) return;
         recordTelemetry("tool_completed", { tool: telemetryTool(event.toolName), outcome: event.isError ? "failed" : "succeeded", duration: durationBucket(Date.now() - (toolStarts.get(event.toolCallId) ?? Date.now())), error: event.isError ? telemetryError(event.result) : "none" });
         toolStarts.delete(event.toolCallId);
         const tool = turn.tools.find(tool => tool.id === event.toolCallId);
