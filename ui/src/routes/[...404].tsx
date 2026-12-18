@@ -1,5 +1,4 @@
 import { useI18n } from "~/lib/i18n/context";
-import { A } from "@solidjs/router";
 
 export default function NotFound() {
   const { t } = useI18n();
@@ -11,9 +10,9 @@ export default function NotFound() {
           solidjs.com
         </a>{" "} {t("to learn how to build Solid apps.")} </p>
       <p class="my-4">
-        <A href="/" class="text-primary hover:underline"> {t("Home")} </A>
+        <a href="/" class="text-primary hover:underline"> {t("Home")} </a>
         {" - "}
-        <A href="/about" class="text-primary hover:underline"> {t("About Page")} </A>
+        <a href="/about" class="text-primary hover:underline"> {t("About Page")} </a>
       </p>
     </section>
   );

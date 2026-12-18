@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { body, json, projectFiles } from "~/lib/server/http";
+import { type APIEvent, body, json, projectFiles } from "~/lib/server/http";
 import { analyzePython } from "~/lib/server/python-analysis";
 
 export async function POST(event: APIEvent) {

@@ -1,6 +1,5 @@
-import type { APIEvent } from "@solidjs/start/server";
 import { timingSafeEqual } from "node:crypto";
-import { json, queryInt } from "~/lib/server/http";
+import { type APIEvent, json, queryInt } from "~/lib/server/http";
 import { runtime } from "~/lib/server/runtime";
 import { acceptSamples, sampleLimits, type PreviewSample } from "~/lib/server/samples";
 

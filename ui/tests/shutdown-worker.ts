@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { NitroApp } from "nitropack/types";
-import orchestratorPlugin from "../server/plugins/orchestrator";
+import { startServices, stopServices } from "../server/services";
 import { ensureOrchestrator } from "../src/lib/server/orchestrator";
 import { store } from "../src/lib/server/store";
 
@@ -29,12 +28,9 @@ process.env.WEBUSE_PYTHON_COMMAND = executable;
 const project = store.createProject({ name: "Shutdown", files: [] });
 const first = store.createJob(project.id)!;
 const pending = store.createJob(project.id)!;
-let close: () => Promise<void> = async () => {};
-orchestratorPlugin({ hooks: { hook(name: string, callback: () => Promise<void>) {
-  assert.equal(name, "close"); close = callback;
-} } } as unknown as NitroApp);
+startServices();
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, async () => {
-  await close();
+  await stopServices(signal);
   // A route/module calling ensure during shutdown must not restart scheduling.
   ensureOrchestrator();
   await delay(50);

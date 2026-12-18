@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onMount } from "solid-js";
+import { For, Show, createSignal, onSettled } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
 import { MarkdownTextArea, TextField, TextFieldLabel } from "~/components/ui/text-field";
@@ -35,7 +35,7 @@ export function createMemorySettings() {
     } catch { setError(t("Could not access memory.")); }
     finally { setBusy(false); }
   }
-  onMount(() => { void request(); });
+  onSettled(() => { void request(); });
 
   async function save() {
     const snapshot = saved();

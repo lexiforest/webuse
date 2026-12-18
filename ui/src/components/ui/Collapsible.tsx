@@ -1,17 +1,9 @@
-import type { ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
-import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import * as Primitive from "@kobalte/core/collapsible";
+import type { ComponentProps } from "@solidjs/web";
+import { CollapsiblePanel } from "@ui-sdk/solid/collapsible";
 import { cn } from "~/lib/utils";
 
-const Collapsible = Primitive.Root;
-const CollapsibleTrigger = Primitive.Trigger;
+export { Collapsible, CollapsibleTrigger } from "@ui-sdk/solid/collapsible";
 
-function CollapsibleContent<T extends ValidComponent = "div">(
-  props: PolymorphicProps<T, Primitive.CollapsibleContentProps<T> & { class?: string }>,
-) {
-  const [local, others] = splitProps(props as Primitive.CollapsibleContentProps & { class?: string }, ["class"]);
-  return <Primitive.Content class={cn("overflow-hidden", local.class)} {...others} />;
+export function CollapsibleContent(props: ComponentProps<typeof CollapsiblePanel>) {
+  return <CollapsiblePanel {...props} class={cn("overflow-hidden", props.class)} />;
 }
-
-export { Collapsible, CollapsibleTrigger, CollapsibleContent };

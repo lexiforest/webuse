@@ -3,7 +3,7 @@ import { responseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { runAssistant, cancelAssistant } from "../src/lib/server/assistant";
 import { createWebuseTools } from "../src/lib/server/assistant-tools";
 import { normalizedSettings } from "../src/lib/server/settings";

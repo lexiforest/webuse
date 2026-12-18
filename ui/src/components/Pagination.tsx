@@ -2,7 +2,7 @@ import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { SelectField } from "~/components/ui/select";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
-import { createEffect, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 
 const pageSizes = [10, 20, 50, 100].map(value => ({ value, label: String(value) }));
 
@@ -18,8 +18,7 @@ type PaginationProps = {
 
 export default function Pagination(props: PaginationProps) {
   const { t, label, locale } = useI18n();
-  const [jump, setJump] = createSignal(String(props.page));
-  createEffect(() => setJump(String(props.page)));
+  const [jump, setJump] = createSignal(() => String(props.page));
   const totalPages = () => Math.max(1, Math.ceil(props.totalItems / props.pageSize));
   const startItem = () => (props.totalItems === 0 ? 0 : (props.page - 1) * props.pageSize + 1);
   const endItem = () => Math.min(props.totalItems, props.page * props.pageSize);

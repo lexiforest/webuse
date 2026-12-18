@@ -1,12 +1,10 @@
 // Adapted from stefan-karger/solid-ui. See public/THIRD_PARTY_NOTICES.md.
-import type { JSX, ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
-import * as ButtonPrimitive from "@kobalte/core/button";
-import type { PolymorphicProps } from "@kobalte/core/polymorphic";
+import type { ComponentProps } from "@solidjs/web";
+import { omit } from "solid-js";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "~/lib/utils";
 
-const buttonVariants = cva(
+export const buttonVariants = cva(
   "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap webuse-button rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
@@ -24,25 +22,15 @@ const buttonVariants = cva(
   },
 );
 
-type ButtonProps<T extends ValidComponent = "button"> = ButtonPrimitive.ButtonRootProps<T> &
-  VariantProps<typeof buttonVariants> & { class?: string; children?: JSX.Element };
+type StyleProps = VariantProps<typeof buttonVariants> & { class?: string };
+type ButtonProps = Omit<ComponentProps<"button">, "class"> & StyleProps;
 
-function Button<T extends ValidComponent = "button">(props: PolymorphicProps<T, ButtonProps<T>>) {
-  const [local, others] = splitProps(props as ButtonProps, [
-    "variant",
-    "size",
-    "class",
-    "children",
-  ]);
-  return (
-    <ButtonPrimitive.Root
-      class={cn(buttonVariants({ variant: local.variant, size: local.size }), local.class)}
-      {...others}
-    >
-      {local.children}
-    </ButtonPrimitive.Root>
-  );
+export function Button(props: ButtonProps) {
+  return <button type="button" {...omit(props, "variant", "size", "class")}
+    class={cn(buttonVariants({ variant: props.variant, size: props.size }), props.class)} />;
 }
 
-export { Button, buttonVariants };
-export type { ButtonProps };
+export function ButtonLink(props: Omit<ComponentProps<"a">, "class"> & StyleProps) {
+  return <a {...omit(props, "variant", "size", "class")}
+    class={cn(buttonVariants({ variant: props.variant, size: props.size }), props.class)} />;
+}

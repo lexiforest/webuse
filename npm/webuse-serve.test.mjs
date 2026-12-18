@@ -28,10 +28,10 @@ const launcher = join(packageRoot, "npm", "webuse-serve.mjs");
 test("npm ships application source and metadata, with no generated build or dependencies", () => {
   assert.deepEqual(manifest.bin, { "webuse-serve": "npm/webuse-serve.mjs" });
   const files = archive.files.map(file => file.path);
-  for (const file of ["ui/app.config.ts", "ui/src/entry-client.tsx", "ui/src/entry-server.tsx", "ui/server/plugins/orchestrator.ts", "ui/skills/webuse-crawlers/SKILL.md", "ui/skills/webuse-scrapy-migration/SKILL.md", "vendors.json", "src/webuse/telemetry-schema.json"]) {
+  for (const file of ["ui/vite.config.ts", "ui/src/Document.tsx", "ui/build.mjs", "ui/src/entry-client.tsx", "ui/server/index.mjs", "ui/server/services.ts", "ui/skills/webuse-crawlers/SKILL.md", "ui/skills/webuse-scrapy-migration/SKILL.md", "vendors.json", "src/webuse/telemetry-schema.json"]) {
     assert.ok(files.includes(file), `Missing source: ${file}`);
   }
-  assert.ok(!files.some(file => /(?:^|\/)(?:node_modules|\.output[^/]*|\.vinxi|_ui)(?:\/|$)/.test(file)));
+  assert.ok(!files.some(file => /(?:^|\/)(?:node_modules|\.output[^/]*|dist|_ui)(?:\/|$)/.test(file)));
   assert.ok(!files.some(file => /\.(map|gz|br|pyc)$/.test(file)));
   assert.ok(!files.some(file => file.startsWith("src/webuse/") && file.endsWith(".py")));
   assert.ok(!files.some(file => file.startsWith("docs/")));
@@ -149,17 +149,21 @@ test("installed source builds on first start, serves the UI, and reuses the buil
     WEBUSE_CONFIG_PATH: join(temporary, "config.yaml"),
     WEBUSE_WORKSPACE_DIR: join(temporary, "projects"),
     WEBUSE_TELEMETRY: "0",
-    HOST: "127.0.0.1", PORT: "1", NITRO_HOST: "127.0.0.1", NITRO_PORT: "1",
+    HOST: "127.0.0.1", PORT: String(port),
     npm_execpath: "", npm_config_ignore_scripts: "true",
   };
   const stamp = join(packageRoot, "ui", ".output", ".webuse-build");
   let buildTime;
   for (const cached of [false, true]) {
-    // npm itself needs a shell; the direct CLI above runs with only Node on PATH.
-    if (cached && process.platform !== "win32") env.npm_config_script_shell = "/bin/sh";
+    if (cached) {
+      // Explicit flags must override both environment values.
+      env.HOST = "invalid host";
+      env.PORT = "invalid";
+      if (process.platform !== "win32") env.npm_config_script_shell = "/bin/sh";
+    }
     const args = cached
       ? [npmCli, "start", "--ignore-scripts", "--", "--host", "127.0.0.1", "--port", String(port)]
-      : [launcher, "--host", "127.0.0.1", "--port", String(port)];
+      : [launcher];
     const child = spawn(process.execPath, args, { cwd: cached ? packageRoot : temporary, env, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     child.stdout.on("data", chunk => { output += chunk; });
@@ -181,13 +185,29 @@ test("installed source builds on first start, serves the UI, and reuses the buil
     assert.ok(response, output);
     assert.equal(response.status, 200, output);
     const html = await response.text();
-    const asset = html.match(/(?:src|href)="([^\"]*\/_build\/[^\"]+\.(?:js|css))"/);
+    const asset = html.match(/(?:src|href)="([^\"]*\/assets\/[^\"]+\.(?:js|css))"/);
     assert.ok(asset, "Expected generated client JavaScript or CSS");
     assert.equal((await fetch(new URL(asset[1], base))).status, 200);
     const stylesheet = html.match(/href="([^\"]+\.css)"/);
     assert.ok(stylesheet, "Expected generated CSS");
     const css = await (await fetch(new URL(stylesheet[1], base))).text();
     assert.match(css, /\.flex\s*\{\s*display:\s*flex/, "Installed source must generate Tailwind utilities");
+    const deepLink = await fetch(base + "/projects/1/files?thread=2");
+    assert.equal(deepLink.status, 200);
+    assert.equal(await deepLink.text(), html, "Direct visits must load the dashboard");
+    const projects = await fetch(base + "/api/projects");
+    assert.deepEqual(await projects.json(), { projects: [] });
+    const head = await fetch(base + "/api/projects", { method: "HEAD", headers: { accept: "text/html" } });
+    assert.match(head.headers.get("content-type"), /application\/json/);
+    assert.equal(await head.text(), "");
+    const unsupported = await fetch(base + "/api/home", { method: "DELETE" });
+    assert.equal(unsupported.status, 405);
+    assert.match(unsupported.headers.get("allow"), /GET/);
+    assert.equal((await fetch(base + "/api/not-found", { headers: { accept: "text/html" } })).status, 404);
+    for (const path of ["/api/assistant/project", "/api/assistant-project"]) {
+      assert.equal((await fetch(base + path)).status, 400, "Both URLs require a project and session");
+    }
+    assert.equal((await fetch(base + "/api/projects", { method: "POST", body: "{}" })).status, 415);
     assert.ok(existsSync(env.WEBUSE_DB_PATH));
     if (cached) {
       assert.doesNotMatch(output, /Building Webuse for first use/);

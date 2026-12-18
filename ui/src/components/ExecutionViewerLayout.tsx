@@ -1,5 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
-import { For, Show, createMemo, type JSX } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import { Button } from "~/components/ui/button";
 import ValidationBadge from "~/components/ValidationBadge";

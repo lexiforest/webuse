@@ -3,7 +3,7 @@ import { encodedResponseChunks } from "./responses-fixture";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { store } from "../src/lib/server/store";
 import { runtime } from "../src/lib/server/runtime";
 import { workspaceRoot } from "../src/lib/server/workspace";

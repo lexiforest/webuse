@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { body, json } from "~/lib/server/http";
+import { type APIEvent, body, json } from "~/lib/server/http";
 import { createHomeThread, listHomeThreads, countHomeThreads } from "~/lib/server/home-threads";
 import { isThinkingLevel } from "~/lib/thinking";
 import { pageInfo, pageRequest } from "~/lib/pagination";

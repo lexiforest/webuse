@@ -86,8 +86,8 @@ def fake_server(monkeypatch, tmp_path):
         "WEBUSE_UI_DATA_DIR",
     ):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("NITRO_PORT", "9999")
-    monkeypatch.setenv("NITRO_HOST", "0.0.0.0")
+    monkeypatch.setenv("PORT", "9999")
+    monkeypatch.setenv("HOST", "0.0.0.0")
     monkeypatch.setattr(
         serve,
         "_bundle_entrypoint",
@@ -116,8 +116,8 @@ def test_launch_uses_installed_python_and_writable_data(fake_server, tmp_path):
     assert serve.serve_command(args) == 7
     env = fake_server["env"]
     assert env["WEBUSE_PYTHON_COMMAND"] == sys.executable
-    assert env["PORT"] == env["NITRO_PORT"] == "2951"
-    assert env["HOST"] == env["NITRO_HOST"] == "127.0.0.1"
+    assert env["PORT"] == "2951"
+    assert env["HOST"] == "127.0.0.1"
     assert Path(env["WEBUSE_DB_PATH"]) == tmp_path / "user data" / "webuse.db"
     assert "WEBUSE_WORK_DIR" not in env
     assert Path(env["WEBUSE_WORKSPACE_DIR"]) == Path.home() / "webuse-projects"

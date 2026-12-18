@@ -1,6 +1,5 @@
-import type { APIEvent } from "@solidjs/start/server";
 import { createHash } from "node:crypto";
-import { body, json, projectFiles, projectInput, queryInt } from "~/lib/server/http";
+import { type APIEvent, body, json, projectFiles, projectInput, queryInt } from "~/lib/server/http";
 import { ensureOrchestrator } from "~/lib/server/orchestrator";
 import { isThinkingLevel } from "~/lib/thinking";
 import { store } from "~/lib/server/store";

@@ -1,7 +1,5 @@
-import { Router } from "@solidjs/router";
-import { FileRoutes } from "@solidjs/start/router";
-import { Suspense } from "solid-js";
-import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
+import { Router } from "~/router";
+import { Loading } from "solid-js";
 import { ModelStatusProvider } from "~/components/ModelIndicator";
 import { SidebarProvider } from "~/components/SidebarProvider";
 import { HarnessNotificationsProvider } from "~/components/HarnessNotifications";
@@ -11,14 +9,19 @@ import { I18nProvider } from "~/lib/i18n/context";
 import "./app.css";
 
 export default function App() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 4000 } } });
   return (
-    <Router
-      root={props => (
-        <I18nProvider><ThemeProvider><QueryClientProvider client={queryClient}><ModelStatusProvider><SidebarProvider><HarnessNotificationsProvider><Dashboard><Suspense>{props.children}</Suspense></Dashboard></HarnessNotificationsProvider></SidebarProvider></ModelStatusProvider></QueryClientProvider></ThemeProvider></I18nProvider>
-      )}
-    >
-      <FileRoutes />
-    </Router>
+    <Router>{props => (
+      <I18nProvider>
+        <ThemeProvider>
+          <ModelStatusProvider>
+            <SidebarProvider>
+              <HarnessNotificationsProvider>
+                <Dashboard><Loading>{props.children}</Loading></Dashboard>
+              </HarnessNotificationsProvider>
+            </SidebarProvider>
+          </ModelStatusProvider>
+        </ThemeProvider>
+      </I18nProvider>
+    )}</Router>
   );
 }

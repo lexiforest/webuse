@@ -1,7 +1,9 @@
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "filesystem-routing/api";
 import { validFilePath } from "./workspace";
 import { validCron } from "./cron";
 import type { ProjectFile, ProjectInput } from "./store";
+
+export type { APIEvent };
 
 export function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });

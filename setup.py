@@ -1,7 +1,6 @@
 """Compile the control plane into release artifacts, not editable installs."""
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -66,12 +65,7 @@ def build_ui():
     if parsed is None or tuple(map(int, parsed.groups())) < (22, 19, 0):
         raise RuntimeError(f"Building the UI requires Node.js 22.19+; found {version}.")
     subprocess.run([npm, "ci"], cwd=source, check=True)
-    subprocess.run(
-        [npm, "run", "build"],
-        cwd=source,
-        check=True,
-        env={**os.environ, "NITRO_PRESET": "node-server"},
-    )
+    subprocess.run([npm, "run", "build"], cwd=source, check=True)
     output = source / ".output"
     # Copy only compiled runtime files, never source, node_modules from the
     # development tree, credentials, databases, or execution data.

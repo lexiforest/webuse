@@ -1,7 +1,7 @@
 import { useI18n } from "~/lib/i18n/context";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
-import { For, Index, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup } from "solid-js";
 import { FiArrowUp, FiSquare, FiTool } from "solid-icons/fi";
 
 import { Button } from "~/components/ui/button";
@@ -92,8 +92,8 @@ export default function Harness(props: HarnessProps) {
   let scrollDirection: "up" | "down" = "down";
   let directionChangedAt = 0;
 
-  createEffect(() => {
-    if (props.loading) { scrollAnchor = 0; scrollDirection = "down"; directionChangedAt = 0; }
+  createEffect(() => props.loading, loading => {
+    if (loading) { scrollAnchor = 0; scrollDirection = "down"; directionChangedAt = 0; }
   });
 
   function handleChatScroll(event: Event & { currentTarget: HTMLDivElement; target: Element }) {
@@ -109,8 +109,7 @@ export default function Harness(props: HarnessProps) {
     props.onChatScroll?.(direction);
   }
 
-  createEffect(() => {
-    const count = props.messages?.filter(message => message.role === "user" || message.metadata?.question).length ?? 0;
+  createEffect(() => props.messages?.filter(message => message.role === "user" || message.metadata?.question).length ?? 0, count => {
     if (count > userMessageCount) {
       if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
       scrollFrame = requestAnimationFrame(() => {
@@ -125,16 +124,16 @@ export default function Harness(props: HarnessProps) {
     if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
   });
 
-  createEffect(on(
+  createEffect(
     () => [props.pending, props.loading, props.streamedThinking, props.pendingText, props.tools?.map(tool => [tool.name, tool.status, tool.preview])],
-    () => {
-      if (!props.pending || props.loading) return;
+    ([pending, loading]) => {
+      if (!pending || loading) return;
       const frame = requestAnimationFrame(() => {
         if (progressElement?.isConnected) progressElement.scrollTop = progressElement.scrollHeight;
       });
-      onCleanup(() => cancelAnimationFrame(frame));
+      return () => cancelAnimationFrame(frame);
     },
-  ));
+  );
 
   let composer!: HTMLTextAreaElement;
   const pickerId = createUniqueId();
@@ -145,7 +144,7 @@ export default function Harness(props: HarnessProps) {
   const mention = createMemo(() => fileMentionAt(props.value, caret()));
   const suggestions = createMemo(() => fileMentionSuggestions(props.filePaths ?? [], mention()?.query ?? ""));
   const pickerOpen = () => focused() && !dismissed() && !!mention() && suggestions().length > 0 && !props.disabled && !props.loading;
-  createEffect(on(() => [mention()?.start, mention()?.query], () => { setOptionIndex(0); setDismissed(false); }));
+  createEffect(() => [mention()?.start, mention()?.query], () => { setOptionIndex(0); setDismissed(false); });
   const selectedIndex = () => Math.min(optionIndex(), suggestions().length - 1);
   function updateCaret() {
     setCaret(composer.selectionStart === composer.selectionEnd ? composer.selectionStart : -1);
@@ -210,7 +209,7 @@ export default function Harness(props: HarnessProps) {
               </div>
             }
           >
-            <Index each={props.messages ?? []}>
+            <For keyed={false} each={props.messages ?? []}>
               {message => (
                 <article class={`llm-message ${message().role}`}>
                   <div class="llm-message-role">
@@ -227,7 +226,7 @@ export default function Harness(props: HarnessProps) {
                   <Show when={message().metadata?.thinking}>
                     <details class="llm-message-meta">
                       <summary>{t("Thinking")}</summary>
-                      <div class="llm-thinking-content whitespace-pre-wrap" role="region" aria-label={t("Thinking")} tabIndex={0}>{message().metadata?.thinking}</div>
+                      <div class="llm-thinking-content whitespace-pre-wrap" role="region" aria-label={t("Thinking")} tabindex={0}>{message().metadata?.thinking}</div>
                     </details>
                   </Show>
                   <MarkdownBody html={renderMarkdown(message().content)} />
@@ -241,12 +240,12 @@ export default function Harness(props: HarnessProps) {
                   </Show>
                 </article>
               )}
-            </Index>
+            </For>
             <Show when={props.waiting}><div class="llm-message-meta" role="status">{t("Waiting for another thread to finish…")}</div></Show>
             <Show when={props.pending}>
               <article class="llm-message assistant pending">
                 <div class="llm-message-role">{assistantName()}</div>
-                <div ref={progressElement} class="llm-thinking-content" role="region" aria-label={t("Assistant progress")} tabIndex={0}>
+                <div ref={progressElement} class="llm-thinking-content" role="region" aria-label={t("Assistant progress")} tabindex={0}>
                   <div class="llm-message-meta llm-tool-activities" aria-live="polite">
                     <For each={props.tools}>{tool => <Activity tool={tool} />}</For>
                     <Show when={props.pendingText}><div>{props.pendingText}</div></Show>
@@ -274,7 +273,7 @@ export default function Harness(props: HarnessProps) {
         <Show when={pickerOpen()}>
           <div class="llm-file-picker" id={pickerId} role="listbox" aria-label={t("Project files")}>
             <For each={suggestions()}>{(path, index) => (
-              <button id={`${pickerId}-${index()}`} type="button" role="option" aria-selected={index() === selectedIndex()} tabIndex={-1}
+              <button id={`${pickerId}-${index()}`} type="button" role="option" aria-selected={index() === selectedIndex() ? "true" : "false"} tabindex={-1}
                 onMouseDown={event => event.preventDefault()} onClick={() => chooseFile(path)}>{path}</button>
             )}</For>
           </div>
@@ -292,7 +291,7 @@ export default function Harness(props: HarnessProps) {
           role={props.filePaths ? "combobox" : undefined}
           aria-autocomplete={props.filePaths ? "list" : undefined}
           aria-haspopup={props.filePaths ? "listbox" : undefined}
-          aria-expanded={props.filePaths ? pickerOpen() : undefined}
+          aria-expanded={props.filePaths ? (pickerOpen() ? "true" : "false") : undefined}
           aria-controls={pickerOpen() ? pickerId : undefined}
           aria-activedescendant={pickerOpen() ? `${pickerId}-${selectedIndex()}` : undefined}
           onKeyDown={handleComposerKeyDown}

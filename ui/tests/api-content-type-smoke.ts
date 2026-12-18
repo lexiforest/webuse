@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, request as httpRequest } from "node:http";
-import { createApp, eventHandler, toNodeListener } from "vinxi/http";
 import { requireJsonApiBody } from "../src/lib/server/api-content-type";
 
 let handled = 0;
-const app = createApp();
-app.use(eventHandler(requireJsonApiBody));
-app.use(eventHandler(() => { handled++; return { ok: true }; }));
-const server = createServer(toNodeListener(app));
+const server = createServer((req, res) => {
+  const request = new Request("http://local" + req.url, { method: req.method, headers: req.headers as Record<string, string> });
+  const rejection = req.url?.startsWith("/api/") && requireJsonApiBody(request);
+  if (!rejection) handled++;
+  res.writeHead(rejection ? rejection.status : 200).end();
+});
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const address = server.address();

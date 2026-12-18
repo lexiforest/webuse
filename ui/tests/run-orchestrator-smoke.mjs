@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { testShutdown } from "./shutdown-smoke.mjs";
+import "./routes-smoke.mjs";
 
 const prefix = `/tmp/webuse-node-smoke-${process.pid}`;
 const dataOutput = resolve("node_modules/.cache/webuse/execution-data-smoke.mjs");
@@ -9,6 +10,7 @@ const logOutput = resolve("node_modules/.cache/webuse/execution-logs-smoke.mjs")
 const migrationOutput = resolve("node_modules/.cache/webuse/migrate-logs-smoke.mjs");
 const statsOutput = resolve("node_modules/.cache/webuse/stats-smoke.mjs");
 const paginationOutput = resolve("node_modules/.cache/webuse/paginated-list-smoke.mjs");
+const monitorPollOutput = resolve("node_modules/.cache/webuse/monitor-poll-smoke.mjs");
 const outputDir = resolve("node_modules/.cache/webuse");
 const draftOutput = resolve(outputDir, "prompt-draft-smoke.mjs");
 const output = resolve(outputDir, "orchestrator-smoke.mjs");
@@ -77,9 +79,11 @@ try {
   finally { await rm(stateOutput, { force: true }); }
   await build({ entryPoints: ["tests/execution-data-smoke.ts"], outfile: dataOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${dataOutput}?run=${Date.now()}`);
-  await build({ entryPoints: ["tests/paginated-list-smoke.ts"], outfile: paginationOutput, bundle: true, platform: "node", format: "esm", packages: "external", alias: { "solid-js": "solid-js/dist/solid.js" } });
+  await build({ entryPoints: ["tests/paginated-list-smoke.ts"], outfile: paginationOutput, bundle: true, platform: "browser", format: "esm", external: ["node:*"] });
   await import(`${paginationOutput}?run=${Date.now()}`);
-  await build({ entryPoints: ["tests/prompt-draft-smoke.ts"], outfile: draftOutput, bundle: true, platform: "node", format: "esm", packages: "external", alias: { "solid-js": "solid-js/dist/solid.js" } });
+  await build({ entryPoints: ["tests/monitor-poll-smoke.ts"], outfile: monitorPollOutput, bundle: true, platform: "browser", format: "esm", external: ["node:*"] });
+  await import(`${monitorPollOutput}?run=${Date.now()}`);
+  await build({ entryPoints: ["tests/prompt-draft-smoke.ts"], outfile: draftOutput, bundle: true, platform: "browser", format: "esm", external: ["node:*"] });
   await import(`${draftOutput}?run=${Date.now()}`);
   await build({ entryPoints: ["tests/stats-smoke.ts"], outfile: statsOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   await import(`${statsOutput}?run=${Date.now()}`);
@@ -186,6 +190,7 @@ try {
     rm(projectModelOutput, { force: true }),
     rm(monitoringOutput, { force: true }),
     rm(paginationOutput, { force: true }),
+    rm(monitorPollOutput, { force: true }),
     rm(draftOutput, { force: true }),
     rm(highlightOutput, { force: true }),
     rm(graphOutput, { force: true }),

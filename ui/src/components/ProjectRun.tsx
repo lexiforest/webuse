@@ -1,4 +1,3 @@
-import { A } from "@solidjs/router";
 import { Show, createSignal, onCleanup } from "solid-js";
 import { FiPlay } from "solid-icons/fi";
 import { Button } from "~/components/ui/button";
@@ -41,7 +40,7 @@ export default function ProjectRun(props: { projectId: number; unsaved: boolean;
         <Button type="button" disabled={starting() || props.unsaved || props.busy} onClick={() => void run()}>
           <FiPlay size={14} aria-hidden="true" />{starting() ? t("Starting…") : t("Run")}
         </Button>
-        <Show when={executionId()}>{id => <span role="status" class="text-sm">{t("Queued")} · <A class="text-brand underline" href={`/executions/${id()}/monitor`}>{t("Execution #")}{id()}</A></span>}</Show>
+        <Show when={executionId()}>{id => <span role="status" class="text-sm">{t("Queued")} · <a class="text-brand underline" href={`/executions/${id()}/monitor`}>{t("Execution #")}{id()}</a></span>}</Show>
       </div>
       <Show when={error()}><p role="alert" class="text-sm text-destructive">{error()}</p></Show>
     </section>

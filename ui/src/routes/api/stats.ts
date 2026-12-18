@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { json } from "~/lib/server/http";
+import { type APIEvent, json } from "~/lib/server/http";
 import { statsFilters, statsOverview } from "~/lib/server/stats";
 
 import { addStatsMetrics } from "~/lib/server/stats-metrics";

@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { json } from "~/lib/server/http";
+import { type APIEvent, json } from "~/lib/server/http";
 import { store } from "~/lib/server/store";
 
 export function GET(event: APIEvent) {

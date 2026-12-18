@@ -1,7 +1,7 @@
 import { useI18n } from "~/lib/i18n/context";
 import { useTheme } from "~/components/ThemeProvider";
 import { themeColors } from "~/lib/theme";
-import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, onSettled } from "solid-js";
 import type { EChartsType } from "echarts/core";
 import type { MetricSeries } from "~/lib/monitoring";
 import { metricColor, metricLabel, metricUnit, metricValue } from "~/lib/metric-display";
@@ -12,7 +12,7 @@ export default function MetricChart(props: { series: MetricSeries[]; group: stri
   let element!: HTMLDivElement;
   const [chart, setChart] = createSignal<EChartsType>();
   const [error, setError] = createSignal("");
-  onMount(() => {
+  onSettled(() => {
     let disposed = false;
     let observer: ResizeObserver | undefined;
     let instance: EChartsType | undefined;
@@ -34,14 +34,15 @@ export default function MetricChart(props: { series: MetricSeries[]; group: stri
       observer.observe(element);
       setChart(instance);
     }).catch(() => setError(t("Unable to load the chart. Reload to retry.")));
-    onCleanup(() => { disposed = true; observer?.disconnect(); instance?.dispose(); });
+    return () => { disposed = true; observer?.disconnect(); instance?.dispose(); };
   });
   createEffect(() => {
     mode();
-    const instance = chart();
+    const series = props.series;
+    return { instance: chart(), series, names: series.map(item => label(metricLabel(item.name))) };
+  }, ({ instance, series, names }) => {
     if (!instance) return;
     const colors = themeColors();
-    const series = props.series;
     const zoom = (instance.getOption()?.dataZoom as { start?: number; end?: number }[] | undefined)?.[0];
     instance.setOption({
       animation: false, backgroundColor: "transparent", aria: { enabled: true },
@@ -52,7 +53,7 @@ export default function MetricChart(props: { series: MetricSeries[]; group: stri
       xAxis: { type: "time", axisLabel: { color: colors.muted }, axisLine: { lineStyle: { color: colors.border } } },
       yAxis: { type: "value", min: 0, name: metricUnit(series[0]?.unit || ""), axisLabel: { color: colors.muted, formatter: (value: number) => metricValue(value, series[0]?.unit || "") }, splitLine: { lineStyle: { color: colors.secondary } } },
       dataZoom: [{ type: "slider", bottom: 5, height: 20, start: zoom?.start ?? 0, end: zoom?.end ?? 100, borderColor: colors.border, backgroundColor: colors.card, fillerColor: colors.selection, dataBackground: { lineStyle: { color: colors.muted }, areaStyle: { color: colors.secondary } }, selectedDataBackground: { lineStyle: { color: colors.primary }, areaStyle: { color: colors.selection } }, handleStyle: { color: colors.primary, borderColor: colors.border }, moveHandleStyle: { color: colors.muted }, brushSelect: false, realtime: false, textStyle: { color: colors.muted } }],
-      series: series.map(item => ({ name: label(metricLabel(item.name)), type: "line", showSymbol: false, connectNulls: false, itemStyle: { color: metricColor(item.name, colors) }, data: item.values })),
+      series: series.map((item, i) => ({ name: names[i], type: "line", showSymbol: false, connectNulls: false, itemStyle: { color: metricColor(item.name, colors) }, data: item.values })),
     }, { notMerge: true, silent: true });
   });
   return <div><div ref={element} class="h-64 w-full" role="img" aria-label={t("Time series: {{names}}", { names: props.series.map(item => label(metricLabel(item.name))).join(", ") })} /><span class="text-sm text-destructive">{error()}</span></div>;

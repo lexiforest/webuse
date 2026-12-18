@@ -1,6 +1,7 @@
 # webuse GUI
 
-SolidStart 1.x control plane for webuse projects, built with Vinxi. Node owns the UI, SQLite database,
+The dashboard uses Solid 2 and Solid Router with Vite. Solid’s Node HTTP
+listener serves the compiled dashboard and API routes. Node owns the SQLite database,
 scheduler, execution queue, and crawler subprocess lifecycle. Each execution starts an
 independent process: `python -m webuse.cli crawl` by default, or the project's configured shell command.
 
@@ -69,18 +70,17 @@ append it twice. Later messages continue the project's existing Pi session.
 
 ### UI components
 
-Use [SolidUI](https://www.solid-ui.com/docs/introduction), the SolidJS port of
-shadcn/ui, following HuGame's source-owned component setup. Components live in
-`src/components/ui/` and use Kobalte primitives, Tailwind semantic colors from
-`src/app.css`, `cn()` from `src/lib/utils.ts`, and class-variance-authority for
-button variants. Edit these local sources; there is no React shadcn dependency.
+The [SolidUI](https://www.solid-ui.com/docs) components live in
+`src/components/ui/`. They use UI SDK primitives, Tailwind semantic colors from
+`src/app.css`, and `cn()` from `src/lib/utils.ts`. Edit these files directly to
+preserve Webuse styles and behavior.
 
-Use `Button` with `variant="default"` for primary actions, `outline` for secondary
-actions, and `destructive` for deletion or cancellation. Router links use
-`<Button as={A} href="…">`. Controlled fields put `value`, `onChange`, `disabled`,
-and `required` on `TextField`, with `TextFieldLabel` and `TextFieldInput` inside.
-The model picker uses `Select`; project tabs and file folders use `Tabs` and
-`Collapsible`. The code editor and chat composers keep their specialized controls.
+Use `Button` with `variant="primary"` for primary actions, `secondary` for secondary
+actions, and `destructive` for deletion or cancellation. Use `ButtonLink` for
+styled links. Solid Router handles ordinary anchors. Controlled fields put
+`value`, `onChange`, `disabled`, and `required` on `TextField`, with `TextFieldLabel`
+and `TextFieldInput` inside. The model picker uses `SelectField`. Project tabs and
+file folders use `Tabs` and `Collapsible`. The code editor and chat composers keep their specialized controls.
 See [third-party notices](public/THIRD_PARTY_NOTICES.md) for component attribution.
 
 ### Local development
@@ -94,8 +94,10 @@ npm ci
 npm run dev
 ```
 
-Configuration lives in `app.config.ts`. Open the URL printed by Vinxi, by default
-`http://localhost:2951/`.
+Vite serves the dashboard and Solid middleware in development.
+Vite discovers pages from `.tsx` files in `src/routes/`. The project layout
+in `projects/[id].tsx` keeps editor state across the tabs in `projects/[id]/`.
+The server discovers HTTP method exports in `src/routes/api/*.ts`. Open `http://localhost:2951/`.
 Development, preview, and production start default to port 2951. Override the
 development port with `npm run dev -- --port 4000`; use
 `PORT=4000 npm run preview` or `PORT=4000 npm run start` for the built server.
@@ -268,7 +270,7 @@ HTTP/Python/crawl tools; no external model calls are needed.
 ## Python release packaging
 
 Run `uv build` from the repository root with Node.js 22.19+ and npm installed. The
-setuptools build runs `npm ci` and `npm run build` with the Node server preset,
+setuptools build runs `npm ci` and `npm run build` to bundle the Node server,
 then packages `.output/server` and `.output/public` under `webuse/_ui`. This
 generated directory is ignored by Git. Editable Python installs skip this build;
 use the development server above, or run `uv build` to populate the local bundle.

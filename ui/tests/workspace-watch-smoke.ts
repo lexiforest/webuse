@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSy
 import { join } from "node:path";
 import { mock } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { WorkspaceWatchCache, stopWorkspaceWatches } from "../src/lib/server/workspace-watch";
 import { readWorkspace, workspaceRoot } from "../src/lib/server/workspace";
 import { store } from "../src/lib/server/store";

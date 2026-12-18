@@ -51,7 +51,7 @@ type RuntimeState = {
   };
 };
 
-// Vinxi loads Nitro plugins and SSR routes as separate module graphs.
+// Vite can reload route modules while jobs are running. Keep one scheduler per process.
 const shared = globalThis as typeof globalThis & { __webuseRuntime?: RuntimeState };
 export const runtime: RuntimeState = shared.__webuseRuntime ??= {
   previewTokens: new Map(),
@@ -72,15 +72,3 @@ export const runtime: RuntimeState = shared.__webuseRuntime ??= {
     ticking: false
   }
 };
-// Preserve active turns across development module reloads as well as module graphs.
-runtime.assistantTurns ??= new Map();
-runtime.assistantQuestions ??= new Map();
-runtime.monitor ??= { stopping: false, cursor: 0, sweepAt: 0 };
-
-runtime.orchestrator.pausing ??= new Set();
-
-runtime.projectSchedules ??= new Map();
-
-runtime.logWriters ??= new Map();
-
-runtime.previewTokens ??= new Map();

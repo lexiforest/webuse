@@ -56,7 +56,7 @@ Support three sources of crawler code:
 
 ## Repository map
 
-The repository currently contains a Python scraping framework and a Node/SolidStart
+The repository currently contains a Python scraping framework and a Node/Solid 2
 local control plane.
 
 Managed cloud deployment, sandboxed tenant workspaces, hosted browsers, CAPTCHA
@@ -102,7 +102,7 @@ entries persist in SQLite.
 - `src/webuse/config.py`, `models.py`, `exceptions.py`: configuration, shared models,
   and public exceptions.
 - `src/webuse/signals.py`, `metrics/`: events, metrics integration, and StatsD-style emission.
-- `ui/`: SolidStart UI and Node control plane; owns SQLite, APIs, scheduling,
+- `ui/`: Solid 2 UI and Node control plane; owns SQLite, APIs, scheduling,
   the execution queue, and Python crawler subprocesses.
 - `tests/`, `ui/tests/`: Python tests and control-plane smoke tests.
 - `docs/`: Astro/Starlight documentation site with Markdown pages in

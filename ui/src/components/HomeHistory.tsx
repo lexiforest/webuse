@@ -36,7 +36,7 @@ export default function HomeHistory(props: { threadId: string; onSelect: (id: nu
     <div class="home-history-menu absolute right-0 top-full z-30 mt-2 w-80 max-w-full rounded-lg border border-border bg-card p-2 shadow-xl">
       <p class="px-2 pb-2 pt-1 text-xs font-semibold text-foreground">{t("Webuse conversations")}</p>
       <Show when={error()}><div role="alert" class="p-2 text-xs text-warning">{error()} <button type="button" class="underline" onClick={() => void load(pagination()?.page)}>{t("Retry")}</button></div></Show>
-      <div class="max-h-72 overflow-y-auto" aria-busy={loading()}>
+      <div class="max-h-72 overflow-y-auto" aria-busy={loading() ? "true" : "false"}>
         <For each={threads()}>{thread => <button type="button" disabled={loading()} aria-current={String(thread.id) === props.threadId ? "page" : undefined}
           class="block w-full rounded-md px-2 py-2 text-left hover:bg-secondary aria-[current=page]:bg-primary/10" title={thread.title}
           onClick={() => { if (details) details.open = false; props.onSelect(thread.id); }}>

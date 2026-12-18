@@ -18,6 +18,16 @@ let modelError;
 const script = `const input = await tools.read({path: "input.txt"}); await tools.write({path: "output.txt", content: input + " bundled"}); store("marker", "saved"); text("BUNDLE_OK");`;
 const model = createServer(async (request, response) => {
   try {
+    // A configured Webuse Python environment also probes the model catalog.
+    if (request.method === "GET") {
+      if (request.url !== "/v1/models") {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ data: [{ id: "bundle-test" }] }));
+      return;
+    }
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     assert.equal(request.url, "/v1/responses");
@@ -53,7 +63,7 @@ try {
   const base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [join(root, "app/server/index.mjs")], {
     cwd: root,
-    env: { ...process.env, NODE_PATH: "", HOST: "127.0.0.1", PORT: String(port), NITRO_HOST: "127.0.0.1", NITRO_PORT: String(port), WEBUSE_DB_PATH: join(root, "test.sqlite"), WEBUSE_CONFIG_PATH: join(root, "config.yaml"), WEBUSE_TELEMETRY: "0", WEBUSE_MEMORY_DIR: join(root, "memory"), WEBUSE_WORKSPACE_DIR: join(root, "projects") },
+    env: { ...process.env, NODE_PATH: "", HOST: "127.0.0.1", PORT: String(port), WEBUSE_DB_PATH: join(root, "test.sqlite"), WEBUSE_CONFIG_PATH: join(root, "config.yaml"), WEBUSE_TELEMETRY: "0", WEBUSE_MEMORY_DIR: join(root, "memory"), WEBUSE_WORKSPACE_DIR: join(root, "projects") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   childExit = once(child, "exit");

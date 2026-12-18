@@ -10,7 +10,7 @@ import { investigateMonitor, parseMonitorReport } from "../src/lib/server/monito
 import { monitorTick, stopMonitor } from "../src/lib/server/monitor";
 import { cancelMonitorFollowUp, claimMonitorCheck, failMonitorCheck, finishMonitorCheck, monitorConfig, monitorDefaults, monitorEvidence, monitorRow, observeMonitorProject, queueMonitorEvent, recoverMonitor, requestMonitorCheck, saveMonitorConfig, scheduleMonitorFollowUp, type MonitorReport } from "../src/lib/server/monitor-store";
 import { POST } from "../src/routes/api/monitor";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 
 const originalSettings = getSettings(), originalFetch = globalThis.fetch, originalConfig = monitorConfig();
 const projects: number[] = [];

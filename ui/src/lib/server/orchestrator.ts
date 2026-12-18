@@ -101,7 +101,7 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       WEBUSE_PYTHON_COMMAND: python,
       WEBUSE_DATA_DIR: dataDirectory,
       WEBUSE_SAMPLE: sample.assistantSample ? "true" : "false",
-      WEBUSE_PREVIEW_URL: `http://127.0.0.1:${process.env.NITRO_PORT || process.env.PORT || 2951}/api/execution-samples?execution_id=${job.id}`,
+      WEBUSE_PREVIEW_URL: `http://127.0.0.1:${process.env.PORT || 2951}/api/execution-samples?execution_id=${job.id}`,
       WEBUSE_PREVIEW_TOKEN: previewToken,
       WEBUSE_PROJECT_ID: String(job.projectId),
       WEBUSE_EXECUTION_ID: String(job.id),

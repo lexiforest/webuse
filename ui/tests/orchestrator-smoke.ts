@@ -87,7 +87,7 @@ fs.writeFileSync(process.env.WEBUSE_DIAGNOSTICS_PATH, JSON.stringify(${JSON.stri
       assert.ok(Date.now() < timeout, "Test runner did not start");
       await new Promise(resolve => setTimeout(resolve, 25));
     }
-    // A separately bundled route must see the job started by the Nitro plugin.
+    // A separately bundled route must see the job started by the scheduler.
     const peerPath = "./orchestrator-peer.mjs";
     const peer = await import(peerPath);
     peer.ensureOrchestrator();

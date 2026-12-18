@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { json } from "~/lib/server/http";
+import { type APIEvent, json } from "~/lib/server/http";
 import { clearModelCache, modelStatus } from "~/lib/server/models";
 
 export async function GET(event: APIEvent) {

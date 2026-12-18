@@ -1,7 +1,7 @@
 import { useI18n } from "~/lib/i18n/context";
 import { useTheme } from "~/components/ThemeProvider";
 import { themeColors, type ThemeColors } from "~/lib/theme";
-import { Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { FiMaximize, FiMinus, FiPlus } from "solid-icons/fi";
 import type { PythonAnalysis } from "~/lib/python-analysis";
@@ -216,8 +216,7 @@ export default function ProjectVisual(props: ProjectVisualProps) {
   const [analysis, setAnalysis] = createSignal<PythonAnalysis>({});
   const [analysisError, setAnalysisError] = createSignal("");
   const [analyzing, setAnalyzing] = createSignal(false);
-  createEffect(() => {
-    const files = props.files.filter(file => file.path.endsWith(".py"));
+  createEffect(() => props.files.filter(file => file.path.endsWith(".py")), files => {
     const controller = new AbortController();
     setAnalysis({});
     setAnalysisError("");
@@ -235,7 +234,7 @@ export default function ProjectVisual(props: ProjectVisualProps) {
         if (!controller.signal.aborted) setAnalyzing(false);
       }
     }, 200);
-    onCleanup(() => { clearTimeout(timer); controller.abort(); });
+    return () => { clearTimeout(timer); controller.abort(); };
   });
   const visual = createMemo(() => {
     const result = projectGraph(props.files, analysis());
@@ -247,22 +246,21 @@ export default function ProjectVisual(props: ProjectVisualProps) {
     Math.min((viewportSize().width - 64) / graphSize().width, (viewportSize().height - 64) / graphSize().height))));
   const changeZoom = (delta: number) => setManualZoom(Math.max(0.2, Math.min(2, Math.round((zoom() + delta) * 100) / 100)));
 
-  onMount(() => {
+  onSettled(() => {
     const observer = new ResizeObserver(() => setViewportSize({ width: viewport.clientWidth, height: viewport.clientHeight }));
     observer.observe(viewport);
-    onCleanup(() => observer.disconnect());
     setMounted(true);
+    return () => observer.disconnect();
   });
   onCleanup(() => { renderVersion++; });
 
   createEffect(() => {
-    if (!mounted() || analyzing()) {
-      return;
-    }
-
     mode();
+    return mounted() && !analyzing() ? { graph: visual() } : undefined;
+  }, result => {
+    if (!result) return;
+    const data = result.graph;
     const colors = themeColors();
-    const data = visual();
     const source = mermaidDefinition(data, colors);
     const renderId = `project-visual-${Date.now()}-${mermaidRenderCounter++}`;
     const currentRender = ++renderVersion;
@@ -297,7 +295,7 @@ export default function ProjectVisual(props: ProjectVisualProps) {
           </div>
           <Button type="button" variant="secondary" disabled title={t("LLM-generated workflow is not implemented yet")}>{t("LLM workflow · TODO")}</Button>
         </div>
-        <div ref={viewport} class="project-visual-viewport" classList={{ "is-dragging": dragging() }} tabindex="0" role="region" aria-label={t("Crawler workflow canvas")}
+        <div ref={viewport} class={["project-visual-viewport", { "is-dragging": dragging() }]} tabindex="0" role="region" aria-label={t("Crawler workflow canvas")}
           onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}>
           <Show when={!renderError()} fallback={<div class="project-visual-error" role="alert">{renderError()}</div>}>
             <Show when={renderedSvg()} fallback={<div class="project-visual-loading">{t("Rendering workflow...")}</div>}>

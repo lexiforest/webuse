@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
 import { DatabaseSync } from "node:sqlite";

@@ -1,5 +1,5 @@
 import { useI18n } from "~/lib/i18n/context";
-import { Show, createEffect, createSignal, on, onCleanup } from "solid-js";
+import { Show, createEffect, createSignal } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { runtimeRoot } from "~/lib/runtime-paths";
 
@@ -11,11 +11,9 @@ export default function ReadOnlyProjectFile(props: { projectId: number; path: st
   const [page, setPage] = createSignal<FilePage>();
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
-  createEffect(on(() => [props.path, props.revision], () => setOffsets([0])));
-  createEffect(() => {
-    const query = new URLSearchParams({ id: String(props.projectId), path: props.path, revision: props.revision ?? "", offset: String(offsets().at(-1)) });
+  createEffect(() => [props.path, props.revision], () => { setOffsets([0]); });
+  createEffect(() => new URLSearchParams({ id: String(props.projectId), path: props.path, revision: props.revision ?? "", offset: String(offsets().at(-1)) }), query => {
     const controller = new AbortController();
-    onCleanup(() => controller.abort());
     setPage(undefined);
     setError("");
     setLoading(true);
@@ -31,6 +29,7 @@ export default function ReadOnlyProjectFile(props: { projectId: number; path: st
         if (!controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   });
   return (
     <div class="flex h-full min-h-0 flex-col overflow-hidden rounded border border-border">
@@ -52,7 +51,7 @@ export default function ReadOnlyProjectFile(props: { projectId: number; path: st
       <Show when={error()}><p role="alert" class="p-3 text-sm text-warning">{error()}</p></Show>
       <Show when={page()}>{value => (
         <Show when={!value().binary} fallback={<p class="p-3 text-sm text-muted-foreground">{t("Binary file — text preview is unavailable.")}</p>}>
-          <textarea aria-label={t("View {{path}}", { path: props.path })} readOnly spellcheck={false} wrap="off" value={value().content} class="min-h-0 flex-1 resize-none overflow-auto bg-background p-3 !font-mono !text-xs text-foreground outline-none" />
+          <textarea aria-label={t("View {{path}}", { path: props.path })} readonly spellcheck={false} wrap="off" value={value().content} class="min-h-0 flex-1 resize-none overflow-auto bg-background p-3 !font-mono !text-xs text-foreground outline-none" />
         </Show>
       )}</Show>
     </div>

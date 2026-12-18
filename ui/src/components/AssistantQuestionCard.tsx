@@ -49,7 +49,7 @@ export default function AssistantQuestionCard(props: {
         </div>
         <TextField class="mt-3" value={text()} onChange={setText}>
           <TextFieldLabel>{props.question.options?.length ? t("Your own answer or additional details") : t("Your answer")}</TextFieldLabel>
-          <TextFieldTextArea id={`${name}-answer`} rows={3} maxLength={8000} />
+          <TextFieldTextArea id={`${name}-answer`} rows={3} maxlength={8000} />
         </TextField>
         <Show when={option()}><Button variant="secondary" type="button" onClick={() => setOption(undefined)}>{t("Clear selection")}</Button></Show>
         <div class="mt-3 flex gap-2">

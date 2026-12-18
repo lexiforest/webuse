@@ -1,6 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
-import { A, useLocation } from "@solidjs/router";
+import { useIsRouting, useLocation } from "@solidjs/router";
 import ProjectNavigation from "~/components/ProjectNavigation";
 import ModelIndicator from "~/components/ModelIndicator";
 import UsageTelemetry from "~/components/UsageTelemetry";
@@ -34,6 +34,7 @@ const tabs = [
 export default function Dashboard(props: ParentProps) {
   const { t } = useI18n();
   const location = useLocation();
+  const navigating = useIsRouting();
   const currentTab = () => location.pathname.split("/")[1] || "home";
   const { collapsed, projectsExpanded, projects, projectsLoading, projectsError, refreshProjects, toggleCollapsed, toggleProjects } = useSidebar();
   const activeProjectId = () => Number(location.pathname.match(/^\/projects\/(\d+)(?:\/|$)/)?.[1]);
@@ -54,9 +55,9 @@ export default function Dashboard(props: ParentProps) {
     <div class="fixed inset-0 flex flex-col bg-background text-foreground md:flex-row">
       <header class="shrink-0 border-b border-border bg-sidebar px-3 py-3 md:hidden">
         <div class="mb-3 flex items-center justify-between gap-3">
-          <A href="/" class="text-lg font-bold text-brand">
+          <a href="/" class="text-lg font-bold text-brand">
             webuse
-          </A>
+          </a>
           <div class="flex min-w-0 flex-wrap items-center justify-end gap-2"><div class="min-w-0 max-w-40"><ModelIndicator /></div><div class="flex items-center gap-2"><ThemeToggle /><LanguageSelect /></div></div>
         </div>
         <nav class="-mx-3 overflow-x-auto px-3">
@@ -76,9 +77,9 @@ export default function Dashboard(props: ParentProps) {
         }`}
       >
         <div class={`mb-6 flex h-8 shrink-0 items-center ${collapsed() ? "justify-center" : ""}`}>
-          <A href="/" class={`min-w-0 font-bold text-brand ${collapsed() ? "text-xs" : "text-xl"}`}>
+          <a href="/" class={`min-w-0 font-bold text-brand ${collapsed() ? "text-xs" : "text-xl"}`}>
             webuse
-          </A>
+          </a>
         </div>
         <nav class="min-h-0 flex-1">
           <ul class="flex h-full min-h-0 flex-col gap-2">
@@ -102,7 +103,7 @@ export default function Dashboard(props: ParentProps) {
         <Button size="icon" variant="secondary"
           class="absolute -right-4 top-6 z-20 border-0 bg-sidebar opacity-0 transition-opacity hover:bg-secondary group-hover/sidebar:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           aria-label={collapsed() ? t("Expand navigation") : t("Collapse navigation")}
-          aria-expanded={!collapsed()}
+          aria-expanded={!collapsed() ? "true" : "false"}
           title={collapsed() ? t("Expand navigation") : t("Collapse navigation")}
           type="button"
           onClick={toggleCollapsed}
@@ -136,7 +137,10 @@ export default function Dashboard(props: ParentProps) {
         </div>
       </aside>
 
-      <main class="flex min-h-0 min-w-0 flex-grow flex-col overflow-auto bg-background px-3 py-2">
+      <Show when={navigating()}>
+        <div role="progressbar" aria-label={t("Loading…")} class="fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-primary" />
+      </Show>
+      <main aria-busy={navigating() ? "true" : "false"} class="flex min-h-0 min-w-0 flex-grow flex-col overflow-auto bg-background px-3 py-2">
         <div class="fixed right-3 top-3 z-40 hidden items-center gap-2 md:flex"><div class="min-w-0 max-w-48"><ModelIndicator /></div><ThemeToggle /><LanguageSelect /></div>
         <UsageTelemetry />
         {props.children}
@@ -150,7 +154,7 @@ function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boole
   return (
     <li class={props.fill ? "flex min-h-0 flex-1 flex-col" : "shrink-0"}>
       <div class="projects-navigation-row relative shrink-0">
-      <A href="/projects" aria-label={t("Projects")} aria-current={props.active ? "page" : undefined}
+      <a href="/projects" aria-label={t("Projects")} aria-current={props.active ? "page" : undefined}
         title={props.compact ? t("Projects") : undefined}
         class={`relative flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-2 transition-colors ${props.active ? "bg-brand-soft text-brand" : "text-foreground hover:bg-secondary"} ${props.compact ? "justify-center px-2" : "pl-4 pr-10"}`}>
         <span class={`grid h-6 w-6 shrink-0 place-items-center rounded ${props.active ? "bg-brand/10 text-brand" : "bg-card text-muted-foreground"}`}>
@@ -159,18 +163,18 @@ function ProjectsNavigation(props: ParentProps<{ active: boolean; compact: boole
         <Show when={!props.compact}>
           <span class="flex-1 text-left">{t("Projects")}</span>
         </Show>
-      </A>
+      </a>
       <Show when={!props.compact}>
         <button type="button" aria-label={props.open ? t("Collapse projects") : t("Expand projects")}
-          aria-expanded={props.open} aria-controls={props.controls} onClick={props.onToggle}
+          aria-expanded={props.open ? "true" : "false"} aria-controls={props.controls} onClick={props.onToggle}
           class="absolute left-0 top-0 grid h-full w-4 place-items-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
           <Show when={props.open} fallback={<FiChevronRight size={14} aria-hidden="true" />}><FiChevronDown size={14} aria-hidden="true" /></Show>
         </button>
       </Show>
-      <A href="/projects/create" aria-label={t("Create project")} title={t("Create project")}
+      <a href="/projects/create" aria-label={t("Create project")} title={t("Create project")}
         class={`projects-create-action absolute grid place-items-center rounded text-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary ${props.compact ? "right-0 top-0 h-5 w-5 bg-sidebar" : "right-1 top-1 h-8 w-8"}`}>
         <FiPlus size={16} aria-hidden="true" />
-      </A>
+      </a>
       </div>
       {props.children}
     </li>
@@ -183,7 +187,7 @@ function Tab(props: { href: string; label: string; icon: IconTypes; active: bool
 
   return (
     <li class="shrink-0">
-      <A
+      <a
         href={props.href}
         aria-current={props.active ? "page" : undefined}
         title={props.compact ? label(props.label) : undefined}
@@ -202,7 +206,7 @@ function Tab(props: { href: string; label: string; icon: IconTypes; active: bool
         <Show when={!props.compact}>
           <span>{label(props.label)}</span>
         </Show>
-      </A>
+      </a>
     </li>
   );
 }

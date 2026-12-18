@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { loadStats, type ExecutionStatus, type StatsFilters } from "../src/lib/stats-data";
 import { statsFilters, statsOverview } from "../src/lib/server/stats";
 import { store } from "../src/lib/server/store";

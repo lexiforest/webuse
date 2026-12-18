@@ -1,7 +1,8 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { useNavigate, useParams } from "@solidjs/router";
-import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 import Pagination from "~/components/Pagination";
 import { createPaginatedList } from "~/lib/paginated-list";
@@ -71,8 +72,7 @@ export default function Data() {
   const [fileError, setFileError] = createSignal("");
   const [growing, setGrowing] = createSignal(false);
   const [truncated, setTruncated] = createSignal(false);
-  const loadFiles = async () => {
-    const id = selectedExecutionId();
+  const loadFiles = async (id = selectedExecutionId()) => {
     if (!id) return;
     try {
       const response = await fetch(`/api/data-files?execution_id=${encodeURIComponent(id)}`);
@@ -82,7 +82,7 @@ export default function Data() {
       setFiles(data.files); setGrowing(data.growing); setTruncated(data.truncated); setFileError("");
     } catch (error) { if (id === selectedExecutionId()) setFileError(String(error)); }
   };
-  createEffect(() => { selectedExecutionId(); setFiles([]); setFileError(""); void loadFiles(); });
+  createEffect(selectedExecutionId, id => { setFiles([]); setFileError(""); void loadFiles(id); });
   const loadExecutions = async () => {
     const response = await fetch("/api/executions");
     if (!response.ok) {
@@ -92,13 +92,13 @@ export default function Data() {
     setExecutions(data.executions);
   };
 
-  onMount(() => {
+  onSettled(() => {
     void loadExecutions();
     const timer = window.setInterval(() => {
       void loadExecutions();
       void loadFiles();
     }, 2000);
-    onCleanup(() => window.clearInterval(timer));
+    return () => window.clearInterval(timer);
   });
 
   return (
@@ -121,7 +121,7 @@ export default function Data() {
       </section>
       <h3 class="mb-2 font-semibold">{t("Preview")}</h3><p class="mb-3 text-xs text-muted-foreground">{t("At most 100 samples / 1 MiB per execution. A preview is not a complete or representative dataset.")}</p>
       <Show when={list.error()}>{message => <p role="alert" class="mb-3 text-sm text-destructive">{message()} <Button variant="secondary" onClick={() => void list.reload()}>{t("Retry")}</Button></p>}</Show>
-      <div class="grid min-w-0 gap-3" aria-busy={list.loading()}>
+      <div class="grid min-w-0 gap-3" aria-busy={list.loading() ? "true" : "false"}>
         <For each={list.items()} fallback={<div class="text-sm text-muted-foreground">{t("No preview provided. Output files may still be available.")}</div>}>
           {item => (
             <article class="min-w-0 overflow-hidden rounded-lg border border-border bg-background p-2">

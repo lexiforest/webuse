@@ -14,7 +14,7 @@ import { GET as getLogs } from "../src/routes/api/logs";
 import { GET as getProjects } from "../src/routes/api/projects";
 import { sqlite } from "../src/lib/server/db";
 import { GET as getExecutions, POST as createExecution, DELETE as cancelExecution } from "../src/routes/api/executions";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 
 const waitFor = async (predicate: () => boolean) => {
   const deadline = Date.now() + 8000;

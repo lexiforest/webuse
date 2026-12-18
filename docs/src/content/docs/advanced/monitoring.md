@@ -19,7 +19,7 @@ The Stats overview also displays saved, unresolved monitor findings.
 | `src/webuse/metrics/execution.py` | Automatic CLI instrumentation for control-plane executions without storing count summaries. |
 | `src/webuse/monitoring.py` | Configuration discovery and Prometheus HTTP transport through curl_cffi. |
 | `ui/src/lib/server/monitoring.ts` | Execution-scoped queries, time bounds, and panel data. |
-| `ui/src/routes/monitoring.tsx` | Fixed dashboard, panel preferences, and TanStack Query polling. |
+| `ui/src/routes/executions/[id]/monitor.tsx` | Fixed dashboard, panel preferences, and per-panel polling. |
 | `ui/src/components/MetricChart.tsx` | Lazy-loaded ECharts time series, linked cursors, and interval selection. |
 | `ui/src/lib/server/orchestrator.ts` | Crawler subprocess lifecycle and preview credentials. |
 | `ui/src/lib/server/execution-logs.ts` | Size-based rotation, byte cursors, bounded tail and search reads. |

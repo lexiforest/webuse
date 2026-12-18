@@ -2,7 +2,7 @@ import { SelectField } from "~/components/ui/select";
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { useSearchParams } from "@solidjs/router";
-import { For, Show, batch, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import type { PageRequest } from "~/lib/pagination";
 import StatsChart from "~/components/StatsChart";
 import TableView from "~/components/TableView";
@@ -27,35 +27,34 @@ export default function Stats() {
   const [projectOptions, setProjectOptions] = createSignal<StatsSnapshot["projectOptions"]>([]);
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal("");
-  const [activePage, setActivePage] = createSignal<PageRequest>({ page: 1, pageSize: 10 });
-  const [projectsPage, setProjectsPage] = createSignal<PageRequest>({ page: 1, pageSize: 10 });
+  const filters = createMemo(() => ({ range: range(), projectId: projectId(), includeSamples: includeSamples() }));
+  const firstPage = (previous?: PageRequest) => {
+    filters(); // Reset both lists on filter changes while keeping their page sizes.
+    return { page: 1, pageSize: previous?.pageSize ?? 10 };
+  };
+  const [activePage, setActivePage] = createSignal<PageRequest>(firstPage);
+  const [projectsPage, setProjectsPage] = createSignal<PageRequest>(firstPage);
+  const requestFilters = () => ({ ...filters(), activePage: activePage(), projectsPage: projectsPage() });
   let controller: AbortController | undefined;
   let generation = 0;
-  const refresh = async (reset = false, replace = false) => {
-    if (!reset && !replace && controller) return;
+  const refresh = async (options = requestFilters(), replace = false) => {
+    if (!replace && controller) return;
     controller?.abort();
     const current = new AbortController(); controller = current;
     const request = ++generation;
-    if (reset) setData(undefined);
     setLoading(true); setError("");
     try {
-      const next = await loadStats({ range: range(), projectId: projectId(), includeSamples: includeSamples(), activePage: activePage(), projectsPage: projectsPage() }, fetch, current.signal);
+      const next = await loadStats(options, fetch, current.signal);
       if (request !== generation || current.signal.aborted) return;
       setData(next); setProjectOptions(next.projectOptions);
     } catch { if (request === generation && !current.signal.aborted) setError("Could not refresh stats. Retry or change the filters."); }
     finally { if (request === generation && !current.signal.aborted) { controller = undefined; setLoading(false); } }
   };
-  onMount(() => {
-    createEffect(on([range, projectId, includeSamples], () => {
-      batch(() => {
-        setActivePage(value => ({ ...value, page: 1 }));
-        setProjectsPage(value => ({ ...value, page: 1 }));
-        setData(undefined);
-      });
-    }));
-    createEffect(on([activePage, projectsPage], () => void refresh(false, true)));
+  createEffect(filters, () => { setData(undefined); });
+  createEffect(requestFilters, options => void refresh(options, true));
+  onSettled(() => {
     const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
-    onCleanup(() => { window.clearInterval(timer); generation++; controller?.abort(); });
+    return () => { window.clearInterval(timer); generation++; controller?.abort(); };
   });
   const cards = () => {
     const snapshot = data();
@@ -82,7 +81,7 @@ export default function Stats() {
       <p class="text-xs text-muted-foreground"><Show when={data()}>{snapshot => <>{t("Updated")} {date(snapshot().generatedAt)} · </>}</Show>{t("Refreshes every 10 seconds")}</p>
     </header>
     <Show when={error()}><p role="alert" class="mb-4 rounded border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{error()} {data() ? t("Showing the last successful snapshot.") : ""}</p></Show>
-    <section class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-busy={loading()}>
+    <section class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-busy={loading() ? "true" : "false"}>
       <For each={cards()}>{card => <div class="min-w-0 rounded-xl border border-border bg-background/60 p-4 sm:p-5"><p class="text-xs text-muted-foreground sm:text-sm">{card.title}</p><p class={`mt-3 break-words text-2xl font-semibold tabular-nums sm:text-3xl ${card.color}`}>{card.value}</p><p class="mt-2 text-xs text-muted-foreground">{card.detail}</p></div>}</For>
     </section>
     <Show when={data()} fallback={<Show when={loading()}><p role="status" class="mt-6 text-sm text-muted-foreground">{t("Loading crawler statistics…")}</p></Show>}>

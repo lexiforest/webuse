@@ -170,7 +170,7 @@ body {
   transition: transform 0.15s ease;
 }
 
-.project-tree-folder-trigger[data-expanded] .project-tree-chevron {
+.project-tree-folder-trigger[data-open] .project-tree-chevron {
   transform: rotate(90deg);
 }
 

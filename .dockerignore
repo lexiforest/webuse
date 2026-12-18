@@ -27,8 +27,7 @@
 **/*.db
 **/*.db-*
 ui/.output
-ui/.vinxi
-ui/.nitro
+ui/dist
 ui/executions
 ui/webuse-projects
 src/webuse/_ui

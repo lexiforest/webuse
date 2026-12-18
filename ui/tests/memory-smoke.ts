@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { responseChunks } from "./responses-fixture";
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import { memorySnapshot, memoryPrompt, setMemoryEnabled } from "../src/lib/server/memory";

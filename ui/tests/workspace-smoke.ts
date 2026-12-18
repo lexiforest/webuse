@@ -10,7 +10,7 @@ import { sqlite } from "../src/lib/server/db";
 import { cloneWorkspace, lockWorkspace, readWorkspaceFile, projectDirectory, workspaceRoot } from "../src/lib/server/workspace";
 import { PATCH as saveFiles } from "../src/routes/api/projects";
 import { GET as viewFile } from "../src/routes/api/project-file";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 
 const project = store.createProject({ name: "Workspace", files: [{ path: "crawler.py", content: "original" }] });
 assert.throws(() => store.createProject({ name: "Invalid", files: [{ path: "../escape", content: "bad" }] }), /Invalid/);

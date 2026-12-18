@@ -1,1 +1,1 @@
-export { GET, POST, DELETE } from "../assistant-project";
+export { GET, POST, PATCH, DELETE } from "../assistant-project";

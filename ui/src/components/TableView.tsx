@@ -1,5 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
-import { For, type JSX } from "solid-js";
+import { For } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { PageInfo } from "~/lib/pagination";
 
 import Pagination from "~/components/Pagination";

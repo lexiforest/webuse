@@ -1,5 +1,5 @@
 import { useI18n } from "~/lib/i18n/context";
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { For, Show, createSignal } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
@@ -43,7 +43,7 @@ export default function ConvertProject() {
   }
 
   return <div class="mx-auto w-full max-w-2xl px-3 py-10">
-    <A href="/projects/create" class="text-sm text-muted-foreground hover:text-foreground">{t("← New project")}</A>
+    <a href="/projects/create" class="text-sm text-muted-foreground hover:text-foreground">{t("← New project")}</a>
     <h1 class="mb-6 mt-4 text-2xl font-semibold tracking-tight">{t("Convert a Scrapy project")}</h1>
     <form class="grid gap-5" onSubmit={event => { event.preventDefault(); void submit("preview"); }}>
       <TextField value={source()} disabled={busy()} onChange={value => { setSource(value); setPreview(undefined); }}>
@@ -53,7 +53,7 @@ export default function ConvertProject() {
       </TextField>
       <TextField value={name()} disabled={busy()} onChange={value => { setName(value); setPreview(undefined); }}>
         <TextFieldLabel>{t("New Webuse project name")}</TextFieldLabel>
-        <TextFieldInput placeholder={t("My Converted Crawler")} maxLength={120} required />
+        <TextFieldInput placeholder={t("My Converted Crawler")} maxlength={120} required />
         <p class="text-xs text-muted-foreground">{t("Copies source files into a snake_case folder derived from this name. Your original directory stays unchanged.")}</p>
       </TextField>
       <fieldset disabled={busy()} class="grid gap-3">

@@ -1,7 +1,7 @@
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
-import { Show, createSignal, onMount } from "solid-js";
+import { Show, createSignal, onSettled } from "solid-js";
 
 type Status = { consent: boolean | null; forcedOff: boolean; endpoint: string; payload: unknown; lastAttempt: unknown };
 export default function TelemetrySettings() {
@@ -27,7 +27,7 @@ export default function TelemetrySettings() {
       setError(enabled === undefined ? "Could not load telemetry settings." : "Could not save telemetry settings.");
     } finally { setBusy(false); }
   }
-  onMount(() => { void request(); });
+  onSettled(() => { void request(); });
   return <Show when={status()}>
     <section aria-label={t("Usage telemetry")} class="mb-4 space-y-3 rounded-lg border border-border p-4 text-sm text-foreground">
       <div class="flex flex-wrap items-center justify-between gap-2">

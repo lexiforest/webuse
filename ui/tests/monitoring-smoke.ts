@@ -5,7 +5,7 @@ import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
 import { defaults, normalizedSettings } from "../src/lib/server/settings";

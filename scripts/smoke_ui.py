@@ -205,7 +205,7 @@ def check_ui(directory: Path, target: str, dev_ui: Path | None = None):
     env = {
         key: value
         for key, value in os.environ.items()
-        if not key.startswith(("WEBUSE_", "OPENAI_", "NITRO_"))
+        if not key.startswith(("WEBUSE_", "OPENAI_"))
         and key not in {"PYTHONPATH", "PYTHONHOME", "HOST", "PORT"}
     }
     # Prevent crawler CLI provider discovery; this crawl only uses CSS selectors.

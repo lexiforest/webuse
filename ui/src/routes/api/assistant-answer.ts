@@ -1,6 +1,5 @@
-import type { APIEvent } from "@solidjs/start/server";
 import type { QuestionAnswer } from "~/lib/assistant-question";
-import { body, json } from "~/lib/server/http";
+import { type APIEvent, body, json } from "~/lib/server/http";
 import { runtime } from "~/lib/server/runtime";
 import { store } from "~/lib/server/store";
 

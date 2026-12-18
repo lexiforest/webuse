@@ -126,7 +126,7 @@ def serve_command(args: argparse.Namespace) -> int:
     from .. import __version__
 
     env["WEBUSE_VERSION"] = __version__
-    env.update(HOST=host, PORT=str(port), NITRO_HOST=host, NITRO_PORT=str(port))
+    env.update(HOST=host, PORT=str(port))
     env.setdefault("WEBUSE_PYTHON_COMMAND", sys.executable)
     if env.get("WEBUSE_CONFIG_PATH"):
         env["WEBUSE_CONFIG_PATH"] = str(

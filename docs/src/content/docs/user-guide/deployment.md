@@ -187,7 +187,7 @@ npm run build
 HOST=127.0.0.1 npm run start
 ```
 
-This starts the single SolidStart control-plane process in the foreground. Python
+This starts the Node control plane in the foreground. Python
 crawler children are started and stopped with each execution. On SIGINT or SIGTERM,
 the manager stops scheduling, forwards the signal to crawler process groups, and
 waits for cleanup, escalating to SIGKILL after 1.5 seconds if needed. The bundled

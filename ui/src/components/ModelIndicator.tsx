@@ -1,7 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
-import { Button } from "~/components/ui/button";
-import { A } from "@solidjs/router";
-import { createContext, createSignal, onCleanup, onMount, useContext, type Accessor, type ParentProps } from "solid-js";
+import { ButtonLink } from "~/components/ui/button";
+import { createContext, createSignal, onSettled, useContext, type Accessor, type ParentProps } from "solid-js";
 
 export type ModelStatus = {
   connected: boolean;
@@ -20,7 +19,7 @@ const ModelStatusContext = createContext<{ status: Accessor<ModelStatus | undefi
 export function ModelStatusProvider(props: ParentProps) {
   const [status, setStatus] = createSignal<ModelStatus>();
   const [loading, setLoading] = createSignal(true);
-  onMount(() => {
+  onSettled(() => {
     let disposed = false;
     let pending: AbortController | undefined;
     const refresh = async (force = false) => {
@@ -44,21 +43,21 @@ export function ModelStatusProvider(props: ParentProps) {
     const timer = setInterval(() => void refresh(), 15_000);
     const modelChanged = () => void refresh(true);
     window.addEventListener("webuse:model-changed", modelChanged);
-    onCleanup(() => { disposed = true; pending?.abort(); clearInterval(timer); window.removeEventListener("webuse:model-changed", modelChanged); });
+    return () => { disposed = true; pending?.abort(); clearInterval(timer); window.removeEventListener("webuse:model-changed", modelChanged); };
   });
-  return <ModelStatusContext.Provider value={{ status, loading }}>{props.children}</ModelStatusContext.Provider>;
+  return <ModelStatusContext value={{ status, loading }}>{props.children}</ModelStatusContext>;
 }
 
 export default function ModelIndicator() {
   const { t } = useI18n();
   const { status, loading } = useContext(ModelStatusContext)!;
   return (
-    <Button as={A} variant="secondary" href="/settings#model" aria-label={t("Configure model")} title={status()?.message || t("Configure model access")}
+    <ButtonLink variant="secondary" href="/settings#model" aria-label={t("Configure model")} title={status()?.message || t("Configure model access")}
       class="max-w-full bg-background hover:bg-card">
       <span aria-hidden="true" class={`h-2 w-2 shrink-0 rounded-full ${status()?.connected ? status()?.limits?.contextWindow ? "bg-success" : "bg-warning" : "bg-muted-foreground"}`} />
       <span class="truncate" aria-live="polite">
         {loading() ? t("Checking models…") : status()?.connected ? status()!.model : `${t("Disconnected")}${status()?.model ? ` · ${status()!.model}` : ""}`}
       </span>
-    </Button>
+    </ButtonLink>
   );
 }

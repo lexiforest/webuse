@@ -1,13 +1,13 @@
 import { useI18n } from "~/lib/i18n/context";
-import { Show, createSignal, onCleanup, onMount } from "solid-js";
-import { A } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
+import { Show, createSignal, onSettled } from "solid-js";
 import { FiPlus } from "solid-icons/fi";
 import Harness, { type HarnessMessage, type ToolActivity } from "~/components/Harness";
 import type { ThinkingLevel } from "~/lib/thinking";
 import { createdProjectHref, type CreatedHomeProject } from "~/lib/home-project";
 import { createPromptDraft } from "~/lib/prompt-draft";
 import HomeHistory from "~/components/HomeHistory";
-import { Button } from "~/components/ui/button";
+import { ButtonLink, Button } from "~/components/ui/button";
 
 type Snapshot = {
   thread?: { id: number; title: string };
@@ -31,11 +31,7 @@ export default function HomeChat(props: { threadId: string }) {
   let revision = 0, reading = false;
   const endpoint = `/api/home-assistant?thread_id=${encodeURIComponent(props.threadId)}`;
 
-  function navigate(href: string) {
-    window.history.pushState(null, "", href);
-    // pushState alone does not notify the router.
-    window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
-  }
+  const navigate = useNavigate();
 
   async function newConversation() {
     if (action()) return;
@@ -98,10 +94,10 @@ export default function HomeChat(props: { threadId: string }) {
     if (await update("POST", { message: draft.trim() }) && value() === draft) setValue("");
   }
 
-  onMount(() => {
+  onSettled(() => {
     void refresh();
     const timer = setInterval(() => void refresh(), 1500);
-    onCleanup(() => { clearInterval(timer); controller.abort(); });
+    return () => { clearInterval(timer); controller.abort(); };
   });
 
   return <section aria-label={t("Webuse workspace conversation")} class="home-chat project-harness-full -mx-3 flex min-h-0 min-w-0 flex-1 flex-col pb-2 pt-3 md:pt-12">
@@ -113,7 +109,7 @@ export default function HomeChat(props: { threadId: string }) {
       <div class="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" disabled={!!action()} onClick={() => void newConversation()}><FiPlus aria-hidden="true" />{t("New conversation")}</Button>
         <HomeHistory threadId={props.threadId} onSelect={id => navigate(`/?conversation=${id}`)} />
-        <Button as={A} href="/projects/create" variant="secondary">{t("New project")}</Button>
+        <ButtonLink href="/projects/create" variant="secondary">{t("New project")}</ButtonLink>
       </div>
     </header>
     <Show when={error() || readError()}><div role="alert" class="mb-3 text-sm text-warning">{error() || readError()}</div></Show>

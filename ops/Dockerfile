@@ -17,6 +17,7 @@ ENV WEBUSE_DB_PATH=/opt/webuse/webuse.db
 ENV WEBUSE_WORKSPACE_DIR=/opt/webuse/projects
 ENV WEBUSE_CONFIG_PATH=/opt/webuse/config.yaml
 ENV WEBUSE_MEMORY_DIR=/opt/webuse/memory
+ENV HOST=0.0.0.0
 ENV PORT=2951
 ENV XDG_RUNTIME_DIR=/tmp/webuse-runtime
 

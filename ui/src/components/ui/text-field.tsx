@@ -1,63 +1,44 @@
 // Adapted from stefan-karger/solid-ui. See public/THIRD_PARTY_NOTICES.md.
-import type { ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
-import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import * as Primitive from "@kobalte/core/text-field";
+import { createContext, useContext, type ParentProps } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
+import { Field, FieldLabel } from "@ui-sdk/solid/field";
+import { Input } from "@ui-sdk/solid/input";
+import { Textarea } from "@ui-sdk/solid/textarea";
 import { cn } from "~/lib/utils";
 
-function TextField<T extends ValidComponent = "div">(
-  props: PolymorphicProps<T, Primitive.TextFieldRootProps<T> & { class?: string }>,
-) {
-  const [local, others] = splitProps(props as Primitive.TextFieldRootProps & { class?: string }, [
-    "class",
-  ]);
-  return <Primitive.Root class={cn("flex min-w-0 flex-col gap-1.5", local.class)} {...others} />;
-}
-function TextFieldInput<T extends ValidComponent = "input">(
-  props: PolymorphicProps<
-    T,
-    Primitive.TextFieldInputProps<T> & {
-      class?: string;
-      type?: "text" | "email" | "password" | "month" | "number";
-    }
-  >,
-) {
-  const [local, others] = splitProps(
-    props as Primitive.TextFieldInputProps & {
-      class?: string;
-      type?: "text" | "email" | "password" | "month" | "number";
-    },
-    ["class", "type"],
-  );
-  return (
-    <Primitive.Input
-      type={local.type ?? "text"}
-      class={cn("webuse-field", local.class)}
-      {...others}
-    />
-  );
-}
-type TextAreaProps = PolymorphicProps<"textarea", Primitive.TextFieldTextAreaProps<"textarea"> & { class?: string }>;
+type FieldProps = ParentProps<{
+  class?: string;
+  value?: string;
+  onChange?: (value: string) => void;
+  required?: boolean;
+  disabled?: boolean;
+}>;
+const FieldState = createContext<FieldProps>();
 
-function TextFieldTextArea(props: TextAreaProps) {
-  const [local, others] = splitProps(props, ["class"]);
-  return <Primitive.TextArea class={cn("webuse-field h-auto resize-y", local.class)} {...others} />;
+export function TextField(props: FieldProps) {
+  return <FieldState value={props}>
+    <Field class={cn("flex min-w-0 flex-col gap-1.5", props.class)} disabled={props.disabled}>
+      {props.children}
+    </Field>
+  </FieldState>;
 }
-function MarkdownTextArea(props: TextAreaProps) {
-  const [local, others] = splitProps(props, ["class"]);
-  return <TextFieldTextArea class={cn("min-h-40 max-w-2xl font-mono", local.class)} {...others} />;
+
+export function TextFieldInput(props: ComponentProps<typeof Input>) {
+  const field = useContext(FieldState);
+  return <Input type="text" value={field.value} onValueChange={field.onChange} required={field.required}
+    {...props} class={cn("webuse-field", props.class)} />;
 }
-function TextFieldLabel<T extends ValidComponent = "label">(
-  props: PolymorphicProps<T, Primitive.TextFieldLabelProps<T> & { class?: string }>,
-) {
-  const [local, others] = splitProps(props as Primitive.TextFieldLabelProps & { class?: string }, [
-    "class",
-  ]);
-  return (
-    <Primitive.Label
-      class={cn("text-sm font-medium text-muted-foreground data-[invalid]:text-destructive", local.class)}
-      {...others}
-    />
-  );
+
+export function TextFieldTextArea(props: ComponentProps<typeof Textarea>) {
+  const field = useContext(FieldState);
+  return <Textarea value={field.value} onValueChange={field.onChange} required={field.required}
+    {...props} class={cn("webuse-field h-auto resize-y", props.class)} />;
 }
-export { TextField, TextFieldInput, TextFieldLabel, TextFieldTextArea, MarkdownTextArea };
+
+export function MarkdownTextArea(props: ComponentProps<typeof Textarea>) {
+  return <TextFieldTextArea {...props} class={cn("min-h-40 max-w-2xl font-mono", props.class)} />;
+}
+
+export function TextFieldLabel(props: ComponentProps<typeof FieldLabel>) {
+  return <FieldLabel {...props} class={cn("text-sm font-medium text-muted-foreground data-[invalid]:text-destructive", props.class)} />;
+}

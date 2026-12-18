@@ -40,7 +40,7 @@ export default function ThreadBar(props: { projectId: number; sessionId: number;
         <Button class="border-0" type="button" variant="secondary" size="icon" aria-label={t("Rename thread")} disabled={busy() || props.disabled} onClick={() => { setTitle(props.title); setEditing(true); }}><FiEdit3 size={13} /></Button>
       </>}>
         <TextField class="flex-1" value={title()} onChange={setTitle}>
-          <TextFieldInput aria-label={t("Thread title")} maxLength={120} onKeyDown={e => {
+          <TextFieldInput aria-label={t("Thread title")} maxlength={120} onKeyDown={e => {
             if (e.key === "Enter") { e.preventDefault(); void action("rename"); }
             if (e.key === "Escape") setEditing(false);
           }} />

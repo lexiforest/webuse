@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { body, json } from "~/lib/server/http";
+import { type APIEvent, body, json } from "~/lib/server/http";
 import { conversionPrompt } from "~/lib/scrapy-conversion";
 import { projectFolderName } from "~/lib/project-name";
 import { store } from "~/lib/server/store";

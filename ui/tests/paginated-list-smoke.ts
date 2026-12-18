@@ -32,6 +32,7 @@ try {
   reply(3, 1, 20); await tick();
   list.setPage(2); await tick();
   setEndpoint("/api/executions?project_id=2"); await tick();
+  assert.equal(pending.length, 6, "A filter change sends only the first page request");
   const switched = pending.at(-1)!;
   assert.equal(switched.url.searchParams.get("project_id"), "2");
   assert.equal(switched.url.searchParams.get("page"), "1");

@@ -1,8 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { findPackageJSON } from "node:module";
 import { constants } from "node:os";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const ui = new URL("../ui/", import.meta.url);
@@ -13,10 +12,7 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 async function ensureBuild() {
   if (existsSync(entry) && existsSync(stamp) && readFileSync(stamp, "utf8") === version) return true;
   console.log("Building Webuse for first use...");
-  const manifest = findPackageJSON("vinxi", new URL("package.json", ui));
-  const { bin } = JSON.parse(readFileSync(manifest, "utf8"));
-  const vinxi = new URL(bin, pathToFileURL(manifest));
-  const child = spawn(process.execPath, [fileURLToPath(vinxi), "build"], {
+  const child = spawn(process.execPath, ["build.mjs"], {
     cwd: fileURLToPath(ui), stdio: "inherit",
   });
   const interrupt = () => child.kill("SIGINT");
@@ -59,10 +55,10 @@ export async function main(args) {
     console.log(version);
     return;
   }
-  const port = values.port ?? process.env.NITRO_PORT ?? process.env.PORT ?? "2951";
+  const port = values.port ?? process.env.PORT ?? "2951";
   if (!/^\d+$/.test(port) || Number(port) > 65535) throw new Error("Port must be an integer between 0 and 65535.");
-  process.env.NITRO_PORT = port;
-  process.env.NITRO_HOST = values.host ?? process.env.NITRO_HOST ?? process.env.HOST ?? "127.0.0.1";
+  process.env.PORT = port;
+  process.env.HOST = values.host ?? process.env.HOST ?? "127.0.0.1";
   if (!await ensureBuild()) return;
   process.chdir(fileURLToPath(ui));
   await import(entry.href);

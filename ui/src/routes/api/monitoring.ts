@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { json, queryInt } from "~/lib/server/http";
+import { type APIEvent, json, queryInt } from "~/lib/server/http";
 import { store } from "~/lib/server/store";
 import { executionPanel, executionRange, monitoringConnection, testMonitoringConnection } from "~/lib/server/monitoring";
 import { panels, type PanelId } from "~/lib/monitoring";

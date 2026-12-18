@@ -5,7 +5,7 @@ export function themeMode(value: unknown): ThemeMode {
   return value === "dark" ? "dark" : "light";
 }
 
-// Runs before styles and hydration so returning visitors see their saved mode
+// Runs before styles and rendering so returning visitors see their saved mode
 // on the first paint. Storage may be unavailable in restricted browser contexts.
 export const themeInitScript = `(() => {
   let mode = "light";

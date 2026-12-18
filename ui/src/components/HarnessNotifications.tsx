@@ -1,6 +1,6 @@
 import { useI18n } from "~/lib/i18n/context";
-import { A, useNavigate } from "@solidjs/router";
-import { createContext, createSignal, For, onCleanup, onMount, useContext, type ParentProps } from "solid-js";
+import { useNavigate } from "@solidjs/router";
+import { createContext, createSignal, For, onSettled, useContext, type ParentProps } from "solid-js";
 import { Button } from "~/components/ui/button";
 
 type Completion = { id: number; projectId: number; sessionId: number; project: string; thread: string; outcome: "completed" | "failed" | "stopped" };
@@ -23,7 +23,7 @@ export function HarnessNotificationsProvider(props: ParentProps) {
   const dismiss = (id: number) => setNotices(current => current.filter(notice => notice.id !== id));
   const title = (completion: Completion) => completion.outcome === "failed" ? t("Agent needs attention") : t("Agent finished");
 
-  onMount(() => {
+  onSettled(() => {
     refreshPermission();
     let cursor: number | undefined;
     try {
@@ -82,30 +82,30 @@ export function HarnessNotificationsProvider(props: ParentProps) {
     void refresh();
     const timer = setInterval(() => void refresh(), 2000);
     window.addEventListener("focus", refresh);
-    onCleanup(() => {
+    return () => {
       disposed = true;
       pending?.abort();
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
       for (const notification of notifications) notification.close();
-    });
+    };
   });
 
   return (
-    <PermissionContext.Provider value={{ permission, enable }}>
+    <PermissionContext value={{ permission, enable }}>
       {props.children}
       <div class="pointer-events-none fixed bottom-4 right-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
         <For each={notices()}>{notice => (
           <div class="pointer-events-auto flex w-80 max-w-full items-start gap-3 rounded-lg border border-input bg-background p-3 text-sm text-foreground shadow-xl">
-            <A class="min-w-0 flex-1" href={`/projects/${notice.projectId}/threads/${notice.sessionId}`} onClick={() => dismiss(notice.id)}>
+            <a class="min-w-0 flex-1" href={`/projects/${notice.projectId}/threads/${notice.sessionId}`} onClick={() => dismiss(notice.id)}>
               <div class="font-medium">{title(notice)}</div>
               <div class="truncate text-muted-foreground">{notice.project} · {notice.thread}</div>
-            </A>
+            </a>
             <Button size="icon" variant="secondary" type="button" aria-label={t("Dismiss notification")} onClick={() => dismiss(notice.id)}>×</Button>
           </div>
         )}</For>
       </div>
-    </PermissionContext.Provider>
+    </PermissionContext>
   );
 }
 

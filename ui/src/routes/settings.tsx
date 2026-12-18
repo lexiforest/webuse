@@ -1,8 +1,8 @@
 import { useI18n } from "~/lib/i18n/context";
 import { MarkdownTextArea, TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
-import { Show, createMemo, createSignal, onMount } from "solid-js";
+import { Show, createMemo, createSignal, onSettled } from "solid-js";
 import { FiAlertTriangle } from "solid-icons/fi";
-import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "~/components/ui/select";
+import { SelectField } from "~/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/Tabs";
 import { modelSelection, modelSource, modelVendors, vendorFor, vendorModelOptions, type ModelSource } from "~/lib/model-presets";
 import type { ModelStatus } from "~/components/ModelIndicator";
@@ -207,7 +207,7 @@ export default function Settings() {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     void load();
     void discover();
   });
@@ -225,7 +225,7 @@ export default function Settings() {
           <section class="space-y-4 rounded-lg border border-border p-4 text-sm text-foreground">
             <h2 id="model" class="font-semibold text-foreground">{t("Model")}</h2>
             <div class="grid max-w-2xl gap-3">
-              <Tabs value={source()} onChange={value => selectSource(value as ModelSource)} activationMode="manual">
+              <Tabs value={source()} onValueChange={value => value && selectSource(value as ModelSource)} activation="manual">
                 <TabsList aria-label={t("Model source")}>
                   <TabsTrigger value="Local" disabled={loading()}>{t("Local")}</TabsTrigger>
                   <TabsTrigger value="Vendors" disabled={loading()}>{t("Vendors")}</TabsTrigger>
@@ -233,22 +233,13 @@ export default function Settings() {
                 </TabsList>
                 <TabsContent value="Local" class="grid gap-3">
                   <Show when={models()?.localModels.length}>
-                    <Select
-                      class="flex flex-col gap-1.5"
-                      options={modelOptions()}
-                      value={modelOptions().find(choice => choice.model === settings().llm.model && choice.baseUrl === settings().llm.baseUrl) ?? null}
-                      optionValue="id"
-                      optionTextValue="label"
-                      placeholder={t("Choose a local model")}
-                      onChange={choice => {
+                    <SelectField label={t("Local models")} placeholder={t("Choose a local model")}
+                      options={modelOptions().map(choice => ({ value: choice.id, label: choice.label }))}
+                      value={modelOptions().find(choice => choice.model === settings().llm.model && choice.baseUrl === settings().llm.baseUrl)?.id ?? null}
+                      onChange={id => {
+                        const choice = modelOptions().find(item => item.id === id);
                         if (choice) updateLlm(modelSelection(choice));
-                      }}
-                      itemComponent={props => <SelectItem item={props.item}>{props.item.rawValue.label}</SelectItem>}
-                    >
-                      <SelectLabel>{t("Local models")}</SelectLabel>
-                      <SelectTrigger><SelectValue<{ label: string }>>{state => state.selectedOption().label}</SelectValue></SelectTrigger>
-                      <SelectContent />
-                    </Select>
+                      }} />
                   </Show>
                   <div class="flex flex-wrap items-center gap-2">
                     <Button variant="secondary" type="button" disabled={discovering()} onClick={() => void discover()}>
@@ -259,34 +250,13 @@ export default function Settings() {
                   <p class="text-xs text-muted-foreground">{t("Automatic discovery checks LM Studio, Ollama, llama.cpp, vLLM, and LiteLLM.")}</p>
                 </TabsContent>
                 <TabsContent value="Vendors" class="grid gap-3">
-                  <Select
-                    class="flex flex-col gap-1.5"
-                    options={modelVendors}
-                    value={activeVendor() ?? null}
-                    optionValue="name"
-                    optionTextValue="name"
-                    onChange={vendor => {
+                  <SelectField label={t("Vendor")} options={modelVendors.map(({ name }) => ({ value: name, label: name }))}
+                    value={activeVendor()?.name ?? null} onChange={name => {
+                      const vendor = modelVendors.find(item => item.name === name);
                       if (vendor && vendor !== activeVendor()) updateLlm(modelSelection(vendor));
-                    }}
-                    itemComponent={props => <SelectItem item={props.item}>{props.item.rawValue.name}</SelectItem>}
-                  >
-                    <SelectLabel>{t("Vendor")}</SelectLabel>
-                    <SelectTrigger><SelectValue<{ name: string }>>{state => state.selectedOption().name}</SelectValue></SelectTrigger>
-                    <SelectContent />
-                  </Select>
-                  <Select
-                    class="flex flex-col gap-1.5"
-                    options={vendorModels()}
-                    value={settings().llm.model}
-                    onChange={model => {
-                      if (model && model !== settings().llm.model) updateLlm({ model });
-                    }}
-                    itemComponent={props => <SelectItem item={props.item}>{props.item.rawValue}</SelectItem>}
-                  >
-                    <SelectLabel>{t("Model")}</SelectLabel>
-                    <SelectTrigger><SelectValue<string>>{state => state.selectedOption()}</SelectValue></SelectTrigger>
-                    <SelectContent />
-                  </Select>
+                    }} />
+                  <SelectField label={t("Model")} options={vendorModels().map(value => ({ value, label: value }))}
+                    value={settings().llm.model} onChange={model => updateLlm({ model })} />
                   <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span class="break-all">{settings().llm.baseUrl}</span>
                     <Show when={settings().llm.apiKey && settings().llm.apiKey === effectiveSettings().llm.apiKey && activeVendor()?.baseUrl === models()?.baseUrl}>
@@ -354,7 +324,7 @@ export default function Settings() {
               <p class="text-xs text-muted-foreground">{t("Saved as monitoring.prometheus_url in the global YAML file. WEBUSE_PROMETHEUS_URL overrides this value. Webuse queries Prometheus from the server.")}</p>
               <div><Button type="button" variant="secondary" disabled={loading() || testingMonitoring()} onClick={() => void testMonitoring()}>{testingMonitoring() ? t("Testing…") : t("Test saved connection")}</Button></div>
               <Show when={monitoringStatus()}>{status =>
-                <p role={status().connected ? "status" : "alert"} class="flex items-start gap-2 text-sm" classList={{ "text-warning": !status().connected }}>
+                <p role={status().connected ? "status" : "alert"} class={["flex items-start gap-2 text-sm", { "text-warning": !status().connected }]}>
                   <Show when={!status().connected}><FiAlertTriangle size={16} class="mt-0.5 shrink-0" aria-hidden="true" /></Show>
                   <span class="min-w-0 wrap-anywhere">{status().message}</span>
                 </p>
@@ -417,7 +387,7 @@ export default function Settings() {
             {t("Changes saved.")}
           </p>
         </Show>
-        <Button variant="primary" type="submit" form="settings-form" formNoValidate={memoryOnly()} class="shrink-0" disabled={loading() || saving() || memory.busy()}>
+        <Button variant="primary" type="submit" form="settings-form" formnovalidate={memoryOnly()} class="shrink-0" disabled={loading() || saving() || memory.busy()}>
           {saving() ? t("Applying...") : t("Save & Apply")}
         </Button>
       </footer>

@@ -1,9 +1,8 @@
 import { useI18n } from "~/lib/i18n/context";
-import { A } from "@solidjs/router";
-import { Show, createEffect, on, onMount } from "solid-js";
+import { Show, createEffect, untrack } from "solid-js";
 import { FiActivity, FiDatabase, FiFileText } from "solid-icons/fi";
 
-import { Button } from "~/components/ui/button";
+import { ButtonLink, Button } from "~/components/ui/button";
 import TableView from "~/components/TableView";
 import { createPaginatedList } from "~/lib/paginated-list";
 import ValidationBadge from "~/components/ValidationBadge";
@@ -33,11 +32,15 @@ export default function ExecutionList(props: { projectId?: string | number; refr
   const list = createPaginatedList<Execution>(executionsUrl, "executions", 10, 2000);
   const { items: executions, loading, error, setError, reload: loadExecutions } = list;
 
-  onMount(() => createEffect(on(
-    () => props.refreshKey,
-    () => { list.setPage(1); void loadExecutions(); },
-    { defer: true },
-  )));
+  let initial = true;
+  createEffect(() => props.refreshKey, () => {
+    if (initial) { initial = false; return; }
+    // Refresh on a new execution only, independent of normal pagination.
+    untrack(() => {
+      if (list.pagination().page === 1) void loadExecutions();
+      else list.setPage(1);
+    });
+  });
 
   const cancelExecution = (id: number) => {
     void (async () => {
@@ -94,12 +97,12 @@ export default function ExecutionList(props: { projectId?: string | number; refr
               <td>{execution.duration}</td>
               <td>{execution.sampleCount}</td>
               <td class="flex gap-2">
-                <Button variant="secondary" as={A} href={`/executions/${execution.id}/monitor`}>
-                  <FiActivity size={13} stroke-width={2} aria-hidden="true" /> {t("Monitor")} </Button>
-                <Button variant="secondary" as={A} href={`/executions/${execution.id}/logs`}>
-                  <FiFileText size={13} stroke-width={2} aria-hidden="true" /> {t("Logs")} </Button>
-                <Button variant="secondary" as={A} href={`/executions/${execution.id}/data`}>
-                  <FiDatabase size={13} stroke-width={2} aria-hidden="true" /> {t("Data")} </Button>
+                <ButtonLink variant="secondary" href={`/executions/${execution.id}/monitor`}>
+                  <FiActivity size={13} stroke-width={2} aria-hidden="true" /> {t("Monitor")} </ButtonLink>
+                <ButtonLink variant="secondary" href={`/executions/${execution.id}/logs`}>
+                  <FiFileText size={13} stroke-width={2} aria-hidden="true" /> {t("Logs")} </ButtonLink>
+                <ButtonLink variant="secondary" href={`/executions/${execution.id}/data`}>
+                  <FiDatabase size={13} stroke-width={2} aria-hidden="true" /> {t("Data")} </ButtonLink>
                 <Show when={execution.status === "running" && execution.metadata?.checkpointCapable === true}>
                   <Button variant="secondary" type="button" onClick={() => void controlExecution(execution.id, "pause")}>{t("Pause")}</Button>
                 </Show>

@@ -1,5 +1,5 @@
 import { useI18n } from "~/lib/i18n/context";
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { Show, createSignal } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
@@ -39,14 +39,14 @@ export default function NewProject() {
     <div class="grid min-h-full flex-1 place-items-center px-3 py-10">
       <section class="w-full max-w-md">
         <h1 class="mb-6 text-2xl font-semibold tracking-tight">{t("New project")}</h1>
-        <A href="/projects/convert" class="mb-6 block rounded-lg border border-border bg-card p-4 hover:border-primary">
+        <a href="/projects/convert" class="mb-6 block rounded-lg border border-border bg-card p-4 hover:border-primary">
           <span class="block font-medium text-primary">{t("Convert a Scrapy project →")}</span>
-        </A>
+        </a>
         <h2 class="mb-4 text-sm font-medium text-foreground">{t("Or create a new crawler")}</h2>
         <form class="grid gap-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
           <TextField value={value()} disabled={creating()} onChange={setValue}>
             <TextFieldLabel>{t("Project name")}</TextFieldLabel>
-            <TextFieldInput placeholder={t("My Crawler")} maxLength={120} required />
+            <TextFieldInput placeholder={t("My Crawler")} maxlength={120} required />
             <p class="text-xs text-muted-foreground">{t("Creates a snake_case folder, such as my_crawler. Renaming the project later keeps its folder.")}</p>
           </TextField>
           <Show when={error()}><div role="alert" class="text-sm text-destructive">{error()}</div></Show>

@@ -2,7 +2,7 @@ import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
 import { TextField, TextFieldInput } from "~/components/ui/text-field";
 import { useNavigate, useParams } from "@solidjs/router";
-import { For, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { For, createEffect, createSignal, onSettled } from "solid-js";
 import ExecutionViewerLayout, { type ExecutionSummary } from "~/components/ExecutionViewerLayout";
 
 type LogLine = { id: string; jobId: number; stream: "stdout" | "stderr"; message: string; time: string };
@@ -66,14 +66,14 @@ export default function Logs() {
     } finally { if (current === generation) setLoading(false); }
   }
 
-  createEffect(() => { void loadLogs("latest", selectedExecutionId(), query()); });
-  onMount(() => {
+  createEffect(() => [selectedExecutionId(), query()], ([id, filter]) => { void loadLogs("latest", id, filter); });
+  onSettled(() => {
     void loadExecutions();
     const timer = window.setInterval(() => {
       void loadExecutions();
       if (following() && liveCursor()) void loadLogs("newer");
     }, 2000);
-    onCleanup(() => { window.clearInterval(timer); generation++; });
+    return () => { window.clearInterval(timer); generation++; };
   });
 
   return (
@@ -86,7 +86,7 @@ export default function Logs() {
       <div class="space-y-2">
         <form class="flex gap-2" onSubmit={event => { event.preventDefault(); setQuery(search()); }}>
           <TextField class="flex-1" value={search()} onChange={setSearch}>
-            <TextFieldInput aria-label={t("Search logs")} placeholder={t("Search retained logs")} maxLength={200} />
+            <TextFieldInput aria-label={t("Search logs")} placeholder={t("Search retained logs")} maxlength={200} />
           </TextField>
           <Button variant="primary" type="submit">{t("Search")}</Button>
           <Button variant="secondary" type="button" onClick={() => void loadLogs("latest")}>{t("Latest / follow")}</Button>

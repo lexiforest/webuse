@@ -3,7 +3,7 @@ import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
 import { TextField, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { useI18n } from "~/lib/i18n/context";
 import { Button } from "~/components/ui/button";
-import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 
 type Config = { enabled: boolean; pollSeconds: number; debounceSeconds: number; staleMinutes: number; timeoutSeconds: number; maxToolCalls: number; maxTokens: number };
 type Project = { id: number; name: string; running: number | null; due_at: number | null; retry_at: number | null; last_checked: number | null; last_error: string | null; follow_up_at: number | null; follow_up_after: number | null; follow_up_note: string };
@@ -39,7 +39,7 @@ export default function MonitorControls() {
     finally { setBusy(false); }
   }
   const action = (value: Record<string, unknown>) => void update("POST", { projectId: projectId(), ...value });
-  onMount(() => { void refresh(); const timer = setInterval(() => void refresh(), 5000); onCleanup(() => { clearInterval(timer); controller.abort(); }); });
+  onSettled(() => { void refresh(); const timer = setInterval(() => void refresh(), 5000); return () => { clearInterval(timer); controller.abort(); }; });
   return <section aria-labelledby="monitoring-agent" class="mb-4 rounded-lg border border-border p-4 text-sm text-foreground">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 id="monitoring-agent" class="font-semibold">{t("Monitoring agent")}</h2>
@@ -74,7 +74,7 @@ export default function MonitorControls() {
         ] as const}>{field => (
           <TextField disabled={busy()}>
             <TextFieldLabel class="text-xs">{field.label}</TextFieldLabel>
-            <TextFieldInput type="number" min={field.min} max={field.max} step="1" value={data().config[field.key]}
+            <TextFieldInput type="number" min={field.min} max={field.max} step="1" value={String(data().config[field.key])}
               onChange={event => void update("PATCH", { [field.key]: Number(event.currentTarget.value) })} />
           </TextField>
         )}</For>

@@ -9,7 +9,7 @@ import { store } from "../src/lib/server/store";
 import { runtime } from "../src/lib/server/runtime";
 import { monitorConfig, saveMonitorConfig } from "../src/lib/server/monitor-store";
 import { PUT } from "../src/routes/api/settings";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 
 const original = getSettings(), originalMonitor = monitorConfig();
 const wasStopping = runtime.orchestrator.stopping, monitorStopping = runtime.monitor.stopping, monitorController = runtime.monitor.controller;

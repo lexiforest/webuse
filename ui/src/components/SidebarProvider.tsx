@@ -1,5 +1,4 @@
-import { createContext, createSignal, onCleanup, onMount, useContext, type Accessor, type ParentProps } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
+import { createContext, createSignal, createStore, onSettled, reconcile, useContext, type Accessor, type ParentProps } from "solid-js";
 
 type ProjectLink = { id: number; name: string };
 type SidebarState = {
@@ -36,7 +35,7 @@ export function SidebarProvider(props: ParentProps) {
       if (!response.ok) throw new Error("Could not load projects");
       const data = await response.json() as { projects: ProjectLink[] };
       if (!request.signal.aborted) {
-        setState("projects", reconcile(data.projects, { key: "id" }));
+        setState(draft => { reconcile(data.projects, "id")(draft.projects); });
         setProjectsError(false);
       }
     } catch {
@@ -48,19 +47,19 @@ export function SidebarProvider(props: ParentProps) {
   };
   const refreshProjects = () => { void refresh(true); };
 
-  onMount(() => {
+  onSettled(() => {
     setCollapsed(window.localStorage.getItem(navStorageKey) === "true");
     setProjectsExpanded(window.localStorage.getItem(projectsStorageKey) !== "false");
     void refresh();
     const timer = setInterval(() => void refresh(), 10_000);
     window.addEventListener("webuse:projects-changed", refreshProjects);
     window.addEventListener("focus", refreshProjects);
-    onCleanup(() => {
+    return () => {
       pending?.abort();
       clearInterval(timer);
       window.removeEventListener("webuse:projects-changed", refreshProjects);
       window.removeEventListener("focus", refreshProjects);
-    });
+    };
   });
 
   const toggleCollapsed = () => {
@@ -80,9 +79,9 @@ export function SidebarProvider(props: ParentProps) {
   };
 
   return (
-    <SidebarContext.Provider value={{ collapsed, projectsExpanded, projects, projectsLoading, projectsError, refreshProjects, toggleCollapsed, toggleProjects }}>
+    <SidebarContext value={{ collapsed, projectsExpanded, projects, projectsLoading, projectsError, refreshProjects, toggleCollapsed, toggleProjects }}>
       {props.children}
-    </SidebarContext.Provider>
+    </SidebarContext>
   );
 }
 

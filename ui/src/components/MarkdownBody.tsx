@@ -7,8 +7,8 @@ export default function MarkdownBody(props: { html: string }) {
   const html = createMemo(() => props.html);
   const columnWidths = new Map<number, number[]>();
 
-  createEffect(() => {
-    body.innerHTML = html();
+  createEffect(html, value => {
+    body.innerHTML = value;
     body.querySelectorAll("table").forEach((table, tableIndex) => {
       const headers = Array.from(table.tHead?.rows[0]?.cells ?? []);
       if (!headers.length) return;

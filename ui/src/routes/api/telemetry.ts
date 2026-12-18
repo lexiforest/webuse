@@ -1,5 +1,4 @@
-import type { APIEvent } from "@solidjs/start/server";
-import { body, json } from "~/lib/server/http";
+import { type APIEvent, body, json } from "~/lib/server/http";
 import { recordTelemetry, setTelemetryConsent, telemetryPreview } from "~/lib/server/telemetry";
 
 export function GET() { return json(telemetryPreview()); }

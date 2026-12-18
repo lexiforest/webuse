@@ -13,7 +13,7 @@ import { POST as createProject } from "../src/routes/api/projects";
 import { GET as getConversation, POST as sendMessage, PATCH as setConversationThinking, DELETE as stopConversation } from "../src/routes/api/assistant-project";
 import { GET as getCompletions } from "../src/routes/api/assistant-completions";
 import { runtime } from "../src/lib/server/runtime";
-import type { APIEvent } from "@solidjs/start/server";
+import type { APIEvent } from "../src/lib/server/http";
 import { diagnosticsFixture } from "./diagnostics-fixture";
 
 const initial = [{ path: "crawler.py", content: "print('before')\n" }, { path: "keep.txt", content: "unchanged" }];
