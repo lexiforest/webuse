@@ -1,13 +1,19 @@
 ---
 title: Browser rendering
-description: Use brimp's WebKit engine inside a registered Webuse spider.
+description: Choose a Brimp WebKit engine and render JavaScript in a Webuse spider.
 ---
 
 Use HTTP with `curl_cffi` when the page or its JSON endpoint contains the data.
-For content that requires JavaScript, use brimp directly in your crawler.
-Brimp installs with Webuse; see [platform setup](../../references/agent/#tools)
-for host requirements. `workspace_info.framework.browser` reports installed
-versions without testing browser startup.
+When you need JavaScript rendering, use Brimp directly in your crawler.
+We recommend choosing a WebKit engine based on where the crawler runs.
+
+- **macOS or Linux with a display or Xvfb** — Prefer `engine="webkit"`.
+- **Headless Linux** — Prefer `engine="webkit-wpe"` to run without a display.
+
+Brimp installs with Webuse on supported platforms. See the
+[host requirements](../../references/agent/#tools) before running the example.
+`workspace_info.framework.browser` reports installed versions without testing
+browser startup.
 
 ## A spider that renders quotes
 

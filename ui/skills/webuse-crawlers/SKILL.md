@@ -170,10 +170,14 @@ interrupted requests may emit records again. See `advanced/state.md` for details
 Brimp is installed with Webuse. Check `workspace_info.framework.browser` for
 package versions; `installed` does not prove the engine can launch on this host.
 Keep curl_cffi for pages or JSON endpoints that work over HTTP. When rendering
-is needed, read `advanced/browser.md` and write crawler code using
-`brimp.Session(engine="webkit", timeout=20)` directly. `browser_fetch` is a
-Webuse Agent inspection tool; do not import Webuse's private `_browser` helper into
-crawlers or extract records from its truncated HTML.
+is needed, read `advanced/browser.md` and choose the engine for the crawler's
+target host. Prefer `brimp.Session(engine="webkit", timeout=20)` on macOS or
+Linux with a display or Xvfb. On headless Linux, prefer
+`brimp.Session(engine="webkit-wpe", timeout=20)`.
+
+The agent's `browser_fetch` inspection tool always uses `webkit`. Do not import
+Webuse's private `_browser` helper into crawlers or extract records from its
+truncated HTML.
 
 Keep the registered Python spider and YAML settings. Render in a synchronous
 `parse()` callback, wait for a content-specific selector with a finite timeout,

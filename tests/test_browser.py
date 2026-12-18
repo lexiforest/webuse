@@ -157,13 +157,13 @@ def test_discovery_does_not_start_browser(monkeypatch):
     def installed(name):
         if name == "brimp-webkit":
             raise _browser.PackageNotFoundError(name)
-        return "0.1.4"
+        return "0.1.5"
 
     monkeypatch.setattr(_browser, "version", installed)
     assert _browser.browser_info() == {
         "engine": "webkit",
         "installed": False,
-        "packages": {"brimp": "0.1.4", "brimp-webkit": None},
+        "packages": {"brimp": "0.1.5", "brimp-webkit": None},
         "runtime_checked": False,
     }
 

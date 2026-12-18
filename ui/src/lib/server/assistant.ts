@@ -37,7 +37,13 @@ async function resources(projectId: number, directory: string, settingsManager: 
     extensionFactories: [createCodemodeExtension({ mode: "on", models: false }), toolBudget],
   });
   await extensions.reload();
-  if (extensions.getExtensions().errors.length) throw new Error(extensions.getExtensions().errors.map(error => error.error).join("\n"));
+  const loaded = extensions.getExtensions();
+  if (loaded.errors.length) throw new Error(loaded.errors.map(error => error.error).join("\n"));
+  // Pi appends an installation-specific help path that doesn't exist in the bundled server.
+  for (const extension of loaded.extensions) {
+    const tool = extension.tools.get("codemode")?.definition;
+    if (tool) tool.description = tool.description.replace(/\nWhen a script does not work as described: .*codemode\.md\.$/, "");
+  }
   const agentsFiles: { path: string; content: string }[] = [];
   const globalInstructions = savedSettings().harness.globalAgentsMd;
   if (globalInstructions.trim()) agentsFiles.push({ path: globalAgentsPath(), content: globalInstructions });
@@ -49,7 +55,7 @@ async function resources(projectId: number, directory: string, settingsManager: 
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`Could not read project AGENTS.md: ${(error as Error).message}`);
   }
   return {
-    getExtensions: () => extensions.getExtensions(),
+    getExtensions: () => loaded,
     getSkills: () => ({ skills: [], diagnostics: [] }),
     getPrompts: () => ({ prompts: [], diagnostics: [] }),
     getThemes: () => ({ themes: [], diagnostics: [] }),

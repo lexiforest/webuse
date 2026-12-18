@@ -47,7 +47,7 @@ def browser_fetch(url: str, *, wait_for_selector: str | None = None) -> dict:
     except ImportError as error:
         raise RuntimeError(
             "browser_fetch requires brimp with its brimp-webkit dependency in "
-            "the configured Python environment. Install or reinstall brimp>=0.1.4."
+            "the configured Python environment. Install or reinstall brimp>=0.1.5."
         ) from error
 
     with brimp.Session(engine="webkit", timeout=20) as session:

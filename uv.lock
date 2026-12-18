@@ -66,24 +66,24 @@ wheels = [
 
 [[package]]
 name = "brimp"
-version = "0.1.4"
+version = "0.1.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "brimp-webkit", marker = "sys_platform != 'win32'" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5f/f3/ec481640349aa411719a57fe45af7f861c31ef837c61f46afc9e49272ed6/brimp-0.1.4-cp311-abi3-macosx_26_0_arm64.whl", hash = "sha256:de2706bd3ea326248bf1798a99fc0f92478a9506e876475dc961cb229194a2db", size = 20874810, upload-time = "2026-11-30T12:04:44.097Z" },
-    { url = "https://files.pythonhosted.org/packages/a1/5a/5dccc230dbd66da41d3460ec4a39a0c5b046de48ca2116b86f8f7befcfbe/brimp-0.1.4-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:6770ea5822d79de0dc981f7798056e3d99092c3c0e3e8399798880df95190f2f", size = 50152757, upload-time = "2026-11-30T12:04:47.761Z" },
-    { url = "https://files.pythonhosted.org/packages/dd/0d/7bd2d27b0c7018e72ec83190c6efcd8be35318852d57f2d800da861f5bce/brimp-0.1.4-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:07e7a114ccb7317376213b475a4c0ba9eeed4c741b921e0e73017e7ed0703d79", size = 51405536, upload-time = "2026-11-30T12:04:51.999Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/26/589ccb03756e82c90b699364beebe0d18c20ebbd7513d478b71a146d0cca/brimp-0.1.5-cp311-abi3-macosx_26_0_arm64.whl", hash = "sha256:24ee0b6aa8d742f60f7b45e65725ac09e8d33ed90e6a48e71421972b433b6cb5", size = 20908844, upload-time = "2026-12-16T15:24:50.569Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/ed/6cb278de8facfb9de4c874f1d7c830a9a57e48417b9839696e46b07a854e/brimp-0.1.5-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:6a2c8ed3a34bfd522e96dea925cd5d7e2e332a1af28859e8407bde51048ec938", size = 50181978, upload-time = "2026-12-16T15:24:55.08Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/d6/df39e045eceec927d284c654755101daf646b43a9118149c2561881ce09c/brimp-0.1.5-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:45cae1c0cd429c7d22667ed6d982da51527345fcea421496db0294168ab242de", size = 51443859, upload-time = "2026-12-16T15:25:00.555Z" },
 ]
 
 [[package]]
 name = "brimp-webkit"
-version = "0.1.2"
+version = "0.1.3"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bf/b2/8133cc025af81e6b307ac9fc41db83316efd9068c0939a1489e15a056712/brimp_webkit-0.1.2-py3-none-macosx_26_0_arm64.whl", hash = "sha256:0e29b2e612c3fbd7f8be42ca4a742a44ac397e321caaf91539fdea85065fcc4d", size = 34223230, upload-time = "2026-11-30T11:51:04.133Z" },
-    { url = "https://files.pythonhosted.org/packages/35/75/47cfd36fb28bc4e9d4aa4eb5c3fd5272362f8a9dc2facae20918e50b3156/brimp_webkit-0.1.2-py3-none-manylinux_2_39_x86_64.whl", hash = "sha256:998d8dfcc5f6e02a4870294ab07c798a45c9fc6d80c7836ee07db2e17ffb2f78", size = 93594258, upload-time = "2026-11-30T11:51:08.568Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/3a/b8ba3731714bce4143ff3d1016e25050ba9a9f05a0ac2161b654a792a466/brimp_webkit-0.1.3-py3-none-macosx_26_0_arm64.whl", hash = "sha256:58a78e4c356fc7948798eb7e877a42acfe85369d73861c2678386c32f134beb4", size = 35451532, upload-time = "2026-12-16T14:04:44.281Z" },
+    { url = "https://files.pythonhosted.org/packages/84/8e/cc178cf2682533a40a5d312a51ae40dae24b33d67edbaea9d441093a7452/brimp_webkit-0.1.3-py3-none-manylinux_2_39_x86_64.whl", hash = "sha256:487b300e3c9c2dadd6d938a86564513da54515635c4827d6c4c8d36000d88c5c", size = 93629694, upload-time = "2026-12-16T14:04:51.277Z" },
 ]
 
 [[package]]
@@ -1321,7 +1321,7 @@ mcp = [
 requires-dist = [
     { name = "aiofile", specifier = ">=3.12.3" },
     { name = "aiosqlite", specifier = ">=0.22.1" },
-    { name = "brimp", marker = "sys_platform != 'win32'", specifier = ">=0.1.4" },
+    { name = "brimp", marker = "sys_platform != 'win32'", specifier = ">=0.1.5" },
     { name = "curl-cffi", specifier = ">=0.16.0" },
     { name = "jsonschema", specifier = ">=4.26" },
     { name = "loguru", specifier = ">=0.7.3" },

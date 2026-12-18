@@ -144,8 +144,10 @@ Brimp and its WebKit package install with Webuse on non-Windows systems. Windows
 installs omit both; `browser_fetch` reports unavailable while `fetch_page` and
 HTTP crawling remain usable. Current WebKit wheels require
 macOS 26+ on Apple Silicon, or Linux x86-64 with glibc 2.39+ (Ubuntu 24.04+).
-Linux also needs a display or Xvfb, D-Bus, and WebKit's system dependencies;
-see [brimp's platform setup](https://docs.brimp.ai/development/packaging/#webkit-companion-packages).
+The agent's `browser_fetch` uses `engine="webkit"`. On Linux this requires
+a display or Xvfb, D-Bus, and WebKit's system dependencies. For
+[crawler code](../../advanced/browser) on headless Linux, prefer
+`engine="webkit-wpe"`. See [Brimp's engine options](https://pypi.org/project/brimp/0.1.5/).
 
 Local tools run with the UI user's filesystem and process access. Their time
 limits are not a security sandbox. Supply secrets through runtime configuration;

@@ -31,6 +31,9 @@ globalThis.fetch = async (input, init) => {
   if (request.tools?.length) {
     const names = request.tools.map((tool: any) => tool.name);
     for (const name of ["codemode", "read", "write", "bash", "run_crawl"]) assert.ok(names.includes(name), name);
+    const description = request.tools.find((tool: any) => tool.name === "codemode").description;
+    assert.match(description, /await tools/);
+    assert.doesNotMatch(description, /codemode\.md/, "Pi's installation docs are unavailable in the wheel");
     assert.ok(!names.includes("ambient_tool"), "Only Webuse's explicit extensions should load");
     if (requests++ === 0) delta = { tool_calls: [{ index: 0, id: `script-${Date.now()}`, type: "function", function: { name: "codemode", arguments: JSON.stringify({ code }) } }] };
     else toolOutput = request.input.filter((message: any) => message.type === "function_call_output").at(-1)?.output ?? "";
