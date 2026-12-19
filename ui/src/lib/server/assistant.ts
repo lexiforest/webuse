@@ -1,4 +1,6 @@
-import { withFileReferences } from "../file-mentions";
+import type { AssistantEvent as WireEvent, ToolActivity } from "../../../shared/protocol";
+import { localCapabilities } from "../../local";
+import { withFileReferences } from "../../../shared/lib/file-mentions";
 import { type AssistantMessage } from "@earendil-works/pi-ai";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,8 +18,9 @@ import { globalAgentsPath } from "./global-config";
 import { recordTelemetry, durationBucket, countBucket, telemetryTool, telemetryError } from "./telemetry";
 import { cancelInterruptedQuestions, createAskUserTool } from "./assistant-questions";
 
-export type ToolActivity = { id: string; name: string; status: "running" | "succeeded" | "failed"; preview?: string };
-export type AssistantEvent = { type: "text"; text: string; replace?: boolean } | { type: "thinking"; text: string } | { type: "tool"; tool: ToolActivity } | { type: "status"; text: string } | { type: "messages"; messages: ReturnType<typeof store.listMessages> };
+export type { ToolActivity };
+export type AssistantEvent = Exclude<WireEvent, { type: "error" | "result" | "messages" }>
+  | { type: "messages"; messages: ReturnType<typeof store.listMessages> };
 const active = runtime.assistants;
 export function assistantRunning(projectId: number) { return active.has(projectId); }
 export function cancelAssistant(projectId: number) { const controller = active.get(projectId); controller?.abort(); return !!controller; }
@@ -161,7 +164,7 @@ export async function runAssistant(options: { projectId: number; sessionId: numb
     const recall = memoryTools(options.message, options.requestId);
     const created = await createAgentSession({
       cwd: directory, modelRuntime, model, thinkingLevel,
-      tools: ["read", "write", "edit", "bash", "grep", "find_files", "ls", "workspace_info", "update_project_settings", "control_execution", "list_executions", "fetch_page", "browser_fetch", "run_python", "run_crawl", "inspect_execution", "ask_user", "codemode", ...recall.map(tool => tool.name)],
+      tools: ["read", "write", "edit", "bash", "grep", "find_files", "ls", "workspace_info", "update_project_settings", "control_execution", "list_executions", "fetch_page", ...(localCapabilities.browser ? ["browser_fetch"] : []), "run_python", "run_crawl", "inspect_execution", "ask_user", "codemode", ...recall.map(tool => tool.name)],
       customTools: [
         ...recall,
         // DeepSeek web search reserves "find". Keep Pi's implementation under a distinct name.

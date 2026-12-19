@@ -1,7 +1,7 @@
 import { type APIEvent, body, json, queryInt } from "~/lib/server/http";
 import { cancelExecution, pauseExecution, resumeExecution, ensureOrchestrator } from "~/lib/server/orchestrator";
 import { store } from "~/lib/server/store";
-import { pageInfo, pageRequest } from "~/lib/pagination";
+import { pageInfo, pageRequest } from "../../../shared/lib/pagination";
 
 export function GET(event: APIEvent) {
   ensureOrchestrator(); const id = queryInt(event, "id");

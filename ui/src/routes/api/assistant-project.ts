@@ -2,7 +2,7 @@ import { type APIEvent, body, json, projectFiles, queryInt } from "~/lib/server/
 import { assistantRunning, cancelAssistant } from "~/lib/server/assistant";
 import { observeAssistantTurn, publishAssistantMessages, startAssistantTurn, startQueuedAssistantTurn, turnProgress } from "~/lib/server/assistant-turns";
 import { WorkspaceConflict } from "~/lib/server/workspace";
-import { isThinkingLevel } from "~/lib/thinking";
+import { isThinkingLevel } from "../../../shared/lib/thinking";
 import { runtime } from "~/lib/server/runtime";
 import { store } from "~/lib/server/store";
 import { cancelInterruptedQuestions } from "~/lib/server/assistant-questions";

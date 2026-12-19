@@ -1,6 +1,6 @@
 {
   "name": "@brimp/webuse",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Webuse local UI, Harness, and crawler control plane.",
   "license": "MIT",
   "type": "module",
@@ -19,6 +19,8 @@
     "ui/package.json",
     "ui/tsconfig.json",
     "ui/src",
+    "ui/shared",
+    "!ui/shared/dist/**",
     "!ui/**/__pycache__/**",
     "ui/server",
     "ui/public",

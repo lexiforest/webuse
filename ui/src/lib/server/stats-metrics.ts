@@ -1,7 +1,7 @@
 import { monitoringConnection, type PromResult } from "./monitoring";
 import { pythonJson } from "./python-json";
 import { store } from "./store";
-import type { StatsFilters, StatsSnapshot } from "../stats-data";
+import type { StatsFilters, StatsSnapshot } from "../../../shared/lib/stats-data";
 
 export async function addStatsMetrics(snapshot: StatsSnapshot, filters: StatsFilters, signal?: AbortSignal) {
   const connection = await monitoringConnection();

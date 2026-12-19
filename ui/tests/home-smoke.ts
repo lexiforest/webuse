@@ -16,7 +16,7 @@ import { GET as overview } from "../src/routes/api/home";
 import { GET as projectConversation } from "../src/routes/api/assistant-project";
 import { diagnosticsFixture } from "./diagnostics-fixture";
 import { createHomeProjectTools } from "../src/lib/server/home-project-tools";
-import { createdProjectHref } from "../src/lib/home-project";
+import { createdProjectHref } from "../shared/lib/home-project";
 
 const event = (body: unknown, threadId?: number | string) => ({ request: new Request(`http://localhost/api/home-assistant${threadId === undefined ? "" : `?thread_id=${threadId}`}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) }) as APIEvent;
 const originalSettings = getSettings(), originalFetch = globalThis.fetch, wasStopping = runtime.orchestrator.stopping;

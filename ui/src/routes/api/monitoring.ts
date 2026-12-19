@@ -1,7 +1,7 @@
 import { type APIEvent, json, queryInt } from "~/lib/server/http";
 import { store } from "~/lib/server/store";
 import { executionPanel, executionRange, monitoringConnection, testMonitoringConnection } from "~/lib/server/monitoring";
-import { panels, type PanelId } from "~/lib/monitoring";
+import { panels, type PanelId } from "../../../shared/lib/monitoring";
 
 export async function GET(event: APIEvent) {
   try {

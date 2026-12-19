@@ -1,4 +1,4 @@
-import { useI18n } from "~/lib/i18n/context";
+import { useI18n } from "../../shared/lib/i18n/context";
 export default function Nav() {
   const { t } = useI18n();
   return (

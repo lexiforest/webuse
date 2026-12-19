@@ -7,7 +7,7 @@ import { POST } from "../src/routes/api/project-conversion";
 import { store } from "../src/lib/server/store";
 import { workspaceRoot, inspectConversionSource } from "../src/lib/server/workspace";
 import { createWebuseTools, installSkill, migrationSkillPath } from "../src/lib/server/assistant-tools";
-import { conversionPrompt } from "../src/lib/scrapy-conversion";
+import { conversionPrompt } from "../shared/lib/scrapy-conversion";
 
 const source = mkdtempSync(join(tmpdir(), "webuse-scrapy-source-"));
 const event = (value: unknown) => ({ request: new Request("http://localhost/api/project-conversion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) }) }) as APIEvent;

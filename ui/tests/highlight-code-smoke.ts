@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { highlightCode } from "../src/lib/highlight-code";
+import { highlightCode } from "../shared/lib/highlight-code";
 
 const docstring = '"""Describe the crawler.\nreturn and class are prose here.\n"""';
 const python = highlightCode("spiders/books.py", `def crawl():\n    ${docstring}\n    return 1\n`);

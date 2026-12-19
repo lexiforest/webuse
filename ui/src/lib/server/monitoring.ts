@@ -2,7 +2,9 @@ import { pythonJson } from "./python-json";
 import { savedSettings } from "./settings";
 import { store } from "./store";
 import { parseDiagnostics } from "./diagnostics";
-import { prometheusUrl, type MonitoringConnection, type PanelData, type PanelId, type MetricSeries } from "../monitoring";
+import { prometheusUrl, type MonitoringConnection, type PanelData, type PanelId, executionRange, normalizeSeries, type PromResult } from "../../../shared/lib/monitoring";
+
+export { executionRange, normalizeSeries, type PromResult };
 
 export async function monitoringConnection(): Promise<MonitoringConnection> {
   try {
@@ -11,7 +13,6 @@ export async function monitoringConnection(): Promise<MonitoringConnection> {
   } catch { return { prometheusUrl: "", source: "configuration", error: "Cannot read monitoring configuration. Check ~/.webuse/config.yaml." }; }
 }
 
-export type PromResult = { error?: string; warnings?: string[]; data?: { resultType: string; result: { metric: Record<string, string>; value?: [number, string]; values?: [number, string][] }[] } };
 type Query = { query: string; start?: number; end?: number; step?: number; time?: number };
 export async function testMonitoringConnection(signal?: AbortSignal) {
   const connection = await monitoringConnection();
@@ -19,25 +20,6 @@ export async function testMonitoringConnection(signal?: AbortSignal) {
   const [result] = await pythonJson<PromResult[]>("webuse.monitoring", { url: connection.prometheusUrl, queries: [{ query: "vector(1)" }] }, signal);
   const connected = !result?.error && result?.data?.resultType === "vector";
   return { ...connection, connected, message: result?.error || (connected ? "Prometheus is reachable. Execution telemetry depends on crawler instrumentation." : "The endpoint did not return a valid Prometheus response.") };
-}
-
-export function executionRange(execution: NonNullable<ReturnType<typeof store.getJob>>, start?: number, end?: number, points = 600) {
-  const lower = execution.startedAtMs / 1000;
-  // Include two scrape intervals to collect final events from short executions.
-  const upper = Math.max(lower, Math.min(Date.now() / 1000, execution.finishedAtMs ? execution.finishedAtMs / 1000 + 10 : Infinity));
-  if ((start !== undefined && !Number.isFinite(start)) || (end !== undefined && !Number.isFinite(end)) || !Number.isFinite(points)) throw new Error("Invalid time range.");
-  const from = Math.max(lower, start ?? lower);
-  const to = Math.min(upper, end ?? upper);
-  if (to < from) throw new Error("The selected interval is outside this execution.");
-  return { start: from, end: to, step: Math.max(1, Math.ceil((to - from) / Math.max(50, Math.min(1000, points)))) };
-}
-
-export function normalizeSeries(result: PromResult, name: string, unit: string): MetricSeries[] {
-  if (!result.data || !["matrix", "vector"].includes(result.data.resultType) || !Array.isArray(result.data.result)) return [];
-  return result.data.result.slice(0, 50).map(series => ({
-    name: [name, ...Object.entries(series.metric || {}).filter(([key]) => key !== "__name__").map(([key, value]) => `${key}=${value}`)].join(" · "), unit,
-    values: (series.values || (series.value ? [series.value] : [])).map(([time, value]) => [time * 1000, Number.isFinite(Number(value)) ? Number(value) : null]),
-  }));
 }
 
 type Job = NonNullable<ReturnType<typeof store.getJob>>;

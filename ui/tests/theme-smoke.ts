@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
-import { themeInitScript, themeStorageKey } from "../src/lib/theme";
+import { themeInitScript } from "../src/theme-init";
+import { themeStorageKey } from "../shared/lib/theme";
 
 // Exercise the actual pre-paint script, including unavailable/corrupt storage.
 for (const [saved, expected] of [[null, "light"], ["light", "light"], ["dark", "dark"], ["invalid", "light"]]) {

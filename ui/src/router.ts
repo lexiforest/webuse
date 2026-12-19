@@ -1,7 +1,7 @@
 import { browserHistory, createRouter } from "@solidjs/router";
-import { fileRoutes } from "@solidjs/router/fs";
-import { pageRoutes } from "virtual:file-routes";
-import { createProjection } from "solid-js";
+import { webuseRoutes } from "../shared/routes";
+import { localCapabilities } from "./local";
+import { createProjection, lazy } from "solid-js";
 
 // Own parameter tracking at the router root, even when a lazy page reads a key first.
 const history = browserHistory();
@@ -13,5 +13,5 @@ history.utils = {
 
 export const Router = createRouter({
   history,
-  routes: fileRoutes(pageRoutes),
+  routes: webuseRoutes("/", localCapabilities, lazy(() => import("./settings"))),
 });

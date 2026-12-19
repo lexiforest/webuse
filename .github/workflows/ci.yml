@@ -130,6 +130,8 @@ jobs:
           node-version: "22.19.0"
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      - name: Check Webuse versions
+        run: python scripts/check_release.py
       - name: Build sdist and wheel with compiled UI
         run: uv build
       - name: Install release into a fresh environment

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import script from "./analyze-python.py?raw";
 import { pythonCommand } from "./python";
-import type { PythonAnalysis } from "../python-analysis";
+import type { PythonAnalysis } from "../../../shared/lib/python-analysis";
 
 export function analyzePython(files: { path: string; content: string }[], signal?: AbortSignal): Promise<PythonAnalysis> {
   return new Promise((resolve, reject) => {

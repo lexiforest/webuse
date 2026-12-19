@@ -1,3 +1,4 @@
+import { localCapabilities } from "../../local";
 import { saveSettings, updateGlobalConfig, monitorConfigValues } from "./global-config";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
@@ -47,12 +48,14 @@ export function createGlobalSettingsTools() {
   return [
     defineTool({ name: "get_global_settings", label: "Read global settings", description: "Read saved and effective server settings, monitoring agent configuration, and telemetry consent. API keys and credential-bearing URL parts are hidden. Database location is fixed at startup; API key entry and browser notification permissions remain in Settings.", parameters: Type.Object({}), async execute(_id, _args, signal) {
       signal?.throwIfAborted();
+      if (!localCapabilities.modelConfiguration) throw new Error("Model configuration is disabled.");
       const payload = await settingsPayload();
       signal?.throwIfAborted();
       return result({ saved: publicSettings(payload.settings), effective: publicSettings(payload.effectiveSettings), monitor: monitorConfig(), memory: { enabled: memoryEnabled() }, telemetry: telemetryStatus(), settingsHref: "/settings" });
     } }),
     defineTool({ name: "update_global_settings", label: "Update global settings", description: "Change only global settings explicitly requested by the user. Merge supplied fields; preserve omitted fields. monitoring is Prometheus; monitor is the background monitoring agent. Blank runtime values restore defaults, blank agent limits (or 0) mean unlimited, and blank model limits mean automatic. llm.automatic=true clears saved model settings and uses environment/local discovery; submit it without other llm fields. Changing a model or endpoint clears old token-limit overrides unless supplied; changing the endpoint clears its saved API key (enter a new key in Settings). Changes to model and agent settings affect subsequent turns. Change memory.enabled (cross-chat learning and recall) or telemetry consent only on explicit request. Submit either setting alone. Does not edit project settings, files, or browser permissions.", parameters: updateSchema, async execute(_id, args, signal) {
       signal?.throwIfAborted();
+      if (!localCapabilities.modelConfiguration) throw new Error("Model configuration is disabled.");
       if (!Check(updateSchema, args)) throw new Error("Invalid settings patch. Use the listed fields and ranges; API keys and databasePath must not be supplied.");
       if (args.memory) {
         if (Object.keys(args).length !== 1) throw new Error("Submit memory settings separately.");

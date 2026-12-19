@@ -1,5 +1,6 @@
 {
   "name": "webuse-ui",
+  "version": "0.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -7,7 +8,8 @@
     "start": "PORT=${PORT:-2951} node .output/server/index.mjs",
     "preview": "PORT=${PORT:-2951} node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/run-orchestrator-smoke.mjs"
+    "test": "npm run build:shared && node tests/routes-smoke.mjs && node tests/run-orchestrator-smoke.mjs",
+    "build:shared": "node shared/build.mjs && tsc -p shared"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.10.0",
@@ -36,6 +38,7 @@
     "@types/node": "^22.19.0",
     "esbuild": "^0.28.2",
     "filesystem-routing": "^0.5.0",
+    "postcss": "^8.5.35",
     "tailwindcss": "^4.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"

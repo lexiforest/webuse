@@ -1,5 +1,5 @@
 import { sqlite } from "./db";
-import type { ThinkingLevel } from "../thinking";
+import type { ThinkingLevel } from "../../../shared/lib/thinking";
 
 // Keep the original conversation as the destination for background monitoring.
 export const defaultHomeThreadId = 1;

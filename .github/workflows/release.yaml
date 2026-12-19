@@ -16,6 +16,9 @@ jobs:
   build:
     name: Build and verify distributions
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      protocol: ${{ steps.shared.outputs.protocol }}
     env:
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
@@ -31,23 +34,11 @@ jobs:
           cache-dependency-path: ui/package-lock.json
 
       - name: Check release version
+        id: release
         run: |
-          python - <<'PY'
-          import json
-          import os
-          import tomllib
-          from pathlib import Path
-
-          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-          npm_version = json.loads(Path("package.json").read_text())["version"]
-          if npm_version != version:
-              raise SystemExit(f"npm version {npm_version} must match Python version {version}")
-          if os.environ["GITHUB_REF_TYPE"] == "tag":
-              tag = os.environ["GITHUB_REF_NAME"]
-              if tag != f"v{version}":
-                  raise SystemExit(f"Tag {tag!r} must match package version v{version}")
-          print(f"Building webuse {version}")
-          PY
+          version=$(python scripts/check_release.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building Webuse $version"
 
       - name: Check Python package
         run: |
@@ -65,6 +56,29 @@ jobs:
 
       - name: Test installed UI, crawler, and development Harness context parity
         run: /tmp/webuse-release/bin/python scripts/smoke_ui.py --compare-dev ui
+
+      - name: Verify and pack shared UI
+        id: shared
+        working-directory: ui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fd-find
+          npm ci
+          npm run typecheck
+          npm test
+          mkdir -p ../dist/shared
+          npm pack ./shared --pack-destination ../dist/shared
+          cd ../dist/shared
+          tar -xzf brimp-webuse-ui-*.tgz
+          protocol=$(node --input-type=module -e 'import { protocolVersion } from "./package/dist/protocol.js"; console.log(protocolVersion)')
+          [[ "$protocol" =~ ^[1-9][0-9]*$ ]]
+          echo "protocol=$protocol" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-distribution
+          path: dist/shared/*.tgz
+          if-no-files-found: error
 
       - name: Test and pack npm server
         run: |
@@ -86,10 +100,63 @@ jobs:
           path: dist/npm/*.tgz
           if-no-files-found: error
 
+  runtime:
+    name: Verify crawler runtime and publish on tags
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      WEBUSE_VERSION: ${{ needs.build.outputs.version }}
+      WEBUSE_PROTOCOL: ${{ needs.build.outputs.protocol }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test with the packed protocol
+        run: |
+          docker build --platform linux/amd64 -f ops/runtime.Dockerfile \
+            --build-arg WEBUSE_REVISION="$GITHUB_SHA" --build-arg WEBUSE_VERSION --build-arg WEBUSE_PROTOCOL \
+            -t webuse-runtime:tested .
+          installed=$(docker run --rm --network none webuse-runtime:tested python -c 'import webuse; print(webuse.__version__)')
+          test "$installed" = "$WEBUSE_VERSION"
+          docker run --rm --network none webuse-runtime:tested sh -ec '
+            test "$(id -u)" != 0
+            webuse create smoke
+            cd smoke
+            mkdir site
+            echo "<title>Local fixture</title>" > site/index.html
+            python -m http.server 8000 --bind 127.0.0.1 --directory site &
+            webuse gen books http://127.0.0.1:8000/
+            webuse crawl --help | grep -- --resume
+            webuse crawl --spider books --max-requests 1
+          '
+      - name: Push tested image and record consumer pins
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}-runtime"
+          image="$repo:$GITHUB_SHA"
+          docker tag webuse-runtime:tested "$image"
+          docker tag webuse-runtime:tested "$repo:$WEBUSE_VERSION"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          docker push "$repo:$WEBUSE_VERSION"
+          ref=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" | grep "^$repo@sha256:")
+          jq -n --arg revision "$GITHUB_SHA" --arg ui "$WEBUSE_VERSION" \
+            --argjson protocol "$WEBUSE_PROTOCOL" --arg image "$ref" \
+            '{revision: $revision, uiVersion: $ui, protocolVersion: $protocol, runtimeImage: $image}' > webuse-release.json
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: webuse-release
+          path: webuse-release.json
+          if-no-files-found: error
+
   publish:
     name: Publish to PyPI
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: runtime
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -106,13 +173,21 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
 
   publish-npm:
-    name: Publish to npm
+    name: Publish @brimp/${{ matrix.package }} to npm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: webuse
+            artifact: npm-distribution
+          - package: webuse-ui
+            artifact: shared-distribution
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: runtime
     runs-on: ubuntu-latest
     environment:
       name: npm
-      url: https://www.npmjs.com/package/@brimp/webuse
+      url: https://www.npmjs.com/package/@brimp/${{ matrix.package }}
     permissions:
       id-token: write
     steps:
@@ -124,10 +199,21 @@ jobs:
         run: npm install --global npm@11
       - uses: actions/download-artifact@v4
         with:
-          name: npm-distribution
+          name: ${{ matrix.artifact }}
           path: dist/
-      - name: Publish npm server
-        run: npm publish dist/*.tgz --access public
+      - name: Publish or verify a bootstrapped package
+        run: |
+          spec=$(tar -xOf dist/*.tgz package/package.json | jq -r '.name + "@" + .version')
+          if published=$(npm view "$spec" dist.integrity); then
+            integrity="sha512-$(openssl dgst -sha512 -binary dist/*.tgz | openssl base64 -A)"
+            if [[ "$published" != "$integrity" ]]; then
+              echo "::error::$spec already exists with different contents"
+              exit 1
+            fi
+            echo "$spec already matches the tested tarball"
+          else
+            npm publish dist/*.tgz --access public
+          fi
 
   github-release:
     name: Create GitHub release
@@ -143,6 +229,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: npm-distribution
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-distribution
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: webuse-release
           path: dist/
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3

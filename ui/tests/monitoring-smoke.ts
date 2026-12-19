@@ -9,7 +9,7 @@ import type { APIEvent } from "../src/lib/server/http";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
 import { defaults, normalizedSettings } from "../src/lib/server/settings";
-import { defaultPanels, panelSelection, prometheusUrl } from "../src/lib/monitoring";
+import { defaultPanels, panelSelection, prometheusUrl } from "../shared/lib/monitoring";
 import { executionPanel, executionRange, monitoringConnection, normalizeSeries, testMonitoringConnection } from "../src/lib/server/monitoring";
 import { GET } from "../src/routes/api/monitoring";
 import { PUT } from "../src/routes/api/monitoring-panels";

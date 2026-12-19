@@ -12,7 +12,7 @@ import { memoryPrompt } from "./memory";
 import { memoryTools } from "./memory-tool";
 import { checkpointMemory, learnOnCompletion } from "./memory-learning";
 import { harnessLimits } from "./settings";
-import type { ThinkingLevel } from "../thinking";
+import type { ThinkingLevel } from "../../../shared/lib/thinking";
 import { recordTelemetry, durationBucket, countBucket, telemetryTool, telemetryError } from "./telemetry";
 
 type HomeRow = { id: number; role: "user" | "assistant"; content: string; metadata: string; pending: number };

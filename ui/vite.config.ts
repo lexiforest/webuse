@@ -8,8 +8,8 @@ import tailwindcss from "@tailwindcss/vite";
 let closeServices: ((restart: boolean) => Promise<void>) | undefined;
 
 export default defineConfig({
-  resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
-  optimizeDeps: { entries: ["src/entry-client.tsx", "src/routes/**/*.tsx"] },
+  resolve: { dedupe: ["solid-js", "@solidjs/web", "@solidjs/router"], alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
+  optimizeDeps: { entries: ["src/entry-client.tsx", "shared/routes/**/*.tsx"] },
   server: { port: Number(process.env.PORT || 2951) },
   plugins: [
     fileRoutes({

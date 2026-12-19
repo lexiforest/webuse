@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { nextCronTime, validCron } from "../src/lib/server/cron";
+import { nextCronTime, validCron } from "../shared/lib/cron";
 import { ensureOrchestrator } from "../src/lib/server/orchestrator";
 import { store } from "../src/lib/server/store";
 import { sqlite, transaction } from "../src/lib/server/db";

@@ -3,7 +3,7 @@ import type { spawn } from "node:child_process";
 import type { DatabaseSync } from "node:sqlite";
 import type { AssistantEvent, ToolActivity } from "./assistant";
 import type { WorkspaceWatchCache } from "./workspace-watch";
-import type { QuestionAnswer } from "../assistant-question";
+import type { QuestionAnswer } from "../../../shared/lib/assistant-question";
 
 export type TurnEvent = AssistantEvent | { type: "result" | "messages"; [key: string]: unknown };
 export type AssistantTurn = {

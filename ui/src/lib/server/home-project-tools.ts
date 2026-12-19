@@ -1,8 +1,8 @@
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { Check } from "typebox/value";
-import type { ThinkingLevel } from "../thinking";
-import { projectNameError } from "../project-name";
+import type { ThinkingLevel } from "../../../shared/lib/thinking";
+import { projectNameError } from "../../../shared/lib/project-name";
 import { appendHomeMessage, defaultHomeThreadId } from "./home-threads";
 import { store } from "./store";
 import { recordTelemetry } from "./telemetry";

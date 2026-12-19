@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import type { AssistantQuestion, QuestionAnswer } from "../assistant-question";
+import type { AssistantQuestion, QuestionAnswer } from "../../../shared/lib/assistant-question";
 import { runtime } from "./runtime";
 import { store } from "./store";
 

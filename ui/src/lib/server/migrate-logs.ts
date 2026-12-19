@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ExecutionLogWriter, logDirectory, readLogs, type LogStream } from "./execution-logs";
-import { managedLogs } from "../runtime-paths";
+import { managedLogs } from "../../../shared/lib/runtime-paths";
 
 const receiptName = ".sqlite-migration.json";
 type Source = { count: number; hash: string };

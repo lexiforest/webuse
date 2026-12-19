@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-import { Button } from "~/components/ui/button";
+import { Button } from "../../shared/components/ui/button";
 
 export default function Counter() {
   const [count, setCount] = createSignal(0);

@@ -1,6 +1,6 @@
 import type { APIEvent } from "filesystem-routing/api";
 import { validFilePath } from "./workspace";
-import { validCron } from "./cron";
+import { validCron } from "../../../shared/lib/cron";
 import type { ProjectFile, ProjectInput } from "./store";
 
 export type { APIEvent };

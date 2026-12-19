@@ -2,7 +2,6 @@ import { build } from "esbuild";
 import { mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { testShutdown } from "./shutdown-smoke.mjs";
-import "./routes-smoke.mjs";
 
 const prefix = `/tmp/webuse-node-smoke-${process.pid}`;
 const dataOutput = resolve("node_modules/.cache/webuse/execution-data-smoke.mjs");
@@ -57,6 +56,10 @@ process.env.WEBUSE_PYTHON_COMMAND = process.platform === "win32" ? "where" : "/u
 await mkdir(outputDir, { recursive: true });
 await mkdir(process.env.WEBUSE_TEST_DIR, { recursive: true });
 try {
+  const contractOutput = resolve(outputDir, "contract-smoke.mjs");
+  await build({ entryPoints: ["tests/contract-smoke.ts"], outfile: contractOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
+  try { await import(contractOutput); }
+  finally { await rm(contractOutput, { force: true }); }
   const i18nOutput = resolve(outputDir, "i18n-smoke.mjs");
   await build({ entryPoints: ["tests/i18n-smoke.ts"], outfile: i18nOutput, bundle: true, platform: "node", format: "esm", packages: "external" });
   try { await import(`${i18nOutput}?run=${Date.now()}`); }

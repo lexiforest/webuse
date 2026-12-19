@@ -4,8 +4,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { runtime } from "./runtime";
-import { workspaceNameError } from "../project-name";
-import { managedLogs, runtimeRoot } from "../runtime-paths";
+import { workspaceNameError } from "../../../shared/lib/project-name";
+import { managedLogs, runtimeRoot } from "../../../shared/lib/runtime-paths";
 import { initializeProjectGit } from "./project-git";
 
 export type ProjectFile = { path: string; content: string };

@@ -1,9 +1,9 @@
 import { existsSync, lstatSync, readFileSync, statSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { projectSettings, patchProjectSettings, type ProjectSettings } from "../project-settings";
+import { projectSettings, patchProjectSettings, type ProjectSettings } from "../../../shared/lib/project-settings";
 import { projectDirectory, type ProjectFile } from "./workspace";
-import { nextCronTime } from "./cron";
+import { nextCronTime } from "../../../shared/lib/cron";
 import { runtime } from "./runtime";
 
 function projectConfigPath(root: string) {

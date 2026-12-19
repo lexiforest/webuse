@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
-import type { PythonAnalysis } from "../src/lib/python-analysis";
-import { projectGraph as buildGraph, type VisualGraph } from "../src/lib/project-graph";
+import type { PythonAnalysis } from "../shared/lib/python-analysis";
+import { projectGraph as buildGraph, type VisualGraph } from "../shared/lib/project-graph";
 
 function projectGraph(files: { path: string; content: string }[]) {
   const parsed = spawnSync(process.platform === "win32" ? "python" : "python3", ["-I", "-S", resolve("src/lib/server/analyze-python.py")], { input: JSON.stringify(files), encoding: "utf8" });

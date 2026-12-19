@@ -1,4 +1,4 @@
-import { themeInitScript } from "./lib/theme";
+import { themeInitScript } from "./theme-init";
 
 export default function Document() {
   return (

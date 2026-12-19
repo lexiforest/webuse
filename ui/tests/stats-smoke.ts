@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { APIEvent } from "../src/lib/server/http";
-import { loadStats, type ExecutionStatus, type StatsFilters } from "../src/lib/stats-data";
+import { loadStats, type ExecutionStatus, type StatsFilters } from "../shared/lib/stats-data";
 import { statsFilters, statsOverview } from "../src/lib/server/stats";
 import { store } from "../src/lib/server/store";
 import { sqlite } from "../src/lib/server/db";
@@ -90,7 +90,7 @@ try {
   let requested = "";
   const fake: typeof fetch = async input => { requested = String(input); return Response.json(data); };
   assert.deepEqual(await loadStats(base, fake), JSON.parse(JSON.stringify(data)));
-  assert.equal(requested, `/api/stats?range=7d&include_samples=0&project_id=${first.id}`);
+  assert.equal(requested, `stats?range=7d&include_samples=0&project_id=${first.id}`);
   await loadStats({ ...base, activePage: { page: 2, pageSize: 20 }, projectsPage: { page: 3, pageSize: 50 } }, fake);
   assert.ok(requested.endsWith("active_page=2&active_page_size=20&projects_page=3&projects_page_size=50"));
   for (let i = 0; i < 105; i++) job(second.id, "paused", now - hour, null);

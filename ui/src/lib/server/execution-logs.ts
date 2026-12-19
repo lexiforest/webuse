@@ -1,7 +1,7 @@
 import { closeSync, constants, fsyncSync, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, unlinkSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { managedLogs } from "../runtime-paths";
+import { managedLogs } from "../../../shared/lib/runtime-paths";
 
 const blockBytes = 64 * 1024;
 const scanBytes = 1024 * 1024;

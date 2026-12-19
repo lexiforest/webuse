@@ -1,3 +1,4 @@
+import { localCapabilities } from "../../local";
 import { getSettings } from "./global-config";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -89,7 +90,7 @@ async function runJob(job: NonNullable<ReturnType<typeof store.getJob>>) {
       : ["-m", "webuse.cli", "crawl", projectDirectory];
     if (job.metadata.resume && custom) throw new Error("Cannot resume with a custom crawl command.");
     if (job.metadata.resume) args.push("--resume");
-    store.updateJobMetadata(job.id, { checkpointCapable: !custom && !sample.assistantSample });
+    store.updateJobMetadata(job.id, { checkpointCapable: localCapabilities.checkpoints && !custom && !sample.assistantSample });
     if (!custom && sample.assistantSample) args.push("--max-requests", String(sample.assistantSample.maxRequests));
     const commandText = custom || [command, ...args].join(" ");
     store.updateJobCommand(job.id, commandText);
@@ -210,6 +211,7 @@ export function cancelExecution(id: number) {
 }
 
 export async function pauseExecution(id: number) {
+  if (!localCapabilities.checkpoints) throw new Error("Checkpoints are disabled.");
   const job = store.getJob(id);
   if (!job || !["queued", "running"].includes(job.status)) return false;
   if (job.metadata.assistantSample || store.getProject(job.projectId)?.crawlCommand || job.metadata.checkpointCapable === false) {
@@ -235,6 +237,7 @@ export async function pauseExecution(id: number) {
 }
 
 export async function resumeExecution(id: number) {
+  if (!localCapabilities.checkpoints) throw new Error("Checkpoints are disabled.");
   if (state.stopping) throw new Error("The server is shutting down; cannot resume an execution.");
   const job = store.getJob(id);
   if (!job || job.status !== "paused") return false;

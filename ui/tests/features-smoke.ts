@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { modelStatus, resolvedLlm, clearModelCache } from "../src/lib/server/models";
 import { store } from "../src/lib/server/store";
 import { crawlEnvironment, ensureOrchestrator } from "../src/lib/server/orchestrator";
-import { visualSpiders } from "../src/lib/project-config";
+import { visualSpiders } from "../shared/lib/project-config";
 import { projectInput } from "../src/lib/server/http";
 import { GET as exportData } from "../src/routes/api/data";
 import { GET as getLogs } from "../src/routes/api/logs";

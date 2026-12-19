@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fileMentionAt, fileMentionSuggestions, insertFileMention, referencedFiles, withFileReferences } from "../src/lib/file-mentions";
+import { fileMentionAt, fileMentionSuggestions, insertFileMention, referencedFiles, withFileReferences } from "../shared/lib/file-mentions";
 
 const paths = ["spiders/books.py", "items.py", "docs/my notes.md", 'docs/"quoted".txt', "数据.json", "large.jsonl"];
 assert.equal(fileMentionAt("email name@example.com", 22), undefined);

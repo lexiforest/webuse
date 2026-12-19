@@ -32,3 +32,4 @@ ui/executions
 ui/webuse-projects
 src/webuse/_ui
 src/webuse/_docs
+ui/shared/dist

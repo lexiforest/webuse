@@ -1,0 +1,11 @@
+{
+  "protocolVersion": 1,
+  "project": { "id": 42, "name": "Books", "revision": "fixture-v1", "files": [{ "path": "webuse.yaml", "content": "name: Books\nspiders: {}\n" }] },
+  "thread": { "id": 7, "projectId": 42 },
+  "execution": { "id": 19, "projectId": 42, "status": "running", "metadata": { "checkpointCapable": true } },
+  "events": [
+    { "type": "text", "text": "Reading 📚" },
+    { "type": "result", "session": { "id": 7 }, "messages": [{ "role": "assistant", "content": "Reading 📚" }] }
+  ],
+  "file": { "path": "items/故事 & #1.jsonl", "content": "{\"title\":\"Books\"}\n" }
+}

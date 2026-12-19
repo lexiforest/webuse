@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createRoot, createSignal, flush } from "solid-js";
-import { createPromptDraft } from "../src/lib/prompt-draft";
+import { createPromptDraft } from "../shared/lib/prompt-draft";
 
+const drafts = new Map<string, string>();
 function mount() {
   return createRoot(dispose => {
     const [thread, select] = createSignal("project:1:1");
-    const [value, edit] = createPromptDraft(thread);
+    const [value, edit] = createPromptDraft(drafts, thread);
     return { dispose, select, value, edit };
   });
 }

@@ -1,4 +1,4 @@
-import { projectFolderName } from "../src/lib/project-name";
+import { projectFolderName } from "../shared/lib/project-name";
 import { runtime } from "../src/lib/server/runtime";
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

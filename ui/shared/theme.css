@@ -1,0 +1,92 @@
+/* Central palette: edit these tokens to adjust the entire UI, including charts
+   and code highlighting. Light is the default; the saved mode overrides it. */
+.webuse-ui {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #262626;
+  --card: #fafafa;
+  --sidebar: #fafafa;
+  --workspace-background: #f3f3f3;
+  --brand: #2879b8;
+  --brand-hover: #20679f;
+  --brand-foreground: #ffffff;
+  --brand-soft: #eaf3fb;
+  --primary: #404040;
+  --primary-hover: #262626;
+  --primary-foreground: #ffffff;
+  --secondary: #eaeaea;
+  --muted-foreground: #616161;
+  --border: #dedede;
+  --input: #aecbe3;
+  --focus: #568bb6;
+  --selection: #e5e5e5;
+  --destructive: #b42335;
+  --destructive-foreground: #ffffff;
+  --success: #187344;
+  --warning: #875300;
+  --info: #7050a0;
+  --info-soft: #f0ebf7;
+  --syntax-symbol: #a13273;
+  --focus-shadow: rgb(86 139 182 / 0.16);
+  --overlay-shadow: rgb(0 0 0 / 0.12);
+}
+
+.webuse-ui[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #191919;
+  --foreground: #eeeeee;
+  --card: #242424;
+  --sidebar: #141414;
+  --workspace-background: #222222;
+  --brand: #80b9e5;
+  --brand-hover: #a6d1ef;
+  --brand-foreground: #132333;
+  --brand-soft: #213447;
+  --primary: #d4d4d4;
+  --primary-hover: #eeeeee;
+  --primary-foreground: #191919;
+  --secondary: #333333;
+  --muted-foreground: #adadad;
+  --border: #414141;
+  --input: #6788a5;
+  --focus: #8ab9dd;
+  --selection: #383838;
+  --destructive: #fda4af;
+  --destructive-foreground: #191919;
+  --success: #6ee7a0;
+  --warning: #f2c46d;
+  --info: #c4b5fd;
+  --info-soft: #322b40;
+  --syntax-symbol: #f0a5cf;
+  --focus-shadow: rgb(138 185 221 / 0.2);
+  --overlay-shadow: rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--card);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--focus);
+}

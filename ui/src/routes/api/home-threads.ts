@@ -1,7 +1,7 @@
 import { type APIEvent, body, json } from "~/lib/server/http";
 import { createHomeThread, listHomeThreads, countHomeThreads } from "~/lib/server/home-threads";
-import { isThinkingLevel } from "~/lib/thinking";
-import { pageInfo, pageRequest } from "~/lib/pagination";
+import { isThinkingLevel } from "../../../shared/lib/thinking";
+import { pageInfo, pageRequest } from "../../../shared/lib/pagination";
 import { runtime } from "~/lib/server/runtime";
 
 export function GET(event: APIEvent) {

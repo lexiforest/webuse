@@ -1,16 +1,16 @@
 import { projectFilesWithSettings, projectModifiedAt, projectSchedule, readProjectSettings, writeProjectSettings } from "./project-storage";
 import { databasePath, sqlite, transaction } from "./db";
-import { type ThinkingLevel } from "../thinking";
-import type { AssistantQuestion, QuestionAnswer } from "../assistant-question";
-import { nextCronTime } from "./cron";
-import { projectFolderName, projectNameError } from "../project-name";
+import { type ThinkingLevel } from "../../../shared/lib/thinking";
+import type { AssistantQuestion, QuestionAnswer } from "../../../shared/lib/assistant-question";
+import { nextCronTime } from "../../../shared/lib/cron";
+import { projectFolderName, projectNameError } from "../../../shared/lib/project-name";
 import { randomUUID } from "node:crypto";
 import { runtime } from "./runtime";
 import { watchedWorkspace } from "./workspace-watch";
 import { statSync } from "node:fs";
 import { ExecutionLogWriter, logDirectory, readLogs, lastLogActivity, deleteLogs, type LogOptions } from "./execution-logs";
-import { defaultExplorerLayout, type ExplorerLayout } from "../explorer-layout";
-import { defaultPanels, panelSelection } from "../monitoring";
+import { defaultExplorerLayout, type ExplorerLayout } from "../../../shared/lib/explorer-layout";
+import { defaultPanels, panelSelection } from "../../../shared/lib/monitoring";
 import { assertWorkspaceIdle, initializeWorkspace, initializeConversionWorkspace, projectDirectory, readWorkspace, workspaceDisplayPath, writeWorkspace, WorkspaceConflict, type ProjectFile } from "./workspace";
 export type { ProjectFile } from "./workspace";
 

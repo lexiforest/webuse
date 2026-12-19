@@ -1,6 +1,6 @@
 import { type APIEvent, body, json } from "~/lib/server/http";
 import { homeSnapshot, queueHomeMessage, setHomeThinking, startHomeTurn, stopHomeTurn } from "~/lib/server/home-assistant";
-import { isThinkingLevel } from "~/lib/thinking";
+import { isThinkingLevel } from "../../../shared/lib/thinking";
 import { defaultHomeThreadId, getHomeThread } from "~/lib/server/home-threads";
 
 function selectedThread(event?: APIEvent): number | Response {

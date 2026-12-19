@@ -1,6 +1,6 @@
-import { useI18n } from "~/lib/i18n/context";
-import { Button } from "~/components/ui/button";
-import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
+import { useI18n } from "../../shared/lib/i18n/context";
+import { Button } from "../../shared/components/ui/button";
+import { SettingsCheckbox } from "../../shared/components/ui/SettingsCheckbox";
 import { Show, createSignal, onSettled } from "solid-js";
 
 type Status = { consent: boolean | null; forcedOff: boolean; endpoint: string; payload: unknown; lastAttempt: unknown };

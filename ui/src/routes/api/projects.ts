@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { type APIEvent, body, json, projectFiles, projectInput, queryInt } from "~/lib/server/http";
 import { ensureOrchestrator } from "~/lib/server/orchestrator";
-import { isThinkingLevel } from "~/lib/thinking";
+import { isThinkingLevel } from "../../../shared/lib/thinking";
 import { store } from "~/lib/server/store";
 import { WorkspaceConflict } from "~/lib/server/workspace";
 import { recordTelemetry } from "~/lib/server/telemetry";
-import { pageInfo, pageRequest } from "~/lib/pagination";
+import { pageInfo, pageRequest } from "../../../shared/lib/pagination";
 
 function failure(error: unknown) { return json({ error: error instanceof Error ? error.message : String(error) }, error instanceof WorkspaceConflict ? 409 : 400); }
 

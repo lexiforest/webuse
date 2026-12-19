@@ -1,7 +1,7 @@
 import { getSettings, saveSettings } from "../src/lib/server/global-config";
 import assert from "node:assert/strict";
 import type { APIEvent } from "../src/lib/server/http";
-import type { AssistantQuestion } from "../src/lib/assistant-question";
+import type { AssistantQuestion } from "../shared/lib/assistant-question";
 import { store } from "../src/lib/server/store";
 import { runtime } from "../src/lib/server/runtime";
 import { cancelAssistant } from "../src/lib/server/assistant";

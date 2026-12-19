@@ -1,7 +1,7 @@
 import { getSettings } from "./global-config";
 import { store } from "./store";
 import { optionalTokens, type LimitOverrides } from "./model-limits";
-import { prometheusUrl } from "../monitoring";
+import { prometheusUrl } from "../../../shared/lib/monitoring";
 
 export type SettingsValue = {
   runtime: { databasePath: string; concurrency: string };

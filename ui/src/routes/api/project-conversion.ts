@@ -1,6 +1,6 @@
 import { type APIEvent, body, json } from "~/lib/server/http";
-import { conversionPrompt } from "~/lib/scrapy-conversion";
-import { projectFolderName } from "~/lib/project-name";
+import { conversionPrompt } from "../../../shared/lib/scrapy-conversion";
+import { projectFolderName } from "../../../shared/lib/project-name";
 import { store } from "~/lib/server/store";
 import { conversionDestination, inspectConversionSource, workspaceDisplayPath, WorkspaceConflict } from "~/lib/server/workspace";
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { dictionaries, translate } from "../src/lib/i18n/messages";
-import { inferLocale, isLocale, locales } from "../src/lib/i18n/locales";
+import { dictionaries, translate } from "../shared/lib/i18n/messages";
+import { inferLocale, isLocale, locales } from "../shared/lib/i18n/locales";
 
 for (const [requested, expected] of [
   ["zh-TW,zh;q=0.9,en;q=0.8", "zh-TW"], ["zh-Hant-HK", "zh-TW"],

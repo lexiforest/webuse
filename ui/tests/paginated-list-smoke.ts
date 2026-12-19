@@ -1,6 +1,8 @@
+import type { ApiPath } from "../shared/protocol";
+import { localClient } from "../src/local";
 import assert from "node:assert/strict";
 import { createRoot, createSignal } from "solid-js";
-import { createPaginatedList } from "../src/lib/paginated-list";
+import { createPaginatedList } from "../shared/lib/paginated-list";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = globalThis.window;
@@ -13,8 +15,8 @@ let dispose = () => {};
 try {
   const { list, setEndpoint } = createRoot(cleanup => {
     dispose = cleanup;
-    const [endpoint, setEndpoint] = createSignal("/api/executions?project_id=1");
-    return { list: createPaginatedList<number>(endpoint, "rows"), setEndpoint };
+    const [endpoint, setEndpoint] = createSignal<ApiPath>("executions?project_id=1");
+    return { list: createPaginatedList<number>(localClient.request, endpoint, "rows"), setEndpoint };
   });
   await tick();
   assert.equal(pending.length, 1);
@@ -31,7 +33,7 @@ try {
   assert.equal(pending[3].url.searchParams.get("page_size"), "20");
   reply(3, 1, 20); await tick();
   list.setPage(2); await tick();
-  setEndpoint("/api/executions?project_id=2"); await tick();
+  setEndpoint("executions?project_id=2"); await tick();
   assert.equal(pending.length, 6, "A filter change sends only the first page request");
   const switched = pending.at(-1)!;
   assert.equal(switched.url.searchParams.get("project_id"), "2");

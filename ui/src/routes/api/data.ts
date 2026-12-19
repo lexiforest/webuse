@@ -1,6 +1,6 @@
 import { type APIEvent, json, queryInt } from "~/lib/server/http";
 import { store } from "~/lib/server/store";
-import { pageInfo, pageRequest } from "~/lib/pagination";
+import { pageInfo, pageRequest } from "../../../shared/lib/pagination";
 import { sampleLimits } from "~/lib/server/samples";
 
 export function GET(event: APIEvent) {

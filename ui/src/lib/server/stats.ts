@@ -1,8 +1,8 @@
 import { sqlite } from "./db";
-import { pageInfo, pageRequest } from "../pagination";
+import { pageInfo, pageRequest } from "../../../shared/lib/pagination";
 import { store } from "./store";
 import { monitorConfig, monitorStatus, type Finding } from "./monitor-store";
-import { failureRate, statsRanges, type ExecutionStatus, type StatsFilters, type StatsSnapshot } from "../stats-data";
+import { failureRate, statsRanges, type ExecutionStatus, type StatsFilters, type StatsSnapshot } from "../../../shared/lib/stats-data";
 
 export function statsFilters(params: URLSearchParams): StatsFilters {
   const range = params.get("range") ?? "7d";

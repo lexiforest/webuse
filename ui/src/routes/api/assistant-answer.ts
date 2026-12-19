@@ -1,4 +1,4 @@
-import type { QuestionAnswer } from "~/lib/assistant-question";
+import type { QuestionAnswer } from "../../../shared/lib/assistant-question";
 import { type APIEvent, body, json } from "~/lib/server/http";
 import { runtime } from "~/lib/server/runtime";
 import { store } from "~/lib/server/store";

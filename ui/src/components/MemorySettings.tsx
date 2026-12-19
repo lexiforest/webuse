@@ -1,8 +1,8 @@
 import { For, Show, createSignal, onSettled } from "solid-js";
-import { Button } from "~/components/ui/button";
-import { SettingsCheckbox } from "~/components/ui/SettingsCheckbox";
-import { MarkdownTextArea, TextField, TextFieldLabel } from "~/components/ui/text-field";
-import { useI18n } from "~/lib/i18n/context";
+import { Button } from "../../shared/components/ui/button";
+import { SettingsCheckbox } from "../../shared/components/ui/SettingsCheckbox";
+import { MarkdownTextArea, TextField, TextFieldLabel } from "../../shared/components/ui/text-field";
+import { useI18n } from "../../shared/lib/i18n/context";
 import { memorySections, type MemoryNotes, type MemorySnapshot } from "~/lib/assistant-memory";
 
 const fields = {
